@@ -70,11 +70,21 @@ const TENANT_ROUTES = [
 /**
  * Writes that resolve a tenant. Listed apart because ownRequests() asks for
  * every URL with GET and expects 200: a POST cannot be exercised that way,
- * and one proven by a GET would not be proven at all. Each of these has its
- * own assertion further down, and the classification test below fails until
- * a new one is in one of the two lists.
+ * and one proven by a GET would not be proven at all.
+ *
+ * Listed here is not an exemption from being proven isolated, only from
+ * being proven by the loop. Each one names where that proof lives, and a
+ * route added without such a test is a route nobody is checking:
+ *
+ *   api.v1.wards.issues.store  its own assertion further down.
+ *   api.v1.uploads.store       tests/Feature/Media/UploadTest.php — "keeps
+ *                              one municipality's photographs out of
+ *                              another's": the row lands in the uploading
+ *                              municipality's database and the object key
+ *                              under its own prefix.
  */
 const TENANT_WRITE_ROUTES = [
+    'api.v1.uploads.store',
     'api.v1.wards.issues.store',
 ];
 
@@ -313,8 +323,8 @@ it('classifies every API route as tenant-scoped or central', function (): void {
     sort($central);
 
     // A new endpoint fails here until it is added to one list — and, if it
-    // opens a tenant and can be read, to ownRequests() so the assertions
-    // below cover it.
+    // opens a tenant, either to ownRequests() so the assertions below cover
+    // it, or to TENANT_WRITE_ROUTES naming the test that does.
     $classified = [...TENANT_ROUTES, ...TENANT_WRITE_ROUTES];
     sort($classified);
 
