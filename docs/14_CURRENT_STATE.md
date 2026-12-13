@@ -1,6 +1,6 @@
 # Current state
 
-**As of:** 2026-10-15
+**As of:** 2026-12-13
 **Purpose:** what actually exists and runs today, so work can resume without
 rereading the history. Updated whenever the answer to "what is deployed?"
 changes.
@@ -15,8 +15,9 @@ the product exists to distinguish. The public read path works end to end —
 Next.js → REST API → tenant resolution → per-municipality database. The
 frontend runs on shadcn/ui primitives mapped onto five switchable palettes.
 Person pages, evidence pages, search and the sitemap exist, and `hw:import` can
-load a real sheet with an audit trail. There is still no real data, no staff
-dashboard, no citizen sign-in, no issue reporting, and no production
+load a real sheet with an audit trail. Citizens can sign in and report an
+issue; nothing can approve one yet. There is still no real data, no staff
+dashboard, no moderation, no photographs on a report, and no production
 environment.
 
 ---
@@ -163,6 +164,28 @@ hydration, so public pages stay one cached document for everyone, and the
 account screens finally have something linking to them. `My wards` at
 `/{locale}/account/wards`.
 
+**Issue reporting, API side** (`HW-E11-F01-T02`…`T04`, Phase R) —
+`POST /api/v1/wards/{path}/{ward}/issues` for a verified citizen, into the
+municipality the URL names; `GET` the same path for a ward's approved reports
+and `GET .../issues/{public_id}` for one by its tracking code. A report
+snapshots the reporter's relationship to the ward and writes issue, first
+status event, outbox event and audit event in one transaction. Four limits:
+3 per ward per day in the municipality's database, 5 an hour and 20 a day per
+person and 15/40 per client fingerprint in the central cache. Public
+coordinates are rounded in SQL by the report's own precision (`FR-ISS-09`),
+and no public answer carries anything about the reporter.
+
+**Runtime settings and the kill switch** (`HW-E11-F01-T04`, Phase R) — a
+`settings` table in central beside the tenant one, an allowlist of keys, and
+`PUT /api/v1/staff/settings/{key}` / `.../tenants/{tenant_key}/settings/{key}`
+for an operator admin, each change audited with the reason given.
+`issues.submissions_paused` is the first key, and it is an OR: the platform's
+pause cannot be undone by a municipality (`D-035`). Nothing caches it.
+
+**Problem responses** (`06` §16) — `Support\Http\Problem` renders RFC 9457
+`application/problem+json`, used by every refusal on the submission endpoint
+and by `AuthenticationException` across `/api/v1/*`.
+
 ---
 
 ## 4. The demonstration data
@@ -195,11 +218,13 @@ Demo path: `/ne` → `/ne/palika/koshi/sunsari/koshara` → wards 1 to 4 in orde
 
 ## 5. What is not built
 
-Issue reporting beyond its schema, moderation (`HW-E11`, `HW-E14`), the rest
-of the account area — My reports and Settings (`HW-E30-F03`, `HW-E30-F01`
-settings) — the staff dashboard (`HW-E13-F03`), media upload,
-promises, the election module, the AI assistant, Cloudflare cache purge
-alongside revalidation, and a command to publish a place. Also: no
+The report form itself (`09` §5.5's four steps — the API exists, no screen
+calls it), moderation (`HW-E14`), so every report stays `pending` and the
+public endpoints answer empty; photographs on a report (`HW-E12-F01-T01`,
+waiting on the storage decision); the rest of the account area — My reports
+and Settings (`HW-E30-F03`, `HW-E30-F01` settings) — the staff dashboard
+(`HW-E13-F03`), promises, the election module, the AI assistant, Cloudflare
+cache purge alongside revalidation, and a command to publish a place. Also: no
 real geography import has been run — the importer exists, the data does not.
 
 ---
@@ -210,7 +235,7 @@ real geography import has been run — the importer exists, the data does not.
 |---|---|
 | **D-006** | the pilot local level is still unchosen. Nothing in code depends on it, and nothing should start to |
 | **B7** | every Nepali string in the UI is a draft pending review by a native speaker |
-| **Storage** | R2 vs MinIO for staging is undecided. `FILESYSTEM_DISK=local` until the media module exists, so it blocks nothing yet |
+| **Storage** | R2 vs MinIO for staging is undecided. It now blocks something: reporting works without photographs, but `FR-ISS-01` allows three per report and `HW-E12-F01-T01` cannot start until this is settled |
 | **Turnstile** | wired into sign-up (`config/turnstile.php`), but the keys are still empty, so the check is off wherever that stays true |
 | **Mail** | Mailpit on staging; no transactional provider chosen for production. Sign-up now depends on mail actually arriving, so this is on the path to a pilot rather than beside it |
 | **Licence** | undecided |
@@ -243,12 +268,23 @@ real geography import has been run — the importer exists, the data does not.
 The demonstration data is the test data until the owner decides otherwise
 (`D-030`), so work continues on v0.2 against it:
 
-1. **Issue reporting backend** (`HW-E11-F01-T02`…`T04`) on the new schema.
-2. **Affiliation declarations and the moderation core** (`HW-E13-F01-T04`,
-   `HW-E14-F01`); staff can sign in.
-3. **Citizen sign-in** (`HW-E30-F01`), whose cookie and guard behaviour must
-   still be checked against real hosts before launch.
-4. **Bring `09_UX_UI_SPEC.md` up to date** with the palettes, the shadcn
+1. **Affiliation declarations** (`HW-E13-F01-T04`), then **the moderation
+   core** (`HW-E14-F01-T01`, which depends on them for recusal). Together they
+   are the blocker on anything being visible: reports are being accepted and
+   stored `pending`, nothing can approve one, so the public read path added in
+   Phase R answers empty by design.
+2. **The report form** (`HW-E11-F02-T01`, `T02`) — `09` §5.5's four steps
+   against the endpoint that now exists, with Turnstile on the last one, and
+   the receipt and paused states beside it. Photographs are the one step that
+   has to wait for the storage decision.
+3. **My reports** (`HW-E30-F03-T01`) — a citizen can file a report and read it
+   by its code, but cannot list their own. The `issue.submitted` outbox event
+   is already being written and completed with nothing to do, waiting for
+   exactly this.
+4. **The reporting scope setting** (`HW-E30-F02-T03`) — newly unblocked: the
+   settings table, the key allowlist and the staff endpoint it needed now
+   exist, and `can_report` in `/api/v1/me` was written expecting this clause.
+5. **Bring `09_UX_UI_SPEC.md` up to date** with the palettes, the shadcn
    component set and the screens as built.
 
 Choosing a pilot municipality (`D-006`) and loading real data
@@ -263,7 +299,8 @@ Choosing a pilot municipality (`D-006`) and loading real data
 manual deploy · `D-017` shadcn mapped onto the palettes · `D-020`–`D-021`
 person and evidence pages · `D-022`–`D-024` saved wards · `D-025`–`D-027`
 the importer · `D-028` evidence scoped to its municipality · `D-029` index
-keyed by tenant.
+keyed by tenant · `D-034` Fortify with Sanctum cookie sessions ·
+`D-035` the submission kill switch is an OR, not an override.
 
 Full text and reasoning in `DECISIONS.md` up to `D-016`; from `D-017` on, under
 "Decided" in `CHANGELOG.md`.

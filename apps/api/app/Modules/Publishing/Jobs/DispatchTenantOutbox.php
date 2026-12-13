@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Modules\Publishing\Jobs;
 
+use App\Modules\Issues\Actions\SubmitIssue;
 use App\Modules\Publishing\Actions\IndexPersonPage;
 use App\Modules\Publishing\Models\ProcessedOutboxEvent;
 use App\Modules\Publishing\Support\CacheTags;
@@ -98,6 +99,27 @@ final class DispatchTenantOutbox implements ShouldBeUnique, ShouldQueue
      */
     private function apply(OutboxEvent $event, IndexPersonPage $indexPersonPage): bool
     {
+        /*
+         * A report was accepted (HW-E11-F01-T02). Central holds no index of
+         * reports yet — the one a citizen's "My reports" screen will read is
+         * HW-E30-F03-T01 — so there is nothing to apply, and the event is
+         * marked processed rather than left pending.
+         *
+         * Why write it at all: the outbox is the only place a tenant can
+         * record a change in the same transaction as the change itself
+         * (docs/12 §4.3), and that record is what the central index will be
+         * built from. Recording it from the start means the index arrives
+         * knowing about every report filed since this deploy, and only has to
+         * backfill the ones that came before.
+         *
+         * Why it cannot simply be left pending: the drain stamps nothing it
+         * does not understand, so unhandled events accumulate forever and
+         * every run logs a warning about each of them.
+         */
+        if ($event->event_type === SubmitIssue::SUBMITTED) {
+            return true;
+        }
+
         if ($event->event_type === RecordOutboxEvent::HOLDING_CHANGED) {
             $personId = $event->payload['person_id'] ?? null;
 

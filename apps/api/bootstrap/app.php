@@ -5,10 +5,13 @@ declare(strict_types=1);
 use App\Modules\Staff\Http\Middleware\AuthenticateForHost;
 use App\Modules\Staff\Http\Middleware\ConfigureAuthForHost;
 use App\Modules\Staff\Http\Middleware\EnsureAdminHost;
+use App\Modules\Support\Http\Problem;
 use App\Modules\Support\TrustedProxies;
+use Illuminate\Auth\AuthenticationException;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
 use Illuminate\Foundation\Configuration\Middleware;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 
 return Application::configure(basePath: dirname(__DIR__))
@@ -70,5 +73,33 @@ return Application::configure(basePath: dirname(__DIR__))
         );
     })
     ->withExceptions(function (Exceptions $exceptions): void {
-        // API errors are rendered as RFC 9457 problem+json in HW-E03-F02-T01.
+        /*
+         * Signed out, on the API, as RFC 9457 problem+json (docs/06 §16).
+         *
+         * Laravel's own answer is {"message": "Unauthenticated."}, which a
+         * client cannot tell apart from any other refusal — and the report
+         * flow has to (HW-E11-F01-T02): "sign in", "verify your address" and
+         * "you have reached today's limit" are three different screens, and
+         * only `type` distinguishes them. The refusals the submission
+         * endpoints raise render themselves (Issues\Exceptions\
+         * SubmissionRefused); this is the one that is thrown by middleware,
+         * before any of this application's code runs.
+         *
+         * Scoped to api/v1 on purpose. Fortify's own routes are form posts
+         * from a browser session, and their bodies are a different contract.
+         * Sweeping the REST of the API's errors — 404, 422, 429 — into
+         * problem+json is its own task, not a side effect of this one.
+         */
+        $exceptions->render(function (AuthenticationException $exception, Request $request): ?JsonResponse {
+            if (! $request->is('api/v1/*')) {
+                return null;
+            }
+
+            return Problem::response(
+                type: 'not-signed-in',
+                title: 'Not signed in',
+                status: 401,
+                detail: 'Sign in to continue.',
+            );
+        });
     })->create();

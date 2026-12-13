@@ -2,9 +2,17 @@
 
 declare(strict_types=1);
 
+use App\Modules\Accounts\Models\User;
 use App\Modules\Audit\Models\TenantAuditEvent;
 use App\Modules\Geography\Models\TenantAdminUnit;
 use App\Modules\Imports\Support\ImportContext;
+use App\Modules\Issues\Enums\IssueLanguage;
+use App\Modules\Issues\Enums\LifecycleStatus;
+use App\Modules\Issues\Enums\ModerationState;
+use App\Modules\Issues\Enums\ReporterRelationship;
+use App\Modules\Issues\Models\Issue;
+use App\Modules\Issues\Models\IssueStatusEvent;
+use App\Modules\Issues\Support\IssuePublicId;
 use App\Modules\Offices\Models\OfficeHolding;
 use App\Modules\Offices\Models\Person;
 use App\Modules\Offices\Models\Vacancy;
@@ -14,6 +22,7 @@ use App\Modules\Tenancy\Events\TenancyInitialized;
 use App\Modules\Tenancy\Http\Middleware\ResolveTenant;
 use App\Modules\Tenancy\Models\Tenant;
 use App\Modules\Tenancy\TenantManager;
+use Database\Seeders\IssueCategorySeeder;
 use Database\Seeders\PositionSeeder;
 use Database\Seeders\SourceTypeSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -42,14 +51,31 @@ uses(RefreshDatabase::class);
 beforeEach(function (): void {
     $this->seed(SourceTypeSeeder::class);
     $this->seed(PositionSeeder::class);
+    $this->seed(IssueCategorySeeder::class);
 });
 
-/** Endpoints that resolve a tenant, and so must be proven isolated below. */
+/**
+ * Read endpoints that resolve a tenant, and so must be proven isolated
+ * below: each is asked about both municipalities in ownRequests().
+ */
 const TENANT_ROUTES = [
     'api.v1.evidence.show',
     'api.v1.local-levels.show',
     'api.v1.persons.show',
+    'api.v1.wards.issues.index',
+    'api.v1.wards.issues.show',
     'api.v1.wards.show',
+];
+
+/**
+ * Writes that resolve a tenant. Listed apart because ownRequests() asks for
+ * every URL with GET and expects 200: a POST cannot be exercised that way,
+ * and one proven by a GET would not be proven at all. Each of these has its
+ * own assertion further down, and the classification test below fails until
+ * a new one is in one of the two lists.
+ */
+const TENANT_WRITE_ROUTES = [
+    'api.v1.wards.issues.store',
 ];
 
 /**
@@ -73,6 +99,15 @@ const CENTRAL_ROUTES = [
     'api.v1.published-paths',
     'api.v1.search',
     'api.v1.staff.me',
+    /*
+     * Settings are reached by tenant key, not by a public slug path, so
+     * neither route runs ResolveTenant — pausing a municipality must not
+     * depend on it being published and reachable. ChangeSetting opens the
+     * tenant itself to write the row, which SubmissionKillSwitchTest proves
+     * lands in that municipality's database and in no other.
+     */
+    'api.v1.staff.settings.platform',
+    'api.v1.staff.settings.tenant',
 ];
 
 /**
@@ -120,7 +155,7 @@ function isolationSheet(string $path, string $label): array
  * Everything that identifies one municipality's data: the ids a request could
  * name, and the strings that would show up in a response that leaked them.
  *
- * @return array{path: string, label: string, person_slug: string, ids: array<string, string>, markers: list<string>}
+ * @return array{path: string, label: string, person_slug: string, issue_public_id: string, ids: array<string, string>, markers: list<string>}
  */
 function isolationFixture(Tenant $tenant, string $label): array
 {
@@ -144,10 +179,44 @@ function isolationFixture(Tenant $tenant, string $label): array
 
     $personSlug = (string) Person::query()->whereKey($personId)->value('slug');
 
+    /*
+     * One approved citizen report (HW-E11-F01-T03). Reports are the first
+     * thing in a tenant database written by a member of the public rather
+     * than by an import, and their text names streets and people — so a leak
+     * here is worse than a leak of a published seat. The title carries the
+     * label, and the tracking code is a marker too: it must not resolve
+     * under the other municipality's address.
+     */
+    $report = inTenant($tenant, function () use ($tenant, $label, $path): Issue {
+        $ward = TenantAdminUnit::query()->where('slug_path', "{$path}/1")->firstOrFail();
+
+        $issue = Issue::query()->create([
+            'public_id' => IssuePublicId::generate($tenant->tenant_key),
+            'ward_id' => $ward->id,
+            'category_key' => 'drainage',
+            'title' => ucfirst($label).'drain by the school',
+            'description' => 'The drain has overflowed onto the road since Tuesday.',
+            'language' => IssueLanguage::En,
+            'reporter_relationship' => ReporterRelationship::PermanentAddress,
+            'client_fingerprint' => hash('sha256', $label),
+            'moderation_state' => ModerationState::Approved,
+            'published_at' => now(),
+        ]);
+
+        IssueStatusEvent::query()->create([
+            'issue_id' => $issue->id,
+            'from_status' => null,
+            'to_status' => LifecycleStatus::Open,
+        ]);
+
+        return $issue;
+    });
+
     return [
         'path' => $path,
         'label' => $label,
         'person_slug' => $personSlug,
+        'issue_public_id' => $report->public_id,
         'ids' => $ids,
         'markers' => [
             $path,
@@ -155,6 +224,8 @@ function isolationFixture(Tenant $tenant, string $label): array
             ucfirst($label).'name',
             ucfirst($label).'party',
             ucfirst($label).' ward office',
+            ucfirst($label).'drain',
+            $report->public_id,
             "{$label}.example",
             ...array_values($ids),
         ],
@@ -165,7 +236,7 @@ function isolationFixture(Tenant $tenant, string $label): array
  * Every request a visitor could make about one municipality, through its own
  * address, keyed by route name.
  *
- * @param  array{path: string, person_slug: string, ids: array<string, string>}  $own
+ * @param  array{path: string, person_slug: string, issue_public_id: string, ids: array<string, string>}  $own
  * @return array<string, list<string>>
  */
 function ownRequests(array $own): array
@@ -180,6 +251,8 @@ function ownRequests(array $own): array
         'api.v1.wards.show' => ["/api/v1/wards/{$own['path']}/1", "/api/v1/wards/{$own['path']}/2"],
         'api.v1.persons.show' => ["/api/v1/persons/{$own['path']}/{$own['person_slug']}"],
         'api.v1.evidence.show' => $evidence,
+        'api.v1.wards.issues.index' => ["/api/v1/wards/{$own['path']}/1/issues"],
+        'api.v1.wards.issues.show' => ["/api/v1/wards/{$own['path']}/1/issues/{$own['issue_public_id']}"],
     ];
 }
 
@@ -225,8 +298,12 @@ it('classifies every API route as tenant-scoped or central', function (): void {
     sort($central);
 
     // A new endpoint fails here until it is added to one list — and, if it
-    // opens a tenant, to ownRequests() so the assertions below cover it.
-    expect($tenant)->toBe(TENANT_ROUTES)
+    // opens a tenant and can be read, to ownRequests() so the assertions
+    // below cover it.
+    $classified = [...TENANT_ROUTES, ...TENANT_WRITE_ROUTES];
+    sort($classified);
+
+    expect($tenant)->toBe($classified)
         ->and($central)->toBe(CENTRAL_ROUTES);
 });
 
@@ -253,6 +330,10 @@ it('answers each municipality with its own data and nothing of the other', funct
                     // the proof it answered is that it names the subject asked for.
                     'api.v1.evidence.show' => basename($url),
                     'api.v1.persons.show' => ucfirst($own['label']).'name',
+                    // A report carries no slug path — a ward number and the
+                    // report itself — so its own title is the proof.
+                    'api.v1.wards.issues.index',
+                    'api.v1.wards.issues.show' => ucfirst($own['label']).'drain',
                     default => $own['path'],
                 });
 
@@ -262,6 +343,36 @@ it('answers each municipality with its own data and nothing of the other', funct
                 }
             }
         }
+    });
+});
+
+it('writes a citizen\'s report into the municipality its URL names, and nowhere else', function (): void {
+    acrossTwoMunicipalities(function (array $own, array $other, Tenant $ownTenant, Tenant $otherTenant): void {
+        $user = User::factory()->create();
+
+        $receipt = sendReport($user, $own['path'], 1, ['title' => 'A report for one municipality only'])
+            ->assertCreated()
+            ->json('data.public_id');
+
+        // The code names the municipality it was filed in, before anything is
+        // looked up (docs/12 §6, D-031).
+        expect($receipt)->toStartWith(substr($ownTenant->tenant_key, 0, 4).'-');
+
+        $here = inTenant($ownTenant, fn () => Issue::query()->pluck('public_id')->all());
+        $there = inTenant($otherTenant, fn () => Issue::query()->pluck('public_id')->all());
+
+        expect($here)->toContain($receipt)
+            ->and($there)->not->toContain($receipt);
+
+        // And it is not readable through the other municipality's address,
+        // even once approved — the code alone is not an address.
+        inTenant($ownTenant, fn () => Issue::query()->where('public_id', $receipt)->update([
+            'moderation_state' => ModerationState::Approved->value,
+            'published_at' => now(),
+        ]));
+
+        testCase()->getJson("/api/v1/wards/{$own['path']}/1/issues/{$receipt}")->assertOk();
+        testCase()->getJson("/api/v1/wards/{$other['path']}/1/issues/{$receipt}")->assertNotFound();
     });
 });
 
@@ -278,6 +389,11 @@ it('refuses every id of one municipality through the other one\'s address', func
         // and its evidence is the same under any of their addresses. Stated
         // here so that changing it is a decision rather than a regression.
         $this->getJson("/api/v1/evidence/{$own['path']}/party/{$other['ids']['party']}")->assertOk();
+
+        // A report's tracking code is not a key to it from anywhere: asked
+        // for under the other municipality, it does not exist.
+        $this->getJson("/api/v1/wards/{$own['path']}/1/issues/{$other['issue_public_id']}")
+            ->assertNotFound();
     });
 });
 

@@ -6,10 +6,13 @@ use App\Modules\Accounts\Http\Controllers\MeController;
 use App\Modules\Accounts\Http\Controllers\UserWardsController;
 use App\Modules\Geography\Http\Controllers\LocalLevelController;
 use App\Modules\Geography\Http\Controllers\SearchController;
+use App\Modules\Issues\Http\Controllers\IssueSubmissionController;
+use App\Modules\Issues\Http\Controllers\WardIssuesController;
 use App\Modules\Offices\Http\Controllers\PersonController;
 use App\Modules\Offices\Http\Controllers\WardController;
 use App\Modules\Provenance\Http\Controllers\EvidenceController;
 use App\Modules\Publishing\Http\Controllers\PublishedPathsController;
+use App\Modules\Staff\Http\Controllers\SettingsController;
 use App\Modules\Staff\Http\Controllers\StaffMeController;
 use App\Modules\Support\Http\Controllers\HealthController;
 use App\Modules\Tenancy\Http\Middleware\ResolveTenant;
@@ -74,6 +77,27 @@ Route::middleware('throttle:public-read')->group(function (): void {
             ->whereNumber('ward')
             ->name('api.v1.wards.show');
 
+        /*
+         * The approved reports about a ward (HW-E11-F01-T03). Under the
+         * ward's own address, because a report is about a ward and the ward
+         * is what selects the municipality's database.
+         *
+         * The detail route takes the tracking code rather than a uuid: it is
+         * what the receipt gave the citizen, what a person can read out, and
+         * it already names its municipality (docs/12 §6). The pattern here
+         * only keeps nonsense out of the handler — the code is normalised and
+         * checked properly in the controller, so a lowercase or mistyped one
+         * still resolves.
+         */
+        Route::get('/wards/{province}/{district}/{local_level}/{ward}/issues', [WardIssuesController::class, 'index'])
+            ->whereNumber('ward')
+            ->name('api.v1.wards.issues.index');
+
+        Route::get('/wards/{province}/{district}/{local_level}/{ward}/issues/{public_id}', [WardIssuesController::class, 'show'])
+            ->whereNumber('ward')
+            ->where('public_id', '[0-9A-Za-z-]{14,20}')
+            ->name('api.v1.wards.issues.show');
+
         // The person behind a seat row (HW-E05-F02).
         Route::get('/persons/{province}/{district}/{local_level}/{person}', [PersonController::class, 'show'])
             ->name('api.v1.persons.show');
@@ -127,9 +151,46 @@ Route::middleware(['auth:sanctum', 'auth.host'])->group(function (): void {
     Route::put('/me/wards/{saved_ward}/primary', [UserWardsController::class, 'makePrimary'])
         ->whereUuid('saved_ward')
         ->name('api.v1.me.wards.primary');
+
+    /*
+     * Reporting a problem (HW-E11-F01-T02, FR-ISS-01). The only write in this
+     * API that opens a tenant, so it is the only route that needs both the
+     * session and ResolveTenant — which is why it sits here rather than with
+     * the public reads above: the groups differ by authentication, not by
+     * whether a municipality is involved.
+     *
+     * Verification is NOT checked by middleware. A `verified` middleware
+     * answers 403 with Laravel's own body, and the report flow needs to tell
+     * these refusals apart (paused, unverified, over the limit) by problem
+     * type — so the check is in SubmitIssue with the others.
+     */
+    Route::middleware(ResolveTenant::class)->post(
+        '/wards/{province}/{district}/{local_level}/{ward}/issues',
+        IssueSubmissionController::class,
+    )
+        ->whereNumber('ward')
+        ->name('api.v1.wards.issues.store');
 });
 
 // Admin host only: EnsureAdminHost (global) answers 404 anywhere else.
 Route::middleware(['auth:sanctum', 'auth.host'])->prefix('staff')->group(function (): void {
     Route::get('/me', StaffMeController::class)->name('api.v1.staff.me');
+
+    /*
+     * The submission kill switch and the settings beside it
+     * (HW-E11-F01-T04, docs/12 §12.4). operator_admin only, checked in the
+     * controller rather than by a middleware, because the platform half has
+     * no tenant for StaffTenantPolicy to authorize against.
+     *
+     * Neither route opens a tenant through ResolveTenant: the municipality is
+     * named by its tenant key, not by a public slug path, so that pausing a
+     * municipality does not depend on it being published and reachable.
+     * ChangeSetting opens the tenant itself to write the row.
+     */
+    Route::put('/settings/{key}', [SettingsController::class, 'platform'])
+        ->name('api.v1.staff.settings.platform');
+
+    Route::put('/tenants/{tenant_key}/settings/{key}', [SettingsController::class, 'tenant'])
+        ->where('tenant_key', '[0-9a-f]{8}')
+        ->name('api.v1.staff.settings.tenant');
 });
