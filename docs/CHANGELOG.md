@@ -2,6 +2,158 @@
 
 Project documentation and architecture changes. Newest first.
 
+## 2026-12-13 — Phase T: the moderation queue, and what two people have to agree on
+
+### The queue (`HW-E14-F01-T01`)
+
+`moderation_items` and `moderation_decisions`, both tenant-resident, and the
+state machine that is now the only way a report's `moderation_state` changes.
+Reports have arrived `pending` since Phase R with nothing able to approve one;
+they go into a queue as they arrive, in the submission's own transaction.
+
+The item is **the work** — which queue, which ward, who has it, when it is
+due, whether it needs two pairs of eyes — and its `state` mirrors the
+subject's. The subject's own column stays the truth, because that is what
+every read path already asks: a ward page lists `issues` where
+`moderation_state = 'approved'` and knows nothing about queues. Both are
+written in one transaction, or neither is.
+
+One item per subject, enforced by a unique index as well as by the action. A
+retried submission that produced two items would be a report in two states at
+once, one approved and one still pending.
+
+### `moderation_decisions` is the state
+
+Who proposed what, and whether it is still waiting for an answer, is not a
+column on the item: it is the latest `request_second_approval` row and
+whatever follows it. A denormalised "awaiting approval by X" would be a second
+home for the same fact, and the one that drifts. The table is append-only at
+the database level, and the item cannot be deleted to take its decisions with
+it — `restrictOnDelete`, because the foreign key is the half the append-only
+trigger cannot cover.
+
+A proposal records **what it proposes**. Without that column the log would not
+say what the second person was asked to confirm: "approve" and "reject for
+spam" are both proposals, and a bare confirmation after one could mean either.
+A proposed rejection carries its reason code at proposal time, not at
+confirmation — the confirmer is being asked whether *this* refusal, for *this*
+reason, is right.
+
+### What needs a second pair of eyes
+
+Two different reasons, deliberately separate:
+
+* **The decider is affiliated.** This is D-002 rule 3, read directly off their
+  declaration. They propose; somebody of a different affiliation or none
+  confirms.
+* **The item was marked restricted.** A flag a person sets on an item that is
+  sensitive in itself, and it applies whoever decides it, declared or not.
+
+The rule covers **rejection and archiving as much as approval** (`D-038`). An affiliated
+moderator quietly burying a report about their own party's ward is the abuse
+D-002 is most worried about, and a rule that guarded only publication would
+leave exactly that open. `flag` and `needs_review` are deliberately outside
+it: neither ends anything, so requiring confirmation for them would mean two
+people to ask for a second pair of eyes.
+
+Declining a proposal goes through the **same** cross-affiliation gate as
+confirming it. A colleague of the proposer who could not have confirmed must
+not be able to kill it either; the point of the second pair of eyes is that
+they are somebody else's, whichever way they vote.
+
+A declined proposal sends the item back for review. It is not a rejection of
+the report — two people disagreed, and the report has still not been decided.
+
+### Recusal, where no name is written
+
+A report names nobody; reports are about problems, not people (`03` §2). So
+`RecusalSubjects` finds the conflict through the ward instead: a report in
+ward 4 counts as touching every person **currently** holding a seat there and
+every party those seats were won for, because what happens to a report about
+ward 4's drainage reflects on whoever is responsible for it.
+
+The join (`D-039`) is wide on purpose, and the cost is real — a moderator recused from
+one ward councillor cannot touch that ward's queue at all. That is the
+intended direction. If it bites, the answer is a narrower recusal, not a
+looser join: a loose join fails by letting somebody moderate their own party's
+ward while the system reports that everything was checked.
+
+Seats held **today**, not every seat ever held. A party that held the ward two
+terms ago is history, and treating history as a conflict would eventually
+recuse everybody from everything.
+
+### Decided
+
+* **`D-037` — `is_restricted` is set by a person, never guessed from the text.**
+  Matching names was the obvious alternative and was rejected: a name in Nepal
+  is written several ways across Devanagari and Latin, so a matcher loose
+  enough to catch the variants flags half the queue and one tight enough to be
+  quiet misses the case it exists for. Either way it would look like it was
+  working. The rule D-002 actually states — affiliated decider, therefore
+  confirmation — needs no name matching at all, and that is the one the state
+  machine enforces.
+* **`D-040` — `needs_review` is the way out of a deadlock.** While a proposal waits, a
+  settling decision is refused, or the proposer could simply do the thing they
+  were told to propose. But in a small municipality there may be nobody of a
+  different affiliation available to confirm, and an item nobody can answer
+  would otherwise sit in the queue forever. Putting it back for review
+  withdraws the proposal by being newer than it, settles nothing and publishes
+  nothing.
+* **A proposal whose proposer no longer exists cannot be confirmed.**
+  "Different affiliation from whom?" has no answer, and defaulting to yes
+  would make deleting an account a way to launder a proposal.
+* **`published_at` is set once.** A report approved, flagged and approved
+  again must not appear to have been reported this afternoon.
+* **`D-041` — central hears about settled items only.** Publishing "somebody proposed
+  rejecting this" would put a half-made decision about a citizen's report into
+  an index. The outbox event is `moderation.decided`, and draining it is what
+  refreshes the ward page.
+* **The audit event does not copy the moderator's note.** It records that
+  there was one. The note is somebody's own words about a citizen's report, it
+  already lives in an append-only table, and a second copy in another would
+  outlive the deletion of the report it was about (NFR-PRV-03).
+* **`D-042` — turnaround targets are config, not settings.** `issues` is 24 hours, the
+  same promise the submission receipt makes (`09` §5.5) read from the other
+  end. A target that could be moved from a screen would be moved when the
+  queue is behind, which is exactly when the number should stay still and be
+  missed visibly.
+
+### Not in this batch
+
+* **The staff moderation API** (`HW-E14-F01-T03`): the queue listing, item
+  detail, the decision endpoints and assignment. No new routes here — this
+  batch is the schema and the rules, reachable only through the action.
+* **Photographs** (`HW-E12-F01-T01`), still blocked on the R2-vs-MinIO
+  decision, so there is nothing to moderate about an image.
+* **Corrections, content flags and promise evidence.** Their queues are named
+  in the enum and in the column's `CHECK` because the table has to be able to
+  hold them, but none exists yet, and `SubjectState` fails loudly rather than
+  silently deciding nothing.
+* **Screens.** `HW-E14-F02` draws the queue.
+
+### Verified
+
+* 466 tests, 3006 assertions, up from 433. Among the new ones: that a report
+  is queued by its own submission, with its ward and a due date; that an
+  undeclared account cannot moderate at all; that a moderator recused from the
+  ward, or from a party holding a seat in it, is refused, while a recusal
+  about a seat that ended is ignored; that an affiliated moderator can flag
+  and ask for review but cannot approve, reject or archive alone; that a
+  proposal leaves the report pending and publishes only on confirmation; that
+  the proposer cannot confirm their own proposal and neither can a colleague of
+  the same party, while a different party and an unaffiliated moderator can;
+  that declining sends it back for review rather than rejecting it; that a
+  restricted item needs two people even when nobody has declared anything;
+  that a settled item refuses a new decision until it is reopened; that
+  `published_at` does not move on re-approval; that central hears about the
+  confirmation and not the proposal; and that the audit event records the
+  decision without the note.
+* The database keeps its own half: one item per subject, a ward that is a ward
+  of this municipality, a proposal that says what it proposes, a reason code
+  on every refusal including a proposed one, and no update, delete or truncate
+  of a decision.
+* `pint` clean. `phpstan` clean on the locked larastan configuration.
+
 ## 2026-12-13 — Phase S: who may moderate, and what they may not touch
 
 ### Affiliation declarations (`HW-E13-F01-T04`)
@@ -93,10 +245,10 @@ that reaches the content D-002 kept them away from.
 
 ### Not in this batch
 
-* **The moderation queue itself** (`HW-E14-F01-T01`). This is the half D-002
-  needs in place first: the schema, the declarations, the recusal check and
-  the cross-affiliation rule, with no queue yet calling them. Reports still
-  arrive `pending` and nothing can approve one.
+* **The moderation queue itself** (`HW-E14-F01-T01`, since done in Phase T).
+  This is the half D-002 needs in place first: the schema, the declarations,
+  the recusal check and the cross-affiliation rule, with no queue yet calling
+  them. Reports still arrive `pending` and nothing can approve one.
 * **Screens.** All of this is API only; `HW-E13-F02` and `HW-E14-F02` draw it.
 
 ### Verified

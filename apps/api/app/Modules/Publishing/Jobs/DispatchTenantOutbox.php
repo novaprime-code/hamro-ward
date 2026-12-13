@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Modules\Publishing\Jobs;
 
 use App\Modules\Issues\Actions\SubmitIssue;
+use App\Modules\Moderation\Actions\RecordModerationDecision;
 use App\Modules\Publishing\Actions\IndexPersonPage;
 use App\Modules\Publishing\Models\ProcessedOutboxEvent;
 use App\Modules\Publishing\Support\CacheTags;
@@ -117,6 +118,17 @@ final class DispatchTenantOutbox implements ShouldBeUnique, ShouldQueue
          * every run logs a warning about each of them.
          */
         if ($event->event_type === SubmitIssue::SUBMITTED) {
+            return true;
+        }
+
+        /*
+         * An item was settled (HW-E14-F01-T01). Nothing to apply centrally
+         * for the same reason as above — the report index is HW-E30-F03-T01 —
+         * but draining it is what makes the ward page refresh: any applied
+         * event triggers the revalidation below, and an approved report is
+         * the main thing a ward page's cache is stale about.
+         */
+        if ($event->event_type === RecordModerationDecision::DECIDED) {
             return true;
         }
 

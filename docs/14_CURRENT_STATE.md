@@ -16,9 +16,10 @@ Next.js → REST API → tenant resolution → per-municipality database. The
 frontend runs on shadcn/ui primitives mapped onto five switchable palettes.
 Person pages, evidence pages, search and the sitemap exist, and `hw:import` can
 load a real sheet with an audit trail. Citizens can sign in and report an
-issue; nothing can approve one yet. There is still no real data, no staff
-dashboard, no moderation, no photographs on a report, and no production
-environment.
+issue, and a report now goes into a moderation queue that enforces D-002 —
+recusals, and cross-affiliation confirmation — though nothing but a test calls
+it yet. There is still no real data, no staff dashboard, no moderation screen,
+no photographs on a report, and no production environment.
 
 ---
 
@@ -199,6 +200,22 @@ makes approvals need cross-affiliation confirmation, which
 are encrypted, hidden from the models' own serialisation, absent from the
 audit trail, and the backup role is granted nothing on either table.
 
+**The moderation core** (`HW-E14-F01-T01`, Phase T) — `moderation_items` and
+`moderation_decisions` in each municipality, and `RecordModerationDecision`,
+now the only way a report's `moderation_state` changes. A report is queued by
+its own submission, in that transaction, with its ward and a due date against
+the queue's turnaround target. The item mirrors the subject's state; the
+subject's column stays the truth. Decisions are append-only and a decided item
+cannot be deleted to take them with it. Five rules, in order: the actor has
+declared an affiliation; they are not recused from the item; the decision is
+well formed; the item is in a state that takes it; and an affiliated actor —
+or anyone on an item marked restricted — may not approve, reject or archive
+alone. They propose, with what they propose written down, and somebody of a
+different affiliation or none confirms; declining goes through the same gate
+and sends the item back for review. Recusals reach a report through the ward's
+current seats, because a report names nobody. Still API-less: no routes, so
+only the action can reach it.
+
 ---
 
 ## 4. The demonstration data
@@ -232,9 +249,10 @@ Demo path: `/ne` → `/ne/palika/koshi/sunsari/koshara` → wards 1 to 4 in orde
 ## 5. What is not built
 
 The report form itself (`09` §5.5's four steps — the API exists, no screen
-calls it), the moderation queue (`HW-E14-F01-T01` onwards — the D-002 half it
-needs now exists, the queue does not), so every report stays `pending` and the
-public endpoints answer empty; photographs on a report (`HW-E12-F01-T01`,
+calls it), the staff moderation API and screens (`HW-E14-F01-T03`,
+`HW-E14-F02` — the queue and its rules exist, nothing serves them over HTTP),
+so every report still stays `pending` in practice and the public endpoints
+answer empty; photographs on a report (`HW-E12-F01-T01`,
 waiting on the storage decision); the rest of the account area — My reports
 and Settings (`HW-E30-F03`, `HW-E30-F01` settings) — the staff dashboard
 (`HW-E13-F03`), promises, the election module, the AI assistant, Cloudflare
@@ -282,14 +300,12 @@ real geography import has been run — the importer exists, the data does not.
 The demonstration data is the test data until the owner decides otherwise
 (`D-030`), so work continues on v0.2 against it:
 
-1. **The moderation core** (`HW-E14-F01-T01`) — `moderation_items`,
-   `moderation_decisions` and the state machine. Its D-002 dependency
-   (`HW-E13-F01-T04`) landed in Phase S, so the recusal check and the
-   cross-affiliation rule are waiting to be called. This is the blocker on
-   anything being visible: reports are accepted and stored `pending`, nothing
-   can approve one, so the public read path from Phase R answers empty by
-   design. A report also does not yet enqueue a `moderation_item`, because the
-   table arrives with this task.
+1. **The staff moderation API** (`HW-E14-F01-T03`) — the queue listing
+   filtered by state, type, ward and age, item detail, the decision endpoints
+   and assignment. The rules landed in Phase T and nothing but a test can
+   reach them: no route touches a `moderation_item`, so in practice every
+   report is still `pending` and the public read path from Phase R still
+   answers empty. This is now the blocker on anything being visible.
 2. **The report form** (`HW-E11-F02-T01`, `T02`) — `09` §5.5's four steps
    against the endpoint that now exists, with Turnstile on the last one, and
    the receipt and paused states beside it. Photographs are the one step that
@@ -318,7 +334,12 @@ person and evidence pages · `D-022`–`D-024` saved wards · `D-025`–`D-027`
 the importer · `D-028` evidence scoped to its municipality · `D-029` index
 keyed by tenant · `D-034` Fortify with Sanctum cookie sessions ·
 `D-035` the submission kill switch is an OR, not an override · `D-036` a
-recusal is deleted, not revoked.
+recusal is deleted, not revoked · `D-037` an item is marked restricted by a
+person, never guessed from its text · `D-038` the two-person path covers
+rejection and archiving, not only approval · `D-039` recusals reach a report
+through its ward's current seats · `D-040` review withdraws a stuck proposal ·
+`D-041` central hears about settled items only · `D-042` turnaround targets
+are config, not runtime settings.
 
 Full text and reasoning in `DECISIONS.md` up to `D-016`; from `D-017` on, under
 "Decided" in `CHANGELOG.md`.

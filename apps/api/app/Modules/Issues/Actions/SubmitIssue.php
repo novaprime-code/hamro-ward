@@ -20,6 +20,8 @@ use App\Modules\Issues\Settings\IssueSettings;
 use App\Modules\Issues\Support\IssuePublicId;
 use App\Modules\Issues\Support\IssueRateLimits;
 use App\Modules\Issues\Support\ReporterRelationshipSnapshot;
+use App\Modules\Moderation\Actions\EnqueueModerationItem;
+use App\Modules\Moderation\Enums\ModerationSubject;
 use App\Modules\Tenancy\Actions\RecordOutboxEvent;
 use App\Modules\Tenancy\Models\Tenant;
 use Illuminate\Database\QueryException;
@@ -43,14 +45,15 @@ use LogicException;
  * written, and refusing it earlier for a reason that was true all along would
  * be worse.
  *
- * ONE TRANSACTION, in the tenant database, writes four things:
+ * ONE TRANSACTION, in the tenant database, writes five things:
  *   the report, pending;
  *   its first timeline entry, so the public timeline starts at the beginning;
+ *   its moderation queue item, so a moderator can see it (HW-E14-F01-T01);
  *   an outbox event, so central hears about it exactly once (docs/12 §4.3);
  *   an audit event, in the municipality whose data changed.
- * A report that existed without its timeline, or that central never heard
- * about, would both be silent failures — neither shows up as an error, and
- * both are only noticed much later by someone wondering where a report went.
+ * A report with no timeline, no queue item, or no outbox event would all be
+ * silent failures — none shows up as an error, and each is only noticed much
+ * later by someone wondering where a report went.
  */
 final class SubmitIssue
 {
@@ -67,6 +70,7 @@ final class SubmitIssue
         private readonly IssueSettings $settings,
         private readonly IssueRateLimits $limits,
         private readonly ReporterRelationshipSnapshot $relationship,
+        private readonly EnqueueModerationItem $enqueue,
         private readonly RecordOutboxEvent $outbox,
         private readonly RecordAuditEvent $audit,
     ) {}
@@ -178,6 +182,21 @@ final class SubmitIssue
             'from_status' => null,
             'to_status' => LifecycleStatus::Open,
         ]);
+
+        /*
+         * Into the queue, in the same transaction (FR-MOD-01). The report's
+         * own `moderation_state` already says `pending`, but no moderator
+         * reads that: they read a queue, with a ward, a due date and an
+         * assignee. A report whose state said pending while no item existed
+         * would be invisible to every moderator and perfectly fine in the
+         * database — the one failure shape nobody notices until a citizen
+         * asks what happened to their report.
+         */
+        $this->enqueue->handle(
+            subject: ModerationSubject::Issue,
+            subjectId: $issue->id,
+            wardId: $ward->id,
+        );
 
         $this->outbox->handle(self::SUBMITTED, 'issue', $issue->id, [
             'ward_id' => $ward->id,
