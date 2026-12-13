@@ -2,6 +2,117 @@
 
 Project documentation and architecture changes. Newest first.
 
+## 2026-12-13 — Phase S: who may moderate, and what they may not touch
+
+### Affiliation declarations (`HW-E13-F01-T04`)
+
+D-002 was written in September and has been waiting for somewhere to put the
+data ever since. `affiliation_declarations` and `recusals` are central, because
+an affiliation is a fact about a person rather than about a municipality and
+the checks have to hold in every tenant at once (`12` §11.5).
+
+A member of staff declares **their own** affiliation, or declares that they
+have none. There is no path by which anyone records somebody else's, not even
+an operator admin's: a declaration is a statement, and one typed on your
+behalf is not one. What an operator admin does is read it and record having
+read it — the single part of D-002 that no code can check, made visible so
+that an unreviewed declaration stands out.
+
+Re-declaring replaces the row and **clears the review**. Somebody who joins a
+party after being cleared for the queue has changed the fact the clearance was
+given for.
+
+### The part that is easy to get backwards
+
+Declaring an affiliation is **not** a bar. D-002 does not exclude affiliated
+volunteers — most student organisations in Nepal are party-affiliated and the
+project expects their help — it requires their approvals to be confirmed by
+someone of a different affiliation or none. So the gate on the two restricted
+roles, moderator and verifier, is that a declaration **exists**, either way.
+What is barred is holding one of those roles while nobody knows the answer.
+
+`StaffAffiliation::mayConfirm()` answers the other half, and it **fails
+closed**: an unaffiliated confirmer always counts, an affiliated one counts
+only when both declarations name a party and the parties differ. A
+declaration naming an organisation but no party, or a missing declaration,
+counts as possibly the same affiliation. Being wrong in the strict direction
+costs somebody a third moderator; in the other direction it is two members of
+one party approving each other's work.
+
+### Recusals
+
+Three scopes — party, person, admin unit — matched against a subject's
+related ids all at once, because that is how the question is actually asked:
+this report is in ward W, about person P, of party Y, so is this person kept
+away from any of those? Relatives are why this is a list rather than something
+derived from the declaration: an affiliation can be inferred, a cousin
+standing for office cannot (D-002 rule 4).
+
+**Anyone may recuse themselves; only an operator admin may lift one.** The
+asymmetry is the point. The person who knows the ward chair is their
+brother-in-law is the person concerned, and a rule that only works from above
+waits for somebody else to notice — while lifting a restriction is the move
+that reaches the content D-002 kept them away from.
+
+### Private means private
+
+* `details` and `reason` are encrypted at rest and `$hidden` on the models, so
+  a response that returns one is a response built key by key on purpose. The
+  API reports that a recusal **has** a reason, never the reason: a reason
+  names a relative, who has no account here and never agreed to be recorded.
+* The audit trail says a declaration was made and whether it claims an
+  affiliation. It never says what was declared — `audit_events` is
+  append-only and read by more people than the declaration is, so copying a
+  party membership into it would undo the encryption (`05` §9.1).
+* **The backup role is granted nothing on either table**, the one exception to
+  "the backup role can read this database". A nightly dump that carries every
+  volunteer's party membership to wherever dumps are kept is the leak this was
+  encrypted against, and ciphertext would survive the trip.
+* There is no endpoint on which one member of staff can read another's
+  declaration. The `/me/...` routes can only reach the caller's own row, which
+  is the access rule written into the URL rather than hidden in a condition.
+
+### Also
+
+* `StaffAuthorityException` renders itself as problem+json (`06` §16) instead
+  of surfacing as a 500. It had no HTTP callers until now; the new endpoints
+  each carry a type a staff screen can branch on, and the operator-admin gate
+  in both new controllers goes through it rather than `abort(403)`.
+* The staff-session test helpers (`withAdminHost`, `operatorAdmin`,
+  `plainStaff`, `asStaff`) moved from the kill-switch suite into
+  `tests/Pest.php`, now that a second suite needs them.
+
+### Decided
+
+* **D-036: a recusal is deleted, not revoked.** Memberships are revoked and
+  kept, because "who could moderate here on 3 March" must have an answer. A
+  recusal is the opposite shape: nothing reads one as it stood last month, the
+  audit trail holds both the adding and the lifting with who and when, and a
+  table of lifted restrictions that still match on a careless query is a worse
+  failure than a deleted row.
+
+### Not in this batch
+
+* **The moderation queue itself** (`HW-E14-F01-T01`). This is the half D-002
+  needs in place first: the schema, the declarations, the recusal check and
+  the cross-affiliation rule, with no queue yet calling them. Reports still
+  arrive `pending` and nothing can approve one.
+* **Screens.** All of this is API only; `HW-E13-F02` and `HW-E14-F02` draw it.
+
+### Verified
+
+* 433 tests, up from 399. Among the new ones: that a declared affiliation is
+  unreadable in the column and unsearchable by SQL; that no response and no
+  audit event carries what was declared or why somebody was recused; that one
+  member of staff cannot read or write another's declaration or recusals; that
+  re-declaring clears the review; that an operator admin cannot review their
+  own; that the moderator and verifier roles are refused without a declaration
+  and granted with one, affiliated or not, while viewer and data editor need
+  none; that the same-party confirmer is refused and the different-party and
+  unaffiliated ones accepted; and that a subject with no related ids matches
+  no recusal — the empty-`WHERE` case, which would otherwise match every row
+  and block all moderation.
+
 ## 2026-12-13 — Phase R: citizens can report an issue
 
 ### The submission endpoint (`HW-E11-F01-T02`)

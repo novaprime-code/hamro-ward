@@ -183,8 +183,21 @@ for an operator admin, each change audited with the reason given.
 pause cannot be undone by a municipality (`D-035`). Nothing caches it.
 
 **Problem responses** (`06` §16) — `Support\Http\Problem` renders RFC 9457
-`application/problem+json`, used by every refusal on the submission endpoint
-and by `AuthenticationException` across `/api/v1/*`.
+`application/problem+json`, used by every refusal on the submission endpoint,
+by `StaffAuthorityException`, and by `AuthenticationException` across
+`/api/v1/*`.
+
+**Affiliation declarations and recusals** (`HW-E13-F01-T04`, Phase S) — D-002
+in the database at last, centrally: a member of staff declares their own
+affiliation (nobody declares for anyone else), an operator admin records
+having read it, and re-declaring clears that review. Recusals in three scopes
+— party, person, admin unit — which anyone may add to themselves and only an
+operator admin may lift (`D-036`). The moderator and verifier roles need a
+declaration on file, either answer; declaring an affiliation is not a bar, it
+makes approvals need cross-affiliation confirmation, which
+`StaffAffiliation::mayConfirm()` answers and fails closed. Details and reasons
+are encrypted, hidden from the models' own serialisation, absent from the
+audit trail, and the backup role is granted nothing on either table.
 
 ---
 
@@ -219,7 +232,8 @@ Demo path: `/ne` → `/ne/palika/koshi/sunsari/koshara` → wards 1 to 4 in orde
 ## 5. What is not built
 
 The report form itself (`09` §5.5's four steps — the API exists, no screen
-calls it), moderation (`HW-E14`), so every report stays `pending` and the
+calls it), the moderation queue (`HW-E14-F01-T01` onwards — the D-002 half it
+needs now exists, the queue does not), so every report stays `pending` and the
 public endpoints answer empty; photographs on a report (`HW-E12-F01-T01`,
 waiting on the storage decision); the rest of the account area — My reports
 and Settings (`HW-E30-F03`, `HW-E30-F01` settings) — the staff dashboard
@@ -268,11 +282,14 @@ real geography import has been run — the importer exists, the data does not.
 The demonstration data is the test data until the owner decides otherwise
 (`D-030`), so work continues on v0.2 against it:
 
-1. **Affiliation declarations** (`HW-E13-F01-T04`), then **the moderation
-   core** (`HW-E14-F01-T01`, which depends on them for recusal). Together they
-   are the blocker on anything being visible: reports are being accepted and
-   stored `pending`, nothing can approve one, so the public read path added in
-   Phase R answers empty by design.
+1. **The moderation core** (`HW-E14-F01-T01`) — `moderation_items`,
+   `moderation_decisions` and the state machine. Its D-002 dependency
+   (`HW-E13-F01-T04`) landed in Phase S, so the recusal check and the
+   cross-affiliation rule are waiting to be called. This is the blocker on
+   anything being visible: reports are accepted and stored `pending`, nothing
+   can approve one, so the public read path from Phase R answers empty by
+   design. A report also does not yet enqueue a `moderation_item`, because the
+   table arrives with this task.
 2. **The report form** (`HW-E11-F02-T01`, `T02`) — `09` §5.5's four steps
    against the endpoint that now exists, with Turnstile on the last one, and
    the receipt and paused states beside it. Photographs are the one step that
@@ -300,7 +317,8 @@ manual deploy · `D-017` shadcn mapped onto the palettes · `D-020`–`D-021`
 person and evidence pages · `D-022`–`D-024` saved wards · `D-025`–`D-027`
 the importer · `D-028` evidence scoped to its municipality · `D-029` index
 keyed by tenant · `D-034` Fortify with Sanctum cookie sessions ·
-`D-035` the submission kill switch is an OR, not an override.
+`D-035` the submission kill switch is an OR, not an override · `D-036` a
+recusal is deleted, not revoked.
 
 Full text and reasoning in `DECISIONS.md` up to `D-016`; from `D-017` on, under
 "Decided" in `CHANGELOG.md`.

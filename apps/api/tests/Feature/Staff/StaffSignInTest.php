@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 use App\Modules\Accounts\Models\User;
 use App\Modules\Audit\Models\AuditEvent;
+use App\Modules\Staff\Actions\DeclareAffiliation;
 use App\Modules\Staff\Actions\GrantTenantRole;
 use App\Modules\Staff\Enums\TenantRole;
 use App\Modules\Staff\Models\StaffUser;
@@ -119,6 +120,10 @@ it('signs a citizen in on the public host only, with the citizen guard', functio
 it('makes staff enrol two-factor first, and nothing else answers until they have', function (): void {
     $staff = StaffUser::factory()->create(['password' => STAFF_PASSWORD]);
     $tenant = Tenant::factory()->create();
+
+    // The moderator role needs a declaration on file first (D-002,
+    // HW-E13-F01-T04); this test is about two-factor enrolment, not that.
+    app(DeclareAffiliation::class)->handle($staff, false);
     app(GrantTenantRole::class)->handle(StaffUser::factory()->operatorAdmin()->create(), $staff, $tenant, TenantRole::Moderator);
 
     browse('POST', '/login', ['email' => $staff->email, 'password' => STAFF_PASSWORD])->assertOk()->assertJson(['two_factor' => false]);

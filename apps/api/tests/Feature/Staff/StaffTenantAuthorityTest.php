@@ -3,12 +3,14 @@
 declare(strict_types=1);
 
 use App\Modules\Audit\Models\AuditEvent;
+use App\Modules\Staff\Actions\DeclareAffiliation;
 use App\Modules\Staff\Actions\GrantTenantRole;
 use App\Modules\Staff\Actions\RevokeTenantRole;
 use App\Modules\Staff\Enums\TenantRole;
 use App\Modules\Staff\Exceptions\StaffAuthorityException;
 use App\Modules\Staff\Models\StaffMembership;
 use App\Modules\Staff\Models\StaffUser;
+use App\Modules\Staff\Support\StaffAffiliation;
 use App\Modules\Tenancy\Models\Tenant;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
@@ -45,10 +47,47 @@ function staffWorld(): array
     return [StaffUser::factory()->operatorAdmin()->create(), Tenant::factory()->create(), Tenant::factory()->create()];
 }
 
+/**
+ * A restricted role now needs an affiliation declaration on file before it can
+ * be granted (D-002 rule 1, HW-E13-F01-T04). These tests are about where a
+ * role reaches, not about that gate, so the declaration is part of the
+ * fixture — the gate has a test of its own below.
+ */
 function grant(StaffUser $admin, StaffUser $staff, Tenant $tenant, TenantRole $role): StaffMembership
 {
+    if ($role->isRestricted() && ! app(StaffAffiliation::class)->hasDeclared($staff)) {
+        app(DeclareAffiliation::class)->handle($staff, false);
+    }
+
     return app(GrantTenantRole::class)->handle($admin, $staff, $tenant, $role);
 }
+
+it('will not make somebody a moderator before they have declared an affiliation', function (): void {
+    [$admin, $koshara] = staffWorld();
+    $staff = StaffUser::factory()->create();
+
+    expect(fn () => app(GrantTenantRole::class)->handle($admin, $staff, $koshara, TenantRole::Moderator))
+        ->toThrow(StaffAuthorityException::class)
+        ->and(fn () => app(GrantTenantRole::class)->handle($admin, $staff, $koshara, TenantRole::Verifier))
+        ->toThrow(StaffAuthorityException::class);
+
+    /*
+     * The roles D-002 keeps open to everyone need no declaration: outreach,
+     * documents, translation and field checks are not restricted work.
+     */
+    expect(grant($admin, $staff, $koshara, TenantRole::Viewer)->role)->toBe(TenantRole::Viewer);
+
+    /*
+     * And DECLARING AN AFFILIATION is not a bar — this is the part that is
+     * easy to get backwards. An affiliated volunteer may moderate; what their
+     * approvals then need is confirmation across affiliations
+     * (HW-E14-F01-T01). What is barred is nobody knowing either way.
+     */
+    app(DeclareAffiliation::class)->handle($staff, true, ['organization' => 'A students union']);
+
+    expect(app(GrantTenantRole::class)->handle($admin, $staff, $koshara, TenantRole::Moderator)->role)
+        ->toBe(TenantRole::Moderator);
+});
 
 it('confines a moderator to the municipality they moderate', function (): void {
     [$admin, $koshara, $sonapur] = staffWorld();
