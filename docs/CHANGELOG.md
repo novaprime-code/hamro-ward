@@ -2,7 +2,158 @@
 
 Project documentation and architecture changes. Newest first.
 
-## 2026-11-03 — Phase R: photographs for a report
+## 2026-12-13 — Phase R: citizens can report an issue
+
+### The submission endpoint (`HW-E11-F01-T02`)
+
+`POST /api/v1/wards/{province}/{district}/{local_level}/{ward}/issues`, behind
+`auth:sanctum` + `auth.host` and `ResolveTenant`. Phase I built the tables and
+said "nothing writes to them yet"; this is what writes to them.
+
+The municipality is **the one the URL names**, resolved the same way every
+public ward page resolves it, and the report lands in that municipality's own
+database. There is no `tenant_id` on the request and no way to aim a report at
+a municipality other than the one being read — which is what the isolation
+suite now asserts on the write path as well as the read path.
+
+A report is refused before it is stored, in a fixed order: the kill switch,
+then the account's state, then the address verification, then the limits.
+Order matters because the reasons differ in kind — a paused municipality is
+nobody's fault and says so (503, `Retry-After`), an unverified address is a
+step the citizen can take (403), and a limit is a wait (429 with
+`retry_after`). All of them are `application/problem+json`.
+
+`SubmitIssue` writes the issue, its first status event (`null → open`), an
+outbox event and an audit event **in one tenant transaction**, then spends the
+rate limits — so a report that failed to commit does not cost the citizen one
+of their five. The public id is generated with five attempts inside a
+savepoint, because the only honest way to handle a 1-in-millions collision on
+a unique index is to try again.
+
+The reporter's **relationship to the ward is snapshotted** at submission —
+resident, worker, student, visitor — rather than read from their saved wards
+later. Someone who moves away does not retroactively become a visitor on a
+report they made while living there, and a moderator judging standing needs
+what was true when it was written.
+
+### What a report costs, and who pays it (`HW-E11-F01-T02`)
+
+Four limits, in two places, for a reason:
+
+* **3 per ward per day**, counted in the municipality's own database. Exact,
+  and it survives a cache flush.
+* **5 per hour / 20 per day per person**, counted in the central cache. These
+  cross municipalities — one person reporting a pothole where they live and a
+  streetlight where they work is one person — and PostgreSQL cannot count
+  across databases, so there is nowhere else to put them. The cost is written
+  down in `IssueRateLimits`: a cache flush resets them, and the floor that
+  remains is the per-ward count, which is in a database.
+* **15 per hour / 40 per day per client fingerprint**, the backstop for many
+  accounts behind one browser. Deliberately looser than the per-person limit:
+  a fingerprint is address plus user agent, and in Nepal a whole office or
+  campus sits behind one address. It is a ceiling on abuse, not a cap on a
+  household.
+
+The fingerprint (`NFR-PRV-02`) is a salted hash whose salt rotates every 30
+days, counted from the epoch so that two requests in one window agree. Fixed
+salt would make it a permanent pseudonym for a household; no salt would make
+it a lookup table. It is hidden on the model and never public.
+
+### Reading reports without reading reporters (`HW-E11-F01-T03`)
+
+`GET .../issues` lists a ward's **approved** reports, and
+`GET .../issues/{public_id}` is one report with its status timeline. Both are
+public, both serve only `moderation_state = approved`, and both are built
+from an explicit column allowlist rather than a model's attributes — a
+`$hidden` list protects a reporter until somebody adds a column.
+
+Coordinates are rounded **in SQL**, before the row leaves the database, by the
+report's own `location_public_precision` (`FR-ISS-09`): `exact` as stored,
+`approximate` to three decimals, `ward_only` to nothing at all. Three decimals
+is about 100 m at Nepal's latitudes, and it is a grid rather than a jitter —
+the same point always rounds to the same cell, so repeated reads cannot be
+averaged back to the original the way a random offset can.
+
+The tracking code is read as a person typed it: `IssuePublicId::normalise`
+already mapped Crockford's confusable letters, so `O` for `0` and `l` for `1`
+in the body find the report, and an unparseable code is a 404 rather than a
+query.
+
+### The kill switch (`HW-E11-F01-T04`)
+
+A `settings` table in central mirroring the tenant one, a `SettingKey`
+allowlist, and `PUT /api/v1/staff/settings/{key}` and
+`PUT /api/v1/staff/tenants/{tenant_key}/settings/{key}` for an operator admin.
+`issues.submissions_paused` is the first key: set on the platform it pauses
+every municipality, set on a municipality it pauses that one.
+
+Nothing caches it, deliberately. A kill switch read from a cache is a kill
+switch with a TTL between the decision and the effect, and `12` §12.4 asks for
+submissions blocked within a minute; a settings read per submission is the
+cheapest query in the request.
+
+Every change needs a `reason` and a `confirm`, and writes an audit event in
+the database it applies to — which is the whole point of a switch that stops
+the public from being heard.
+
+### Also
+
+* **RFC 9457 problem responses** (`06` §16) finally exist, as
+  `Support\Http\Problem`. `AuthenticationException` on `/api/v1/*` is now a
+  401 problem document rather than a redirect to a route that does not exist.
+  Each document also carries a `message` member mirroring `detail`, because
+  the web tier's `fortify.ts` reads `.message`.
+* `DispatchTenantOutbox` recognises `issue.submitted` and completes it with
+  nothing to do centrally until the citizen's "My reports" needs it
+  (`HW-E30-F03-T01`). An unrecognised event type stays pending forever and
+  warns on every drain.
+* `PublishedWard::numbered()` replaces the ward lookup both issue controllers
+  were about to duplicate.
+* `StaffUserFactory::twoFactorConfirmed()` — a staff account that can actually
+  reach the admin host in a test, secret and recovery codes included, since
+  the database constraint rightly refuses a confirmation without a secret.
+
+### Decided
+
+* **D-035: the submission kill switch is an OR, not an override.** A
+  municipality's setting can pause that municipality; the platform's setting
+  pauses all of them. A municipality cannot un-pause itself while the platform
+  is paused, which is the opposite of how the reporting scope and the other
+  tenant-overridable settings work. A platform pause exists for an incident —
+  a moderation queue nobody is watching, a legal instruction — and a switch
+  that 753 municipalities can each individually defeat is not a switch.
+
+### Not in this batch
+
+* **Photographs.** `FR-ISS-01` allows 0–3 per report, and the storage decision
+  (R2 versus MinIO) is still open, so `HW-E12-F01-T01` stays unbuilt and the
+  endpoint accepts no attachments. Everything else about a report works
+  without them.
+* **Moderation.** Every report is stored `pending` and nothing can approve
+  one, so the public endpoints answer empty until `HW-E14-F01` exists. The
+  tests approve rows directly.
+* **The report form.** This is the API only; `09` §5.5's four-step flow is
+  still to build, and the receipt wording it promises ("usually within 24
+  hours") is returned by the endpoint as `review_hours` rather than written
+  into the web tier twice.
+
+### Verified
+
+* 399 tests, up from 359. Among the new ones: that a paused platform and a
+  paused municipality each refuse with 503 while the other municipality keeps
+  working; that the fourth report into one ward on one day is refused; that a
+  report commits exactly one issue, one status event, one outbox event and one
+  audit event; that a refused report commits none of the four and spends none
+  of the citizen's allowance; that an approved report's `approximate` location
+  arrives rounded and its `ward_only` location arrives absent; that no public
+  response carries a reporter's id, name, address or fingerprint; and that a
+  tracking code from one municipality is a 404 through the other one's
+  address.
+* The isolation suite's route guard now classifies all five new routes, and it
+  has a new test for the write path: a report POSTed through one
+  municipality's address exists in that municipality's database and in no
+  other.
+## 2026-12-13 — Phase S: photographs for a report
 
 ### Taking one in (`HW-E12-F01-T01`)
 
