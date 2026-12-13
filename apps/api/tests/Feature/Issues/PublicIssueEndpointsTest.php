@@ -61,8 +61,13 @@ function storedReport(Tenant $tenant, array $overrides = [], int $wardNumber = 1
             'client_fingerprint' => hash('sha256', 'public-endpoints-test'),
             'moderation_state' => ModerationState::Pending,
             'published_at' => $approved ? now() : null,
-            ...$overrides,
         ]);
+
+        // The overrides land after the insert rather than spread into it, so
+        // the written columns stay a literal list that analysis can check.
+        if ($overrides !== []) {
+            $issue->forceFill($overrides)->save();
+        }
 
         IssueStatusEvent::query()->create([
             'issue_id' => $issue->id,

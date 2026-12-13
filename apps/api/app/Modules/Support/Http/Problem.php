@@ -31,6 +31,7 @@ final class Problem
 {
     /**
      * @param  array<string, mixed>  $extensions  Extra members, e.g. retry_after
+     * @param  array<string, string>  $headers
      */
     public static function response(
         string $type,
@@ -38,7 +39,6 @@ final class Problem
         int $status,
         string $detail,
         array $extensions = [],
-        /** @var array<string, string> */
         array $headers = [],
     ): JsonResponse {
         return response()->json([

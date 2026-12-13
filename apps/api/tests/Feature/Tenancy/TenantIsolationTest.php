@@ -155,7 +155,7 @@ function isolationSheet(string $path, string $label): array
  * Everything that identifies one municipality's data: the ids a request could
  * name, and the strings that would show up in a response that leaked them.
  *
- * @return array{path: string, label: string, person_slug: string, ids: array<string, string>, markers: list<string>}
+ * @return array{path: string, label: string, person_slug: string, issue_public_id: string, ids: array<string, string>, markers: list<string>}
  */
 function isolationFixture(Tenant $tenant, string $label): array
 {
@@ -236,7 +236,7 @@ function isolationFixture(Tenant $tenant, string $label): array
  * Every request a visitor could make about one municipality, through its own
  * address, keyed by route name.
  *
- * @param  array{path: string, person_slug: string, ids: array<string, string>}  $own
+ * @param  array{path: string, person_slug: string, issue_public_id: string, ids: array<string, string>}  $own
  * @return array<string, list<string>>
  */
 function ownRequests(array $own): array

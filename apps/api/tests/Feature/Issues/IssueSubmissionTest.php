@@ -40,7 +40,11 @@ beforeEach(function (): void {
     $this->seed(IssueCategorySeeder::class);
 });
 
-/** The reports stored in a municipality, as rows rather than as responses. */
+/**
+ * The reports stored in a municipality, as rows rather than as responses.
+ *
+ * @return Collection<int, Issue>
+ */
 function storedIssues(Tenant $tenant): Collection
 {
     return inTenant($tenant, fn () => Issue::query()->get());
@@ -391,9 +395,9 @@ it('keeps the reporter out of every public answer', function (): void {
         $receipt = json_encode($created->json(), JSON_THROW_ON_ERROR);
 
         expect($receipt)->not->toContain($user->id)
-            ->not->toContain('Asha Example')
-            ->not->toContain('asha@example.test')
-            ->not->toContain('visitor');
+            ->and($receipt)->not->toContain('Asha Example')
+            ->and($receipt)->not->toContain('asha@example.test')
+            ->and($receipt)->not->toContain('visitor');
 
         // Approve it, and read it back through the public endpoints.
         inTenant($tenant, fn () => Issue::query()->sole()->forceFill([
@@ -410,13 +414,13 @@ it('keeps the reporter out of every public answer', function (): void {
             $body = json_encode(testCase()->getJson($url)->assertOk()->json(), JSON_THROW_ON_ERROR);
 
             expect($body)->not->toContain($user->id)
-                ->not->toContain('Asha Example')
-                ->not->toContain('asha@example.test')
+                ->and($body)->not->toContain('Asha Example')
+                ->and($body)->not->toContain('asha@example.test')
                 // Not the relationship snapshot, and not the fingerprint:
                 // both are moderator context (docs/12 §12.3).
-                ->not->toContain('visitor')
-                ->not->toContain('reporter')
-                ->not->toContain('fingerprint');
+                ->and($body)->not->toContain('visitor')
+                ->and($body)->not->toContain('reporter')
+                ->and($body)->not->toContain('fingerprint');
         }
     });
 });

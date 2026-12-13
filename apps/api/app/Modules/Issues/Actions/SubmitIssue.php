@@ -136,7 +136,8 @@ final class SubmitIssue
         $latitude = $input['latitude'] ?? null;
         $longitude = $input['longitude'] ?? null;
 
-        $issue = $this->createWithPublicId($tenant, [
+        $issue = $this->createWithPublicId($tenant, fn (string $publicId): Issue => Issue::query()->create([
+            'public_id' => $publicId,
             'ward_id' => $ward->id,
             'category_key' => $input['category_key'],
             'title' => $input['title'],
@@ -150,7 +151,7 @@ final class SubmitIssue
             'reporter_relationship' => $relationship,
             'client_fingerprint' => $fingerprint,
             'submitted_at' => now(),
-        ]);
+        ]));
 
         /*
          * The point goes in with explicit SQL. The model does not map the
@@ -218,9 +219,13 @@ final class SubmitIssue
      * cheap half of "collision-safe"; the unique index is the half that is
      * actually true.
      *
-     * @param  array<string, mixed>  $attributes
+     * The insert is the caller's, taking the id to use, so that the written
+     * attributes stay a literal list at the call site where static analysis
+     * can still check every key against the model.
+     *
+     * @param  callable(string): Issue  $insert
      */
-    private function createWithPublicId(Tenant $tenant, array $attributes): Issue
+    private function createWithPublicId(Tenant $tenant, callable $insert): Issue
     {
         for ($attempt = 1; $attempt <= self::PUBLIC_ID_ATTEMPTS; $attempt++) {
             $publicId = IssuePublicId::generate($tenant->tenant_key);
@@ -233,10 +238,7 @@ final class SubmitIssue
                  * refuses every further statement.
                  */
                 return DB::connection((string) config('tenancy.tenant_connection'))
-                    ->transaction(fn (): Issue => Issue::query()->create([
-                        'public_id' => $publicId,
-                        ...$attributes,
-                    ]));
+                    ->transaction(fn (): Issue => $insert($publicId));
             } catch (QueryException $exception) {
                 if (! $this->isPublicIdCollision($exception) || $attempt === self::PUBLIC_ID_ATTEMPTS) {
                     throw $exception;
