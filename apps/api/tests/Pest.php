@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use App\Modules\Accounts\Models\User;
 use App\Modules\Geography\Actions\PublishAdminUnit;
 use App\Modules\Geography\Actions\RefreshSlugPaths;
 use App\Modules\Geography\Enums\AdminLevel;
@@ -19,7 +20,9 @@ use App\Modules\Tenancy\TenantManager;
 use Illuminate\Database\QueryException;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\File;
+use Illuminate\Testing\TestResponse;
 use Pest\Support\HigherOrderTapProxy;
+use Symfony\Component\HttpFoundation\Response;
 use Tests\TestCase;
 
 /*
@@ -253,4 +256,73 @@ function publishAncestorsOf(Tenant $tenant): void
             app(PublishAdminUnit::class)->publish($ancestor);
         }
     }
+}
+
+/*
+| Citizen reports (HW-E11). Shared by the submission suite, the public
+| endpoints and the kill switch, which all need the same two things: a
+| municipality that is actually live, and a valid report body.
+*/
+
+/**
+ * A municipality in the state a real one is in once it has gone live: wards
+ * published, ancestors published, its database migrated and its reference
+ * data synced. `unpublishedWards` adds wards that exist but are still being
+ * checked, which must behave as though they do not exist.
+ *
+ * @param  Closure(Tenant, string): void  $test  the tenant and its slug path
+ */
+function withLiveMunicipality(Closure $test, int $wards = 2, int $unpublishedWards = 0): void
+{
+    withTenantDatabase(function (Tenant $tenant) use ($test): void {
+        publishAncestorsOf($tenant);
+
+        $test($tenant, tenantPath($tenant));
+    }, tenantWithPublishedWards(wards: $wards, unpublishedWards: $unpublishedWards));
+}
+
+/**
+ * One valid report body (docs/05 §6.2 bounds, docs/09 §5.5 fields).
+ *
+ * @param  array<string, mixed>  $overrides
+ * @return array<string, mixed>
+ */
+function reportBody(array $overrides = []): array
+{
+    return [
+        'category_key' => 'drainage',
+        'title' => 'Blocked drain by the school',
+        'description' => 'The drain has overflowed onto the road since Tuesday and children walk through it.',
+        'language' => 'en',
+        ...$overrides,
+    ];
+}
+
+/**
+ * A report sent the way the report flow sends it: as the signed-in citizen,
+ * to the ward's own address. A null user is a signed-out visitor.
+ *
+ * @param  array<string, mixed>  $body
+ * @return TestResponse<Response>
+ */
+function sendReport(?User $user, string $path, int $ward, array $body = []): TestResponse
+{
+    /*
+     * The guard is named rather than left to the default. actingAs() also
+     * makes its guard the default one, so a test that signed a staff account
+     * in first would otherwise put a citizen on the staff guard — and the
+     * public host authenticates only `web` (ConfigureAuthForHost).
+     */
+    $request = $user === null ? testCase() : testCase()->actingAs($user, 'web');
+
+    /*
+     * The public host, named. A relative URL in a test is resolved against
+     * the URL generator's current root, which is the host of the LAST
+     * request — so after a staff call on the admin host, a citizen's report
+     * would silently be sent there, where the guard is staff's and the
+     * answer is a 404 about something else entirely.
+     */
+    $base = rtrim((string) config('app.url'), '/');
+
+    return $request->postJson("{$base}/api/v1/wards/{$path}/{$ward}/issues", reportBody($body));
 }

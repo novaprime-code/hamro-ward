@@ -40,6 +40,26 @@ final class StaffUserFactory extends Factory
         });
     }
 
+    /**
+     * Past two-factor enrolment, which is where a staff account becomes
+     * usable: AuthenticateForHost answers 403 until it is (HW-E13-F01-T02).
+     *
+     * The secret is set because the database requires one alongside a
+     * confirmation (staff_users_two_factor_confirmed_has_secret) — a
+     * confirmed second factor with nothing behind it is not a second factor.
+     * Fortify encrypts both columns, so these go in encrypted too.
+     */
+    public function twoFactorConfirmed(): self
+    {
+        return $this->afterCreating(function (StaffUser $staff): void {
+            $staff->forceFill([
+                'two_factor_secret' => encrypt('ABCDEFGHIJKLMNOP'),
+                'two_factor_recovery_codes' => encrypt(json_encode(['code-one', 'code-two'])),
+                'two_factor_confirmed_at' => now(),
+            ])->save();
+        });
+    }
+
     public function inactive(): self
     {
         return $this->afterCreating(function (StaffUser $staff): void {
