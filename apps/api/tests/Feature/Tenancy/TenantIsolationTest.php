@@ -98,7 +98,22 @@ const CENTRAL_ROUTES = [
     'api.v1.me.wards.store',
     'api.v1.published-paths',
     'api.v1.search',
+    /*
+     * Affiliation declarations and recusals are central because an
+     * affiliation is a fact about a person, not about a municipality, and the
+     * D-002 checks have to hold in every tenant at once (docs/12 §11.5).
+     * A moderator working in two municipalities declares once.
+     */
+    'api.v1.staff.affiliation.show',
+    'api.v1.staff.affiliation.update',
+    'api.v1.staff.affiliations.index',
+    'api.v1.staff.affiliations.review',
     'api.v1.staff.me',
+    'api.v1.staff.recusals.destroy',
+    'api.v1.staff.recusals.index',
+    'api.v1.staff.recusals.mine',
+    'api.v1.staff.recusals.mine.store',
+    'api.v1.staff.recusals.store',
     /*
      * Settings are reached by tenant key, not by a public slug path, so
      * neither route runs ResolveTenant — pausing a municipality must not

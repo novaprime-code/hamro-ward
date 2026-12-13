@@ -12,6 +12,8 @@ use App\Modules\Offices\Http\Controllers\PersonController;
 use App\Modules\Offices\Http\Controllers\WardController;
 use App\Modules\Provenance\Http\Controllers\EvidenceController;
 use App\Modules\Publishing\Http\Controllers\PublishedPathsController;
+use App\Modules\Staff\Http\Controllers\AffiliationController;
+use App\Modules\Staff\Http\Controllers\RecusalController;
 use App\Modules\Staff\Http\Controllers\SettingsController;
 use App\Modules\Staff\Http\Controllers\StaffMeController;
 use App\Modules\Support\Http\Controllers\HealthController;
@@ -193,4 +195,41 @@ Route::middleware(['auth:sanctum', 'auth.host'])->prefix('staff')->group(functio
     Route::put('/tenants/{tenant_key}/settings/{key}', [SettingsController::class, 'tenant'])
         ->where('tenant_key', '[0-9a-f]{8}')
         ->name('api.v1.staff.settings.tenant');
+
+    /*
+     * Affiliation declarations and recusals (HW-E13-F01-T04, D-002,
+     * docs/01 §8.2). Central: an affiliation is a fact about a person, not
+     * about a municipality, and the D-002 checks have to hold in all of them
+     * at once — so none of these routes goes near ResolveTenant.
+     *
+     * The split between `/me/...` and the operator admin's routes is the
+     * access rule, written into the URL rather than hidden in a condition:
+     * the `me` routes can only ever reach the caller's own row, so there is
+     * no id to get wrong and no way to ask for somebody else's.
+     */
+    Route::get('/me/affiliation', [AffiliationController::class, 'show'])
+        ->name('api.v1.staff.affiliation.show');
+    Route::put('/me/affiliation', [AffiliationController::class, 'update'])
+        ->name('api.v1.staff.affiliation.update');
+
+    Route::get('/me/recusals', [RecusalController::class, 'mine'])
+        ->name('api.v1.staff.recusals.mine');
+    Route::post('/me/recusals', [RecusalController::class, 'recuseMyself'])
+        ->name('api.v1.staff.recusals.mine.store');
+
+    Route::get('/affiliations', [AffiliationController::class, 'index'])
+        ->name('api.v1.staff.affiliations.index');
+    Route::post('/affiliations/{staff_user}/review', [AffiliationController::class, 'review'])
+        ->whereUuid('staff_user')
+        ->name('api.v1.staff.affiliations.review');
+
+    Route::get('/staff-users/{staff_user}/recusals', [RecusalController::class, 'index'])
+        ->whereUuid('staff_user')
+        ->name('api.v1.staff.recusals.index');
+    Route::post('/staff-users/{staff_user}/recusals', [RecusalController::class, 'store'])
+        ->whereUuid('staff_user')
+        ->name('api.v1.staff.recusals.store');
+    Route::delete('/recusals/{recusal}', [RecusalController::class, 'destroy'])
+        ->whereUuid('recusal')
+        ->name('api.v1.staff.recusals.destroy');
 });

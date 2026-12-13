@@ -16,8 +16,6 @@ use Database\Seeders\IssueCategorySeeder;
 use Database\Seeders\PositionSeeder;
 use Database\Seeders\SourceTypeSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
-use Illuminate\Testing\TestResponse;
-use Symfony\Component\HttpFoundation\Response;
 
 /*
 | The submission kill switch (HW-E11-F01-T04; FR-ISS-10, docs/12 §12.4).
@@ -33,34 +31,8 @@ beforeEach(function (): void {
     $this->seed(PositionSeeder::class);
     $this->seed(IssueCategorySeeder::class);
 
-    config([
-        'staff.admin_host' => 'admin.hamroward.test',
-        'sanctum.stateful' => ['hamroward.test', 'admin.hamroward.test'],
-    ]);
+    withAdminHost();
 });
-
-/** An operator admin, past enrolment, as a signed-in staff session needs. */
-function operatorAdmin(): StaffUser
-{
-    return StaffUser::factory()->operatorAdmin()->twoFactorConfirmed()->create();
-}
-
-/**
- * One request on the admin host, with the stamps a real staff sign-in leaves.
- *
- * @param  array<string, mixed>  $body
- * @return TestResponse<Response>
- */
-function asStaff(StaffUser $staff, string $method, string $path, array $body = []): TestResponse
-{
-    return testCase()->actingAs($staff, 'staff')
-        ->withHeaders(['Origin' => 'http://admin.hamroward.test'])
-        ->withSession([
-            'staff.signed_in_at' => now()->getTimestamp(),
-            'staff.last_seen_at' => now()->getTimestamp(),
-        ])
-        ->json($method, 'http://admin.hamroward.test/api/v1'.$path, $body);
-}
 
 /**
  * The body the endpoint requires: the value, a reason, and the confirmation

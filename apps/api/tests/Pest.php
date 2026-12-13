@@ -11,6 +11,7 @@ use App\Modules\Geography\Models\AdminUnit;
 use App\Modules\Geography\Models\AdminUnitSlug;
 use App\Modules\Geography\Models\TenantAdminUnit;
 use App\Modules\Imports\Support\ImportFile;
+use App\Modules\Staff\Models\StaffUser;
 use App\Modules\Tenancy\Actions\CreateTenantDatabase;
 use App\Modules\Tenancy\Actions\DropTenantDatabase;
 use App\Modules\Tenancy\Actions\MigrateTenant;
@@ -325,4 +326,53 @@ function sendReport(?User $user, string $path, int $ward, array $body = []): Tes
     $base = rtrim((string) config('app.url'), '/');
 
     return $request->postJson("{$base}/api/v1/wards/{$path}/{$ward}/issues", reportBody($body));
+}
+
+/*
+|--------------------------------------------------------------------------
+| Staff sessions on the admin host
+|--------------------------------------------------------------------------
+|
+| Reaching a staff endpoint in a test takes more than actingAs(): the admin
+| host has to be configured, the request has to arrive on it, and the session
+| has to carry the stamps AuthenticateForHost reads (docs/12 §11.2). These
+| three helpers are that setup, shared because every staff suite needs it.
+*/
+
+/** Points config at the admin host. Call it in a beforeEach. */
+function withAdminHost(): void
+{
+    config([
+        'staff.admin_host' => 'admin.hamroward.test',
+        'sanctum.stateful' => ['hamroward.test', 'admin.hamroward.test'],
+    ]);
+}
+
+/** An operator admin, past enrolment, as a signed-in staff session needs. */
+function operatorAdmin(): StaffUser
+{
+    return StaffUser::factory()->operatorAdmin()->twoFactorConfirmed()->create();
+}
+
+/** A member of staff with no global role: memberships are their only authority. */
+function plainStaff(): StaffUser
+{
+    return StaffUser::factory()->twoFactorConfirmed()->create();
+}
+
+/**
+ * One request on the admin host, with the stamps a real staff sign-in leaves.
+ *
+ * @param  array<string, mixed>  $body
+ * @return TestResponse<Response>
+ */
+function asStaff(StaffUser $staff, string $method, string $path, array $body = []): TestResponse
+{
+    return testCase()->actingAs($staff, 'staff')
+        ->withHeaders(['Origin' => 'http://admin.hamroward.test'])
+        ->withSession([
+            'staff.signed_in_at' => now()->getTimestamp(),
+            'staff.last_seen_at' => now()->getTimestamp(),
+        ])
+        ->json($method, 'http://admin.hamroward.test/api/v1'.$path, $body);
 }

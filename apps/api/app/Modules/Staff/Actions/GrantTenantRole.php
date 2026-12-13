@@ -10,6 +10,7 @@ use App\Modules\Staff\Enums\TenantRole;
 use App\Modules\Staff\Exceptions\StaffAuthorityException;
 use App\Modules\Staff\Models\StaffMembership;
 use App\Modules\Staff\Models\StaffUser;
+use App\Modules\Staff\Support\StaffAffiliation;
 use App\Modules\Tenancy\Models\Tenant;
 
 /**
@@ -19,14 +20,20 @@ use App\Modules\Tenancy\Models\Tenant;
  * audited: the old row keeps saying what the person could do until now. The
  * same role granted twice is a no-op, not a second row.
  *
- * Affiliation declarations (D-002) gate the moderator and verifier roles once
- * they exist (HW-E13-F01-T04).
+ * The two restricted roles, moderator and verifier, need an affiliation
+ * declaration on file before they can be granted (D-002 rule 1,
+ * HW-E13-F01-T04). Having declared an affiliation is NOT a bar — D-002 does
+ * not exclude affiliated volunteers, it requires their approvals to be
+ * confirmed across affiliations, which the moderation state machine enforces
+ * at decision time (HW-E14-F01-T01). What is barred is holding one of these
+ * roles while nobody knows the answer.
  */
 final class GrantTenantRole
 {
     public function __construct(
         private readonly RecordAuditEvent $audit,
         private readonly RevokeTenantRole $revoke,
+        private readonly StaffAffiliation $affiliation,
     ) {}
 
     public function handle(StaffUser $actor, StaffUser $staff, Tenant $tenant, TenantRole $role): StaffMembership
@@ -37,6 +44,10 @@ final class GrantTenantRole
 
         if (! $staff->is_active) {
             throw StaffAuthorityException::inactive();
+        }
+
+        if ($role->isRestricted() && ! $this->affiliation->hasDeclared($staff)) {
+            throw StaffAuthorityException::needsAffiliationDeclaration($role->value);
         }
 
         return $staff->getConnection()->transaction(function () use ($actor, $staff, $tenant, $role): StaffMembership {
