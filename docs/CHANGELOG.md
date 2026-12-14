@@ -2,6 +2,140 @@
 
 Project documentation and architecture changes. Newest first.
 
+## 2026-12-14 — Phase U: a moderator can actually work the queue
+
+### The staff moderation API (`HW-E14-F01-T03`)
+
+Phase T built the queue and the rules and left them reachable only from a
+test. Seven endpoints now serve them, and `HW-E14-F01` — the moderation core —
+is complete:
+
+| | |
+|---|---|
+| `GET …/moderation/items` | the queue, filtered by state, type, ward, age and assignment |
+| `GET …/moderation/items/{item}` | the report, its whole decision history, and what *this* moderator may do |
+| `POST …/moderation/items/{item}/decisions` | one decision, through the state machine |
+| `PUT`/`DELETE …/moderation/items/{item}/assignment` | take an item, or put it back |
+| `POST …/issues/{public_id}/status` | move a published report along its timeline |
+| `GET …/audit` | the municipality's own trail |
+
+### `ResolveStaffTenant`
+
+All of them sit behind one new middleware, because the three things it does
+are the three a controller must never be trusted to remember: find the
+municipality, refuse a member of staff who has no live membership there, and
+point the tenant connections at that database.
+
+The municipality is named by its **tenant key**, not by a slug path. Staff
+work on a municipality before it is published, so an address that depended on
+publication would hide exactly the municipalities that still need the work.
+An unpublished or still-provisioning municipality is reachable for the same
+reason; one whose schema is behind this deployment is a 503, as on the public
+path, because staff *write*.
+
+A member of staff of one municipality asking about another's queue gets a
+**404**, not a 403: "forbidden" would confirm that the other municipality has
+a queue. A member in the wrong role gets a 403, because they already know the
+place exists and the honest answer is "not with this role".
+
+### One truth about who may do what
+
+`ModerationAuthority` now holds the D-002 predicates, and **both** the state
+machine and the API read it. The review screen asks "may this person approve
+this" to decide which buttons to draw; the action asks the same question to
+refuse. A screen that offered a decision the action then refused would teach
+moderators that the rules are arbitrary, and one that hid a decision the
+action would have allowed would quietly shrink who can work the queue. The
+item detail returns an `authority` block and an `available_decisions` list,
+and a decision's response returns the refreshed version of both — so the
+moderator who has just proposed something sees the buttons change without a
+second request.
+
+### The report's own timeline
+
+`lifecycle_status` is a different question from `moderation_state` and now has
+its own action and endpoint: what happened to the problem, not whether the
+public may see the report. One rule only — a report the public cannot see has
+no public timeline to move, which matters most for a *rejected* one, where
+marking it resolved would be a municipality claiming credit for fixing
+something it had refused to publish.
+
+**Any status may follow any other, including backwards.** A municipality does
+not move through "reported → acknowledged → in progress → resolved" tidily,
+and a graph that insisted would be worked around by picking whatever it
+accepted. A problem that was called resolved and came back is the most
+important thing a public timeline can show.
+
+### Decided
+
+* **`D-043` — reading the queue is open to every role; deciding is not.** A
+  verifier noticing a backlog is how a team of volunteers copes, and the queue
+  carries no citizen's identity for them to see. The authority to act is asked
+  for separately, per endpoint.
+* **`D-044` — a moderator is never told who reported something.** Not the
+  account, not the relationship snapshot, not the fingerprint, and not an
+  opaque token standing in for any of them (`12` §12.3: identity to
+  moderators, not shown by default). The decision turns on the text, the
+  category and the place; knowing the reporter can only change it in ways this
+  project does not want. Abuse is answered by the rate limits, which need no
+  moderator to see anything.
+* **`D-045` — nobody is assigned work by somebody else.** A moderator takes an
+  item or puts it back. A rota of two volunteers a day needs no dispatcher,
+  and an assignment made *for* somebody sits untouched while they are away —
+  which looks, from the queue, exactly like an item nobody has opened. Taking
+  an item somebody holds is a 409 rather than a silent reassignment: two
+  people opened the same report, and the second should be told while they can
+  still pick another. An operator admin may *release* another's item, the one
+  case where somebody else's assignment is touched, and the least invasive one
+  because it only returns work to the pool.
+* **`D-046` — the audit trail is readable by every role in the municipality.**
+  A trail only its keeper can read is a filing cabinet, not accountability.
+* **`D-047` — the trail is paged by a cursor, not an offset.** The table only
+  grows and is appended to while somebody reads it; page two of an
+  offset-paged list would repeat a row for every event written in between.
+
+### Fixed on the way
+
+**The isolation suite was classifying these endpoints as central.** It split
+tenant-scoped from central on one middleware, `ResolveTenant`, and the new
+staff middleware is a different class — so seven routes that read a
+municipality's unpublished reports were counted as touching no tenant at all,
+by the suite that exists to catch exactly that. It now counts either
+middleware, keeps the staff routes in their own list, and that list names the
+tests that prove their isolation, including a new one that gives an operator
+admin authority in two municipalities at once and checks that neither one's
+items, tracking codes or trail are reachable through the other's address.
+
+### Not in this batch
+
+* **The screens** (`HW-E14-F02`): the queue, the review panel and the audit
+  log. This is the API they will call.
+* **Guidelines and onboarding** (`HW-E14-F03`), which are documents rather than
+  code.
+* **Assigning work to another person**, deliberately — see `D-045`.
+* **Corrections, flags and promise evidence**: their queues are named but
+  nothing creates one yet (`HW-E15-F01-T01` onwards).
+
+### Verified
+
+* 505 tests, 3267 assertions, up from 466. Twenty-six are new, over HTTP on
+  the admin host, because what needed proving is the whole path: the host, the
+  session, the membership, the tenant switch and the rules.
+* Among them: that every role may read a queue and only a moderator may decide
+  one; that staff of another municipality get a 404; that the endpoints are
+  not served on the public host; that decided work stays out of the queue
+  until asked for; that a ward the municipality does not have matches nothing
+  rather than everything; that the overdue count appears once the target
+  passes; that no response anywhere carries the reporter's id or address; that
+  an affiliated moderator is refused and then walked through the two-person
+  path with the authority block changing under them; that a recused moderator
+  is told so and offered nothing; that taking an item somebody holds is
+  refused; that a resolved problem can be recorded as having come back; that a
+  tracking code works typed with Crockford's look-alikes; and that one
+  municipality's queue, items, codes and trail are unreachable through
+  another's address even for somebody with authority in both.
+* `pint` clean. `phpstan` clean.
+
 ## 2026-12-13 — Phase T: the moderation queue, and what two people have to agree on
 
 ### The queue (`HW-E14-F01-T01`)
@@ -120,9 +254,10 @@ recuse everybody from everything.
 
 ### Not in this batch
 
-* **The staff moderation API** (`HW-E14-F01-T03`): the queue listing, item
-  detail, the decision endpoints and assignment. No new routes here — this
-  batch is the schema and the rules, reachable only through the action.
+* **The staff moderation API** (`HW-E14-F01-T03`, since done in Phase U): the
+  queue listing, item detail, the decision endpoints and assignment. No new
+  routes here — this batch is the schema and the rules, reachable only through
+  the action.
 * **Photographs** (`HW-E12-F01-T01`), still blocked on the R2-vs-MinIO
   decision, so there is nothing to moderate about an image.
 * **Corrections, content flags and promise evidence.** Their queues are named

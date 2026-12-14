@@ -18,6 +18,7 @@ use App\Modules\Offices\Models\Person;
 use App\Modules\Offices\Models\Vacancy;
 use App\Modules\Offices\Models\WardOffice;
 use App\Modules\Provenance\Models\TenantSource;
+use App\Modules\Staff\Http\Middleware\ResolveStaffTenant;
 use App\Modules\Tenancy\Events\TenancyInitialized;
 use App\Modules\Tenancy\Http\Middleware\ResolveTenant;
 use App\Modules\Tenancy\Models\Tenant;
@@ -86,6 +87,35 @@ const TENANT_ROUTES = [
 const TENANT_WRITE_ROUTES = [
     'api.v1.uploads.store',
     'api.v1.wards.issues.store',
+];
+
+/**
+ * Staff endpoints that open a tenant through ResolveStaffTenant instead of
+ * ResolveTenant (`HW-E14-F01-T03`).
+ *
+ * A separate middleware, so a separate list — and the classifier below counts
+ * BOTH as tenant-scoped, because what makes a route tenant-scoped is that it
+ * opens a municipality's database, not which class did the opening. Before
+ * this list existed these seven routes were classified as central, which was
+ * the most dangerous shape the mistake could take: seven routes reading one
+ * municipality's reports while the suite that exists to catch cross-tenant
+ * leaks counted them as touching no tenant at all.
+ *
+ * None can be exercised by ownRequests(): each needs a staff session on the
+ * admin host and a live membership in that municipality. Their isolation is
+ * proven in tests/Feature/Moderation/StaffModerationApiTest.php —
+ * "it answers 404 to staff of another municipality, so one cannot map the
+ * other", "it keeps one municipality out of another municipality trail", and
+ * "it serves each municipality its own queue and none of the other's".
+ */
+const STAFF_TENANT_ROUTES = [
+    'api.v1.staff.audit.index',
+    'api.v1.staff.issues.status',
+    'api.v1.staff.moderation.assignment.release',
+    'api.v1.staff.moderation.assignment.take',
+    'api.v1.staff.moderation.decisions.store',
+    'api.v1.staff.moderation.items.index',
+    'api.v1.staff.moderation.items.show',
 ];
 
 /**
@@ -314,7 +344,15 @@ it('classifies every API route as tenant-scoped or central', function (): void {
             continue;
         }
 
-        in_array(ResolveTenant::class, $route->gatherMiddleware(), true)
+        $middleware = $route->gatherMiddleware();
+
+        /*
+         * Either middleware opens a municipality's database, so either makes
+         * the route tenant-scoped. Splitting on ResolveTenant alone would let
+         * a staff endpoint that reads a tenant be filed as central.
+         */
+        in_array(ResolveTenant::class, $middleware, true)
+        || in_array(ResolveStaffTenant::class, $middleware, true)
             ? $tenant[] = $name
             : $central[] = $name;
     }
@@ -325,7 +363,7 @@ it('classifies every API route as tenant-scoped or central', function (): void {
     // A new endpoint fails here until it is added to one list — and, if it
     // opens a tenant, either to ownRequests() so the assertions below cover
     // it, or to TENANT_WRITE_ROUTES naming the test that does.
-    $classified = [...TENANT_ROUTES, ...TENANT_WRITE_ROUTES];
+    $classified = [...TENANT_ROUTES, ...TENANT_WRITE_ROUTES, ...STAFF_TENANT_ROUTES];
     sort($classified);
 
     expect($tenant)->toBe($classified)
