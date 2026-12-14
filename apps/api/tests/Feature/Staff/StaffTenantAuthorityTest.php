@@ -28,6 +28,9 @@ use Illuminate\Support\Str;
 uses(RefreshDatabase::class);
 
 beforeEach(function (): void {
+    // The staff endpoints below answer only on the admin host.
+    withAdminHost();
+
     // A stand-in for the staff endpoints that arrive with moderation
     // (HW-E14-F01-T03): signed in on the staff guard, authorised per tenant.
     Route::middleware(['web', 'auth:staff'])->get('/_test/staff/{tenantKey}/queue', function (string $tenantKey) {
@@ -206,4 +209,54 @@ it('keeps staff secrets out of serialised output', function (): void {
     $staff->forceFill(['two_factor_secret' => 'JBSWY3DPEHPK3PXP'])->save();
 
     expect($staff->refresh()->toArray())->not->toHaveKeys(['password', 'two_factor_secret', 'two_factor_recovery_codes', 'remember_token']);
+});
+
+/*
+| The municipality switcher's contents (HW-E14-F02-T01, 09 §6). `memberships`
+| answers "what was granted to me"; `tenants` answers "where may these screens
+| point", and the two differ for an operator admin, who holds no membership and
+| may nonetheless work every municipality.
+*/
+
+it('tells a member of staff which municipalities their screens may address, by name', function (): void {
+    [$admin, $koshara, $sonapur] = staffWorld();
+
+    $staff = plainStaff();
+    grant($admin, $staff, $koshara, TenantRole::Moderator);
+
+    $body = asStaff($staff, 'GET', '/staff/me')->assertOk()->json('data');
+
+    expect($body['tenants'])->toHaveCount(1)
+        ->and($body['tenants'][0]['tenant_key'])->toBe($koshara->tenant_key)
+        ->and($body['tenants'][0]['role'])->toBe('moderator')
+        ->and($body['tenants'][0]['name']['en'])->toBe($koshara->adminUnit->name_en)
+        ->and($body['tenants'][0]['name']['ne'])->toBe($koshara->adminUnit->name_ne)
+        // The one they are not a member of is not in the list, named or otherwise.
+        ->and(json_encode($body))->not->toContain($sonapur->tenant_key);
+});
+
+it('gives an operator admin every workable municipality and no invented role', function (): void {
+    [$admin, $koshara, $sonapur] = staffWorld();
+
+    // Archived and suspended municipalities are not workable, so they are not
+    // offered: ResolveStaffTenant would answer 503 for either.
+    $archived = Tenant::factory()->create(['status' => 'archived']);
+    $suspended = Tenant::factory()->create(['status' => 'suspended']);
+
+    // Every staff endpoint needs confirmed two-factor, which staffWorld()'s
+    // admin does not have — and the database will not let one be faked
+    // without a secret, so this is a properly enrolled operator admin.
+    $enrolled = StaffUser::factory()->operatorAdmin()->twoFactorConfirmed()->create();
+
+    $body = asStaff($enrolled, 'GET', '/staff/me')->assertOk()->json('data');
+    $keys = array_column($body['tenants'], 'tenant_key');
+
+    expect($body['memberships'])->toBe([])
+        ->and($keys)->toContain($koshara->tenant_key)
+        ->and($keys)->toContain($sonapur->tenant_key)
+        ->and($keys)->not->toContain($archived->tenant_key)
+        ->and($keys)->not->toContain($suspended->tenant_key)
+        // Acting by global role is not the same as holding a tenant role, and
+        // the payload says so rather than claiming one.
+        ->and(array_column($body['tenants'], 'role'))->toBe([null, null]);
 });

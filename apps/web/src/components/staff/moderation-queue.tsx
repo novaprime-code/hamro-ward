@@ -1,0 +1,300 @@
+'use client';
+
+import Link from 'next/link';
+import { useCallback, useEffect, useState } from 'react';
+
+import { StaffShell } from '@/components/staff/staff-shell';
+import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
+import { Badge } from '@/components/ui/badge';
+import { Button } from '@/components/ui/button';
+import { Skeleton } from '@/components/ui/skeleton';
+import {
+  fetchQueue,
+  type ModerationState,
+  type QueueFilters,
+  type QueueRow,
+  type QueueSummary,
+  refusalMessage,
+  stateLabel,
+  waitingLabel,
+} from '@/lib/moderation';
+
+/**
+ * The moderation queue (HW-E14-F02-T01; 09 §6, FR-MOD-05).
+ *
+ * Rows carry age, ward, state, whether the item is restricted and who holds
+ * it. Everything a row shows comes from the API: the server computes age and
+ * overdueness because only the server knows what "now" is, and only the server
+ * knows the target time for a queue.
+ *
+ * Colour is never the only signal (project instructions §3): overdue is a word
+ * and an icon as well as a colour, so it survives a monochrome screen and a
+ * colour-blind reader.
+ */
+
+const OPEN_STATES: ModerationState[] = ['pending', 'needs_review', 'flagged'];
+
+type Load =
+  | { name: 'loading' }
+  | { name: 'error'; message: string }
+  | { name: 'ready'; rows: QueueRow[]; summary: QueueSummary; page: number; perPage: number; total: number };
+
+export function ModerationQueue({ tenantKey }: { tenantKey: string }) {
+  return (
+    <StaffShell tenantKey={tenantKey} title="Queue">
+      {() => <QueueBody tenantKey={tenantKey} />}
+    </StaffShell>
+  );
+}
+
+function QueueBody({ tenantKey }: { tenantKey: string }) {
+  const [filters, setFilters] = useState<QueueFilters>({ state: OPEN_STATES, assignment: 'any', page: 1 });
+  const [load, setLoad] = useState<Load>({ name: 'loading' });
+
+  const reload = useCallback(
+    async (next: QueueFilters) => {
+      setLoad({ name: 'loading' });
+
+      const response = await fetchQueue(tenantKey, next);
+
+      if (response.status !== 200) {
+        setLoad({ name: 'error', message: refusalMessage(response.status, response.body) });
+
+        return;
+      }
+
+      const body = response.body as {
+        data: QueueRow[];
+        meta: { page: number; per_page: number; total: number; summary: QueueSummary };
+      };
+
+      setLoad({
+        name: 'ready',
+        rows: body.data,
+        summary: body.meta.summary,
+        page: body.meta.page,
+        perPage: body.meta.per_page,
+        total: body.meta.total,
+      });
+    },
+    [tenantKey],
+  );
+
+  useEffect(() => {
+    void reload(filters);
+  }, [filters, reload]);
+
+  /** Any filter change starts again at page one: page 3 of a new filter is a lie. */
+  const apply = (change: Partial<QueueFilters>) => setFilters((current) => ({ ...current, ...change, page: 1 }));
+
+  return (
+    <div className="space-y-5">
+      {load.name === 'ready' ? <Summary summary={load.summary} /> : null}
+
+      <Filters filters={filters} onChange={apply} />
+
+      {load.name === 'loading' ? (
+        <div className="space-y-2" aria-busy="true">
+          <Skeleton className="h-16 w-full" />
+          <Skeleton className="h-16 w-full" />
+          <Skeleton className="h-16 w-full" />
+        </div>
+      ) : null}
+
+      {load.name === 'error' ? (
+        <Alert variant="destructive">
+          <AlertTitle>The queue could not be loaded</AlertTitle>
+          <AlertDescription>{load.message}</AlertDescription>
+        </Alert>
+      ) : null}
+
+      {load.name === 'ready' ? (
+        load.rows.length === 0 ? (
+          <p className="rounded-control border border-dashed border-border p-6 text-center text-sm text-muted-foreground">
+            Nothing here. Either the queue is clear or no item matches these filters.
+          </p>
+        ) : (
+          <>
+            <ul className="space-y-2" aria-label="Items awaiting moderation">
+              {load.rows.map((row) => (
+                <li key={row.id}>
+                  <Row row={row} tenantKey={tenantKey} />
+                </li>
+              ))}
+            </ul>
+            <Pager
+              page={load.page}
+              perPage={load.perPage}
+              total={load.total}
+              onPage={(page) => setFilters((current) => ({ ...current, page }))}
+            />
+          </>
+        )
+      ) : null}
+    </div>
+  );
+}
+
+/** Three figures a moderator acts on: how much is open, how much is late, how much is stuck. */
+function Summary({ summary }: { summary: QueueSummary }) {
+  return (
+    <dl className="grid grid-cols-3 gap-3 text-sm">
+      {[
+        { label: 'Open', value: summary.open },
+        { label: 'Past target', value: summary.overdue },
+        { label: 'Awaiting confirmation', value: summary.awaiting_confirmation },
+      ].map((figure) => (
+        <div key={figure.label} className="rounded-control border border-border bg-card p-3">
+          <dt className="text-muted-foreground">{figure.label}</dt>
+          <dd className="font-display text-[22px] font-bold">{figure.value}</dd>
+        </div>
+      ))}
+    </dl>
+  );
+}
+
+function Filters({ filters, onChange }: { filters: QueueFilters; onChange: (change: Partial<QueueFilters>) => void }) {
+  const [ward, setWard] = useState('');
+
+  return (
+    <div className="flex flex-wrap items-end gap-3 rounded-control border border-border bg-card p-3 text-sm">
+      <label className="flex flex-col gap-1">
+        <span className="text-muted-foreground">State</span>
+        <select
+          className="rounded-control border border-border bg-background px-2 py-1"
+          value={filters.state?.length === 1 ? filters.state[0] : 'open'}
+          onChange={(event) =>
+            onChange({ state: event.target.value === 'open' ? OPEN_STATES : [event.target.value as ModerationState] })
+          }
+        >
+          <option value="open">Open</option>
+          {(['pending', 'needs_review', 'flagged', 'approved', 'rejected', 'archived'] as ModerationState[]).map((state) => (
+            <option key={state} value={state}>
+              {stateLabel(state)}
+            </option>
+          ))}
+        </select>
+      </label>
+
+      <label className="flex flex-col gap-1">
+        <span className="text-muted-foreground">Assigned</span>
+        <select
+          className="rounded-control border border-border bg-background px-2 py-1"
+          value={filters.assignment ?? 'any'}
+          onChange={(event) => onChange({ assignment: event.target.value as QueueFilters['assignment'] })}
+        >
+          <option value="any">Anyone</option>
+          <option value="me">Me</option>
+          <option value="unassigned">Nobody</option>
+        </select>
+      </label>
+
+      <label className="flex flex-col gap-1">
+        <span className="text-muted-foreground">Ward</span>
+        <input
+          className="w-20 rounded-control border border-border bg-background px-2 py-1"
+          inputMode="numeric"
+          value={ward}
+          placeholder="any"
+          onChange={(event) => {
+            const value = event.target.value.replace(/\D/g, '');
+
+            setWard(value);
+            onChange({ ward: value === '' ? null : Number(value) });
+          }}
+        />
+      </label>
+
+      <label className="flex items-center gap-2">
+        <input
+          type="checkbox"
+          checked={filters.overdue === true}
+          onChange={(event) => onChange({ overdue: event.target.checked })}
+        />
+        <span>Past target only</span>
+      </label>
+    </div>
+  );
+}
+
+function Row({ row, tenantKey }: { row: QueueRow; tenantKey: string }) {
+  return (
+    <Link
+      href={`/moderation/${tenantKey}/items/${row.id}`}
+      className="block space-y-1.5 rounded-control border border-border bg-card p-3 hover:border-primary/60"
+    >
+      <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
+        <span className="font-medium">{row.title ?? (row.subject_type === 'issue' ? 'Reported issue' : row.subject_type)}</span>
+        <span className={`ml-auto text-sm ${row.overdue ? 'font-medium text-destructive' : 'text-muted-foreground'}`}>
+          {row.overdue ? <AlertIcon /> : null}
+          {waitingLabel(row)}
+        </span>
+      </div>
+
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-muted-foreground">
+        {row.ward_number === null ? null : <span>Ward {row.ward_number}</span>}
+        {row.category === null ? null : <span>{row.category}</span>}
+
+        <Badge variant={row.state === 'pending' ? 'unverified' : 'neutral'}>{stateLabel(row.state)}</Badge>
+
+        {row.is_restricted ? (
+          <Badge variant="neutral" title="Needs a second approval">
+            <LockIcon /> Restricted
+          </Badge>
+        ) : null}
+
+        {row.assigned_to === null ? null : <Badge variant="neutral">Assigned</Badge>}
+      </div>
+    </Link>
+  );
+}
+
+function Pager({
+  page,
+  perPage,
+  total,
+  onPage,
+}: {
+  page: number;
+  perPage: number;
+  total: number;
+  onPage: (page: number) => void;
+}) {
+  const pages = Math.max(1, Math.ceil(total / perPage));
+
+  if (pages === 1) {
+    return <p className="text-sm text-muted-foreground">{total} items.</p>;
+  }
+
+  return (
+    <div className="flex items-center justify-between gap-3 text-sm">
+      <Button type="button" variant="outline" disabled={page <= 1} onClick={() => onPage(page - 1)}>
+        Previous
+      </Button>
+      <span className="text-muted-foreground">
+        Page {page} of {pages} · {total} items
+      </span>
+      <Button type="button" variant="outline" disabled={page >= pages} onClick={() => onPage(page + 1)}>
+        Next
+      </Button>
+    </div>
+  );
+}
+
+/* Icons are inline so that colour is never the only signal (NFR-ACC-01). */
+
+function AlertIcon() {
+  return (
+    <svg aria-hidden="true" viewBox="0 0 16 16" className="mr-1 inline size-3.5" fill="currentColor">
+      <path d="M8 1.5 15 14H1L8 1.5Zm0 4.25a.75.75 0 0 0-.75.75v2.5a.75.75 0 0 0 1.5 0v-2.5A.75.75 0 0 0 8 5.75Zm0 5a.9.9 0 1 0 0 1.8.9.9 0 0 0 0-1.8Z" />
+    </svg>
+  );
+}
+
+function LockIcon() {
+  return (
+    <svg aria-hidden="true" viewBox="0 0 16 16" className="size-3.5" fill="currentColor">
+      <path d="M8 1a3 3 0 0 0-3 3v2H4.5A1.5 1.5 0 0 0 3 7.5v6A1.5 1.5 0 0 0 4.5 15h7a1.5 1.5 0 0 0 1.5-1.5v-6A1.5 1.5 0 0 0 11.5 6H11V4a3 3 0 0 0-3-3Zm1.5 5h-3V4a1.5 1.5 0 0 1 3 0v2Z" />
+    </svg>
+  );
+}

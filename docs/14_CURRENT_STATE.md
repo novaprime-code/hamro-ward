@@ -17,10 +17,12 @@ frontend runs on shadcn/ui primitives mapped onto five switchable palettes.
 Person pages, evidence pages, search and the sitemap exist, and `hw:import` can
 load a real sheet with an audit trail. Citizens can sign in and report an
 issue, and a moderator can work it: a report goes into a queue that enforces
-D-002 — recusals, and cross-affiliation confirmation — and the staff API now
-serves that queue, its decisions, a report's timeline and the municipality's
-audit trail. There is still no real data, no staff dashboard, no moderation
-screen, no photographs on a report, and no production environment.
+D-002 — recusals, and cross-affiliation confirmation — the staff API serves
+that queue, its decisions, a report's timeline and the municipality's audit
+trail, and three screens on the admin host now draw them, so the path from a
+citizen's report to a published one runs through a person rather than through
+`curl`. There is still no real data, no report form, no photographs on a
+report, and no production environment.
 
 ---
 
@@ -237,6 +239,17 @@ at that database. `ModerationAuthority` holds the D-002 predicates and is read
 by both the state machine and the API, so a screen cannot offer a decision the
 action would refuse. No response carries the reporter.
 
+**The moderation screens** (`HW-E14-F02`, Phase V) — `/moderation/{tenant}`,
+`/moderation/{tenant}/items/{item}` and `/audit/{tenant}` on the admin host,
+which completes `HW-E14-F02`. The queue filters by state, assignment, ward and
+age and carries three header figures; the review screen shows the report and a
+decision panel that offers exactly the decisions the API says are available,
+with A / R / N on a desktop; the audit log pages by cursor. The municipality is
+in the URL and the switcher reads `/staff/me`, which now names every
+municipality the account may work, by name. None of D-002 is reimplemented
+here: the panel renders `authority` and `available_decisions` and says why it
+is blocked before anything is typed.
+
 ---
 
 ## 4. The demonstration data
@@ -270,8 +283,8 @@ Demo path: `/ne` → `/ne/palika/koshi/sunsari/koshara` → wards 1 to 4 in orde
 ## 5. What is not built
 
 The report form itself (`09` §5.5's four steps — the API exists, no screen
-calls it), the moderation screens (`HW-E14-F02` — the API is complete, nothing
-draws it, so a moderator would need an HTTP client); photographs on a report
+calls it), moderation guidelines and moderator onboarding (`HW-E14-F03`, the
+documents that are all that remains of `HW-E14`); photographs on a report
 (`HW-E12-F01-T01`, waiting on the storage decision); the rest of the account
 area — My reports
 and Settings (`HW-E30-F03`, `HW-E30-F01` settings) — the staff dashboard
@@ -302,6 +315,12 @@ real geography import has been run — the importer exists, the data does not.
   gap in the project.
 * **`ci-api.yml` has no `docker build` smoke check.** The web workflow already
   runs `pnpm --filter web build`; the API image is only built after merge.
+* **`09` §6 and `12` §12.3 disagree about the reporter on the review screen.**
+  `09` asks for a display name, a relationship to the ward and an email reveal;
+  `12` says identity is not shown to moderators by default. `D-044` followed
+  `12` and the screen shows no reporter, because the API sends none. One of the
+  two documents should be corrected deliberately rather than left for whichever
+  a future screen is built from.
 * **Three duplicate components** may still exist in `apps/web/src/components/`
   (`beta-banner`, `site-header`, `site-footer` both flat and under `layout/`),
   plus a possibly-orphaned `api-status.tsx`. The flat copies use the old token
@@ -318,26 +337,22 @@ real geography import has been run — the importer exists, the data does not.
 ## 8. What to do next
 
 The demonstration data is the test data until the owner decides otherwise
-(`D-030`), so work continues on v0.2 against it:
+(`D-030`), so work continues on v0.2 against it. `HW-E14` now needs only its
+two operations documents (`HW-E14-F03`), which are the owner's to write; the
+code of the epic is done. What is left is the citizen's half of reporting:
 
-1. **The moderation screens** (`HW-E14-F02-T01`…`T03`) — the queue, the review
-   panel with its restricted, recused and second-approval states, and the
-   audit log. The API behind all three is complete as of Phase U, and until
-   they exist a moderator cannot approve anything without an HTTP client — so
-   in practice every report is still `pending` and the public read path still
-   answers empty. This is the blocker on anything being visible.
-2. **The report form** (`HW-E11-F02-T01`, `T02`) — `09` §5.5's four steps
+1. **The report form** (`HW-E11-F02-T01`, `T02`) — `09` §5.5's four steps
    against the endpoint that now exists, with Turnstile on the last one, and
    the receipt and paused states beside it. Photographs are the one step that
    has to wait for the storage decision.
-3. **My reports** (`HW-E30-F03-T01`) — a citizen can file a report and read it
+2. **My reports** (`HW-E30-F03-T01`) — a citizen can file a report and read it
    by its code, but cannot list their own. The `issue.submitted` outbox event
    is already being written and completed with nothing to do, waiting for
    exactly this.
-4. **The reporting scope setting** (`HW-E30-F02-T03`) — newly unblocked: the
+3. **The reporting scope setting** (`HW-E30-F02-T03`) — newly unblocked: the
    settings table, the key allowlist and the staff endpoint it needed now
    exist, and `can_report` in `/api/v1/me` was written expecting this clause.
-5. **Bring `09_UX_UI_SPEC.md` up to date** with the palettes, the shadcn
+4. **Bring `09_UX_UI_SPEC.md` up to date** with the palettes, the shadcn
    component set and the screens as built.
 
 Choosing a pilot municipality (`D-006`) and loading real data
@@ -359,7 +374,10 @@ person, never guessed from its text · `D-038` the two-person path covers
 rejection and archiving, not only approval · `D-039` recusals reach a report
 through its ward's current seats · `D-040` review withdraws a stuck proposal ·
 `D-041` central hears about settled items only · `D-042` turnaround targets
-are config, not runtime settings · `D-043` reading a queue is open to every
+are config, not runtime settings · `D-048` the municipality a screen works is in the URL · `D-049` the queue
+row carries a headline, read a page at a time · `D-050` `/staff/me` answers
+where the screens may point · `D-051` a refusal is shown in the server's own
+words · `D-043` reading a queue is open to every
 role, deciding is not · `D-044` a moderator is never told who reported
 something · `D-045` nobody is assigned work by somebody else · `D-046` the
 audit trail is readable by every role · `D-047` the trail is paged by cursor,

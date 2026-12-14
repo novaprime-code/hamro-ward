@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Modules\Tenancy\Models;
 
+use App\Modules\Geography\Models\AdminUnit;
 use App\Modules\Tenancy\Enums\TenantStatus;
 use App\Modules\Tenancy\Exceptions\TenancyException;
 use App\Modules\Tenancy\Models\Concerns\UsesCentralConnection;
@@ -12,6 +13,7 @@ use Database\Factories\TenantFactory;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Support\Carbon;
 
 /**
@@ -84,6 +86,21 @@ final class Tenant extends Model
                 throw TenancyException::immutableIdentity($tenant);
             }
         });
+    }
+
+    /**
+     * The local level this tenant is the database of.
+     *
+     * Every human-readable name a staff screen shows for a municipality comes
+     * from here: `tenants` itself holds only keys and machine state, because
+     * a name can be corrected or officially changed and the tenant row must
+     * not have to be rewritten when it is (docs/02 §4).
+     *
+     * @return BelongsTo<AdminUnit, $this>
+     */
+    public function adminUnit(): BelongsTo
+    {
+        return $this->belongsTo(AdminUnit::class, 'admin_unit_id');
     }
 
     public function isActive(): bool

@@ -4,7 +4,9 @@ declare(strict_types=1);
 
 namespace App\Modules\Moderation\Queries;
 
+use App\Modules\Geography\Models\TenantAdminUnit;
 use App\Modules\Issues\Enums\ModerationState;
+use App\Modules\Issues\Models\Issue;
 use App\Modules\Moderation\Enums\ModerationQueue as Queue;
 use App\Modules\Moderation\Enums\ModerationSubject;
 use App\Modules\Moderation\Models\ModerationItem;
@@ -53,6 +55,64 @@ final class ModerationQueue
             ->limit($limit)
             ->offset($offset)
             ->get();
+    }
+
+    /**
+     * What each item on a page is about, in one look (FR-MOD-01; 09 §6 asks a
+     * row for its ward and category as well as its age).
+     *
+     * A row needs a headline, or the queue is twenty-five identical lines
+     * saying "Reported issue". It cannot come from ModerationSubjectResource:
+     * that fetches one subject with its category and its ward, and a page of
+     * twenty-five would be seventy-five queries. This is the same information
+     * for a whole page in three — the issues, their categories, the wards —
+     * and only the few fields a row shows.
+     *
+     * Keyed by item id rather than by subject id, because two subject types
+     * may one day share an id space and the row knows its own id.
+     *
+     * @param  Collection<int, ModerationItem>  $items
+     * @return array<string, array{title: string, category: string|null, ward_number: int|null}>
+     */
+    public function previews(Collection $items): array
+    {
+        $issueIds = $items
+            ->filter(fn (ModerationItem $item): bool => $item->subject_type === ModerationSubject::Issue)
+            ->map(fn (ModerationItem $item): string => $item->subject_id)
+            ->values()
+            ->all();
+
+        $issues = $issueIds === []
+            ? []
+            : Issue::query()->with('category')->whereIn('id', $issueIds)->get()->keyBy('id')->all();
+
+        $wardIds = $items
+            ->map(fn (ModerationItem $item): ?string => $item->ward_id)
+            ->filter()
+            ->unique()
+            ->values()
+            ->all();
+
+        $wards = $wardIds === []
+            ? []
+            : TenantAdminUnit::query()->whereIn('id', $wardIds)->get()->keyBy('id')->all();
+
+        $previews = [];
+
+        foreach ($items as $item) {
+            $issue = $issues[$item->subject_id] ?? null;
+            $ward = $item->ward_id === null ? null : ($wards[$item->ward_id] ?? null);
+
+            $previews[$item->id] = [
+                // A subject this deployment cannot read yet still gets a row,
+                // and the row says what it is rather than nothing at all.
+                'title' => $issue->title ?? $item->subject_type->value,
+                'category' => $issue->category->label_ne ?? $issue->category->label_en ?? $issue?->category_key,
+                'ward_number' => $ward?->getAttribute('ward_number'),
+            ];
+        }
+
+        return $previews;
     }
 
     /**
