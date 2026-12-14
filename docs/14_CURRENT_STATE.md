@@ -1,6 +1,6 @@
 # Current state
 
-**As of:** 2026-12-13
+**As of:** 2026-12-14
 **Purpose:** what actually exists and runs today, so work can resume without
 rereading the history. Updated whenever the answer to "what is deployed?"
 changes.
@@ -16,10 +16,11 @@ Next.js → REST API → tenant resolution → per-municipality database. The
 frontend runs on shadcn/ui primitives mapped onto five switchable palettes.
 Person pages, evidence pages, search and the sitemap exist, and `hw:import` can
 load a real sheet with an audit trail. Citizens can sign in and report an
-issue, and a report now goes into a moderation queue that enforces D-002 —
-recusals, and cross-affiliation confirmation — though nothing but a test calls
-it yet. There is still no real data, no staff dashboard, no moderation screen,
-no photographs on a report, and no production environment.
+issue, and a moderator can work it: a report goes into a queue that enforces
+D-002 — recusals, and cross-affiliation confirmation — and the staff API now
+serves that queue, its decisions, a report's timeline and the municipality's
+audit trail. There is still no real data, no staff dashboard, no moderation
+screen, no photographs on a report, and no production environment.
 
 ---
 
@@ -222,8 +223,19 @@ or anyone on an item marked restricted — may not approve, reject or archive
 alone. They propose, with what they propose written down, and somebody of a
 different affiliation or none confirms; declining goes through the same gate
 and sends the item back for review. Recusals reach a report through the ward's
-current seats, because a report names nobody. Still API-less: no routes, so
-only the action can reach it.
+current seats, because a report names nobody.
+
+**The staff moderation API** (`HW-E14-F01-T03`, Phase U) — seven endpoints
+under `/api/v1/staff/tenants/{tenant_key}/`, which completes `HW-E14-F01`: the
+queue filtered by state, type, ward, age and assignment; one item with its
+decision history and what this moderator may do; a decision endpoint; take and
+release; a report's timeline step; and the municipality's audit trail. All
+behind `ResolveStaffTenant`, which finds the municipality by its tenant key,
+refuses a member of staff with no live membership there (404, so one
+municipality's staff cannot map another's) and points the tenant connections
+at that database. `ModerationAuthority` holds the D-002 predicates and is read
+by both the state machine and the API, so a screen cannot offer a decision the
+action would refuse. No response carries the reporter.
 
 ---
 
@@ -258,11 +270,10 @@ Demo path: `/ne` → `/ne/palika/koshi/sunsari/koshara` → wards 1 to 4 in orde
 ## 5. What is not built
 
 The report form itself (`09` §5.5's four steps — the API exists, no screen
-calls it), the staff moderation API and screens (`HW-E14-F01-T03`,
-`HW-E14-F02` — the queue and its rules exist, nothing serves them over HTTP),
-so every report still stays `pending` in practice and the public endpoints
-answer empty; photographs on a report (`HW-E12-F01-T01`,
-waiting on the storage decision); the rest of the account area — My reports
+calls it), the moderation screens (`HW-E14-F02` — the API is complete, nothing
+draws it, so a moderator would need an HTTP client); photographs on a report
+(`HW-E12-F01-T01`, waiting on the storage decision); the rest of the account
+area — My reports
 and Settings (`HW-E30-F03`, `HW-E30-F01` settings) — the staff dashboard
 (`HW-E13-F03`), promises, the election module, the AI assistant, Cloudflare
 cache purge alongside revalidation, and a command to publish a place. Also: no
@@ -309,12 +320,12 @@ real geography import has been run — the importer exists, the data does not.
 The demonstration data is the test data until the owner decides otherwise
 (`D-030`), so work continues on v0.2 against it:
 
-1. **The staff moderation API** (`HW-E14-F01-T03`) — the queue listing
-   filtered by state, type, ward and age, item detail, the decision endpoints
-   and assignment. The rules landed in Phase T and nothing but a test can
-   reach them: no route touches a `moderation_item`, so in practice every
-   report is still `pending` and the public read path from Phase R still
-   answers empty. This is now the blocker on anything being visible.
+1. **The moderation screens** (`HW-E14-F02-T01`…`T03`) — the queue, the review
+   panel with its restricted, recused and second-approval states, and the
+   audit log. The API behind all three is complete as of Phase U, and until
+   they exist a moderator cannot approve anything without an HTTP client — so
+   in practice every report is still `pending` and the public read path still
+   answers empty. This is the blocker on anything being visible.
 2. **The report form** (`HW-E11-F02-T01`, `T02`) — `09` §5.5's four steps
    against the endpoint that now exists, with Turnstile on the last one, and
    the receipt and paused states beside it. Photographs are the one step that
@@ -348,7 +359,11 @@ person, never guessed from its text · `D-038` the two-person path covers
 rejection and archiving, not only approval · `D-039` recusals reach a report
 through its ward's current seats · `D-040` review withdraws a stuck proposal ·
 `D-041` central hears about settled items only · `D-042` turnaround targets
-are config, not runtime settings.
+are config, not runtime settings · `D-043` reading a queue is open to every
+role, deciding is not · `D-044` a moderator is never told who reported
+something · `D-045` nobody is assigned work by somebody else · `D-046` the
+audit trail is readable by every role · `D-047` the trail is paged by cursor,
+not offset.
 
 Full text and reasoning in `DECISIONS.md` up to `D-016`; from `D-017` on, under
 "Decided" in `CHANGELOG.md`.

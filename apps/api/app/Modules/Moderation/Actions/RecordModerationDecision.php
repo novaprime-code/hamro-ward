@@ -12,10 +12,9 @@ use App\Modules\Moderation\Enums\RejectionReason;
 use App\Modules\Moderation\Exceptions\ModerationRefused;
 use App\Modules\Moderation\Models\ModerationDecision;
 use App\Modules\Moderation\Models\ModerationItem;
-use App\Modules\Moderation\Support\RecusalSubjects;
+use App\Modules\Moderation\Support\ModerationAuthority;
 use App\Modules\Moderation\Support\SubjectState;
 use App\Modules\Staff\Models\StaffUser;
-use App\Modules\Staff\Support\StaffAffiliation;
 use App\Modules\Tenancy\Actions\RecordOutboxEvent;
 use Illuminate\Support\Facades\DB;
 
@@ -42,6 +41,10 @@ use Illuminate\Support\Facades\DB;
  *     restricted — may not SETTLE it alone (D-002 rule 3, FR-MOD-04). They
  *     propose, and somebody of a different affiliation or none confirms.
  *
+ * The predicates behind rules 1, 2 and 5 live in ModerationAuthority, which
+ * the staff API reads as well: a screen that offered a decision this action
+ * then refused would teach moderators that the rules are arbitrary.
+ *
  * One tenant transaction writes the decision, the item's mirrored state, the
  * subject's own state, the outbox event and the audit event. A decision
  * recorded without the state change, or a state change with no decision
@@ -56,8 +59,7 @@ final class RecordModerationDecision
     public const AUDIT_DECIDED = 'moderation.decided';
 
     public function __construct(
-        private readonly StaffAffiliation $affiliation,
-        private readonly RecusalSubjects $subjects,
+        private readonly ModerationAuthority $authority,
         private readonly SubjectState $subjectState,
         private readonly RecordOutboxEvent $outbox,
         private readonly RecordAuditEvent $audit,
@@ -76,11 +78,11 @@ final class RecordModerationDecision
         ?RejectionReason $reason = null,
         ?string $note = null,
     ): ModerationDecision {
-        if (! $this->affiliation->hasDeclared($actor)) {
+        if (! $this->authority->hasDeclared($actor)) {
             throw ModerationRefused::needsDeclaration();
         }
 
-        if ($this->affiliation->isRecusedFrom($actor, $this->subjects->for($item))) {
+        if ($this->authority->isRecusedFrom($item, $actor)) {
             throw ModerationRefused::recused();
         }
 
@@ -215,16 +217,7 @@ final class RecordModerationDecision
      */
     private function assertMayConfirm(StaffUser $actor, ModerationDecision $pending): void
     {
-        $proposer = StaffUser::query()->find($pending->actor_staff_id);
-
-        /*
-         * A proposal whose proposer no longer exists cannot be confirmed:
-         * "different affiliation from whom?" has no answer, and defaulting to
-         * yes would make deleting an account a way to launder a proposal.
-         * `needs_review` is still open, which is how such an item gets
-         * unstuck.
-         */
-        if ($proposer === null || ! $this->affiliation->mayConfirm($actor, $proposer)) {
+        if (! $this->authority->mayConfirm($actor, $pending)) {
             throw ModerationRefused::cannotConfirm();
         }
     }
@@ -247,12 +240,10 @@ final class RecordModerationDecision
             return;
         }
 
-        if ($item->is_restricted) {
-            throw ModerationRefused::needsConfirmation($decision, 'this item is marked as restricted');
-        }
+        $because = $this->authority->mustBeConfirmed($item, $actor);
 
-        if ($this->affiliation->isAffiliated($actor)) {
-            throw ModerationRefused::needsConfirmation($decision, 'you have declared a political affiliation');
+        if ($because !== null) {
+            throw ModerationRefused::needsConfirmation($decision, $because);
         }
     }
 

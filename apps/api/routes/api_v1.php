@@ -4,11 +4,16 @@ declare(strict_types=1);
 
 use App\Modules\Accounts\Http\Controllers\MeController;
 use App\Modules\Accounts\Http\Controllers\UserWardsController;
+use App\Modules\Audit\Http\Controllers\TenantAuditController;
 use App\Modules\Geography\Http\Controllers\LocalLevelController;
 use App\Modules\Geography\Http\Controllers\SearchController;
 use App\Modules\Issues\Http\Controllers\IssueSubmissionController;
+use App\Modules\Issues\Http\Controllers\StaffIssueLifecycleController;
 use App\Modules\Issues\Http\Controllers\WardIssuesController;
 use App\Modules\Media\Http\Controllers\UploadController;
+use App\Modules\Moderation\Http\Controllers\ModerationAssignmentController;
+use App\Modules\Moderation\Http\Controllers\ModerationDecisionController;
+use App\Modules\Moderation\Http\Controllers\ModerationQueueController;
 use App\Modules\Offices\Http\Controllers\PersonController;
 use App\Modules\Offices\Http\Controllers\WardController;
 use App\Modules\Provenance\Http\Controllers\EvidenceController;
@@ -17,6 +22,7 @@ use App\Modules\Staff\Http\Controllers\AffiliationController;
 use App\Modules\Staff\Http\Controllers\RecusalController;
 use App\Modules\Staff\Http\Controllers\SettingsController;
 use App\Modules\Staff\Http\Controllers\StaffMeController;
+use App\Modules\Staff\Http\Middleware\ResolveStaffTenant;
 use App\Modules\Support\Http\Controllers\HealthController;
 use App\Modules\Tenancy\Http\Middleware\ResolveTenant;
 use Illuminate\Support\Facades\Route;
@@ -247,4 +253,56 @@ Route::middleware(['auth:sanctum', 'auth.host'])->prefix('staff')->group(functio
     Route::delete('/recusals/{recusal}', [RecusalController::class, 'destroy'])
         ->whereUuid('recusal')
         ->name('api.v1.staff.recusals.destroy');
+
+    /*
+     * One municipality's queue, its decisions and its trail
+     * (HW-E14-F01-T03, FR-MOD-01..06, FR-AUD-03).
+     *
+     * ResolveStaffTenant does three things no controller should be trusted to
+     * remember: it finds the municipality by its tenant key, it refuses a
+     * member of staff who has no live membership there — 404, so that one
+     * municipality's staff cannot map another's — and it points the tenant
+     * connections at that database for the rest of the request.
+     *
+     * The key, not a slug path: staff work on a municipality before it is
+     * published, and an address that depended on publication would hide
+     * exactly the municipalities that still need work.
+     */
+    Route::middleware(ResolveStaffTenant::class)
+        ->prefix('tenants/{tenant_key}')
+        ->where(['tenant_key' => '[0-9a-f]{8}'])
+        ->group(function (): void {
+            Route::get('/moderation/items', [ModerationQueueController::class, 'index'])
+                ->name('api.v1.staff.moderation.items.index');
+
+            Route::get('/moderation/items/{item}', [ModerationQueueController::class, 'show'])
+                ->whereUuid('item')
+                ->name('api.v1.staff.moderation.items.show');
+
+            Route::post('/moderation/items/{item}/decisions', [ModerationDecisionController::class, 'store'])
+                ->whereUuid('item')
+                ->name('api.v1.staff.moderation.decisions.store');
+
+            /*
+             * Taking an item and putting it back are two verbs on one noun,
+             * which is what PUT and DELETE on the same address are for. There
+             * is no endpoint for assigning work to somebody else; see the
+             * controller for why.
+             */
+            Route::put('/moderation/items/{item}/assignment', [ModerationAssignmentController::class, 'take'])
+                ->whereUuid('item')
+                ->name('api.v1.staff.moderation.assignment.take');
+
+            Route::delete('/moderation/items/{item}/assignment', [ModerationAssignmentController::class, 'release'])
+                ->whereUuid('item')
+                ->name('api.v1.staff.moderation.assignment.release');
+
+            // The report's own timeline, by the code on the citizen's receipt.
+            Route::post('/issues/{public_id}/status', StaffIssueLifecycleController::class)
+                ->where('public_id', '[0-9A-Za-z-]{14,20}')
+                ->name('api.v1.staff.issues.status');
+
+            Route::get('/audit', TenantAuditController::class)
+                ->name('api.v1.staff.audit.index');
+        });
 });
