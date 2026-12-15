@@ -59,8 +59,14 @@ final class ModerationQueueController
 
         $items = $queue->page($filters, $limit, ($page - 1) * $limit);
 
+        // One extra pair of queries for the whole page, rather than one per row.
+        $previews = $queue->previews($items);
+
         return $this->json([
-            'data' => $items->map(ModerationItemResource::row(...))->values()->all(),
+            'data' => $items
+                ->map(fn (ModerationItem $item): array => ModerationItemResource::row($item, $previews[$item->id] ?? null))
+                ->values()
+                ->all(),
             'meta' => [
                 'tenant_key' => $tenant->tenant_key,
                 'page' => $page,

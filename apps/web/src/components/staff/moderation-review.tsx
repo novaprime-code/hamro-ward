@@ -1,0 +1,508 @@
+'use client';
+
+import Link from 'next/link';
+import { useCallback, useEffect, useState } from 'react';
+
+import { StaffShell } from '@/components/staff/staff-shell';
+import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
+import { Badge } from '@/components/ui/badge';
+import { Button } from '@/components/ui/button';
+import { Separator } from '@/components/ui/separator';
+import { Skeleton } from '@/components/ui/skeleton';
+import {
+  blockedReason,
+  type DecisionType,
+  decisionLabel,
+  fetchItem,
+  type ItemDetail,
+  needsNote,
+  needsReason,
+  PROPOSABLE,
+  REASON_CODES,
+  type ReasonCode,
+  reasonLabel,
+  refusalMessage,
+  releaseItem,
+  sendDecision,
+  stateLabel,
+  takeItem,
+  waitingLabel,
+} from '@/lib/moderation';
+
+/**
+ * The review screen (HW-E14-F02-T02; 09 §6, FR-MOD-01..06).
+ *
+ * Left: what was reported. Right: what may be done about it, and by whom.
+ *
+ * The screen implements none of D-002 itself. Which decisions are on offer,
+ * whether this moderator is recused, and whether a second approval is needed
+ * are all read from the item's own `authority` and `available_decisions`,
+ * which Laravel computes from the same ModerationAuthority the state machine
+ * uses. A second implementation here would be a second thing to get wrong, and
+ * the one that mattered — the server's — would still be the one enforced.
+ *
+ * What the screen does own is honesty before the click: a disabled panel says
+ * why it is disabled, rather than letting a moderator write a note and a
+ * reason and then refusing them.
+ */
+
+type Load = { name: 'loading' } | { name: 'error'; message: string } | { name: 'ready'; item: ItemDetail };
+
+export function ModerationReview({ tenantKey, itemId }: { tenantKey: string; itemId: string }) {
+  return (
+    <StaffShell tenantKey={tenantKey} title="Review">
+      {({ me, mayDecide }) => <ReviewBody tenantKey={tenantKey} itemId={itemId} staffId={me.id} mayDecide={mayDecide} />}
+    </StaffShell>
+  );
+}
+
+function ReviewBody({
+  tenantKey,
+  itemId,
+  staffId,
+  mayDecide,
+}: {
+  tenantKey: string;
+  itemId: string;
+  staffId: string;
+  mayDecide: boolean;
+}) {
+  const [load, setLoad] = useState<Load>({ name: 'loading' });
+  const [notice, setNotice] = useState<string | null>(null);
+
+  const reload = useCallback(async () => {
+    const response = await fetchItem(tenantKey, itemId);
+
+    setLoad(
+      response.status === 200
+        ? { name: 'ready', item: (response.body as { data: ItemDetail }).data }
+        : { name: 'error', message: refusalMessage(response.status, response.body) },
+    );
+  }, [tenantKey, itemId]);
+
+  useEffect(() => {
+    void reload();
+  }, [reload]);
+
+  if (load.name === 'loading') {
+    return (
+      <div className="space-y-3" aria-busy="true">
+        <Skeleton className="h-40 w-full" />
+        <Skeleton className="h-56 w-full" />
+      </div>
+    );
+  }
+
+  if (load.name === 'error') {
+    return (
+      <Alert variant="destructive">
+        <AlertTitle>This item could not be opened</AlertTitle>
+        <AlertDescription>
+          {load.message}{' '}
+          <Link href={`/moderation/${tenantKey}`} className="underline">
+            Back to the queue
+          </Link>
+          .
+        </AlertDescription>
+      </Alert>
+    );
+  }
+
+  const { item } = load;
+
+  return (
+    <div className="space-y-5">
+      <Link href={`/moderation/${tenantKey}`} className="inline-block text-sm underline underline-offset-4">
+        ← Back to the queue
+      </Link>
+
+      {notice === null ? null : (
+        <Alert>
+          <AlertTitle>Recorded</AlertTitle>
+          <AlertDescription>{notice}</AlertDescription>
+        </Alert>
+      )}
+
+      <div className="grid gap-5 lg:grid-cols-[1fr_22rem]">
+        <Subject item={item} />
+        <div className="space-y-5">
+          <Assignment
+            item={item}
+            staffId={staffId}
+            tenantKey={tenantKey}
+            onDone={(message) => {
+              setNotice(message);
+              void reload();
+            }}
+          />
+          <DecisionPanel
+            item={item}
+            tenantKey={tenantKey}
+            mayDecide={mayDecide}
+            onDecided={(message) => {
+              setNotice(message);
+              void reload();
+            }}
+          />
+          <History item={item} staffId={staffId} />
+        </div>
+      </div>
+    </div>
+  );
+}
+
+/** What was reported. Never the reporter: the API does not send one, by design. */
+function Subject({ item }: { item: ItemDetail }) {
+  const subject = item.subject;
+
+  return (
+    <article className="space-y-4 rounded-control border border-border bg-card p-4">
+      <div className="flex flex-wrap items-center gap-2">
+        <Badge variant={item.state === 'pending' ? 'unverified' : 'neutral'}>{stateLabel(item.state)}</Badge>
+        {item.is_restricted ? <Badge variant="neutral">Restricted</Badge> : null}
+        <span className={`text-sm ${item.overdue ? 'font-medium text-destructive' : 'text-muted-foreground'}`}>
+          {waitingLabel(item)}
+        </span>
+      </div>
+
+      {subject === null ? (
+        <p className="text-sm text-muted-foreground">
+          This item is about a <code className="font-mono">{item.subject_type}</code>, which this screen cannot show
+          yet.
+        </p>
+      ) : (
+        <>
+          <div>
+            <h2 className="font-display text-[20px] font-bold">{subject.title}</h2>
+            <p className="text-sm text-muted-foreground">
+              <code className="font-mono">{subject.public_id}</code> ·{' '}
+              {subject.category.label.ne ?? subject.category.label.en ?? subject.category.key}
+              {subject.ward?.number === null || subject.ward === null ? null : ` · Ward ${subject.ward.number}`}
+            </p>
+          </div>
+
+          <p className="whitespace-pre-wrap">{subject.description}</p>
+
+          <dl className="grid gap-x-6 gap-y-1 text-sm sm:grid-cols-2">
+            <Field label="Submitted" value={new Date(subject.submitted_at).toLocaleString('en-GB')} />
+            <Field label="Language" value={subject.language} />
+            <Field label="Lifecycle" value={subject.lifecycle_status.replace('_', ' ')} />
+            <Field
+              label="Location"
+              value={subject.location.text ?? (subject.location.precision === 'none' ? 'Not given' : subject.location.precision)}
+            />
+          </dl>
+
+          {/*
+            Photographs are part of a report (09 §6) but no report can carry one
+            yet: object storage is HW-E12-F01, still undecided between R2 and
+            MinIO. Saying so is better than an empty frame that looks broken.
+          */}
+          <p className="text-sm text-muted-foreground">Photographs arrive with HW-E12; no report carries one yet.</p>
+        </>
+      )}
+    </article>
+  );
+}
+
+function Field({ label, value }: { label: string; value: string }) {
+  return (
+    <div className="flex gap-2">
+      <dt className="text-muted-foreground">{label}</dt>
+      <dd>{value}</dd>
+    </div>
+  );
+}
+
+/** Taking an item is how a moderator says "I am on this one". */
+function Assignment({
+  item,
+  staffId,
+  tenantKey,
+  onDone,
+}: {
+  item: ItemDetail;
+  staffId: string;
+  tenantKey: string;
+  onDone: (message: string) => void;
+}) {
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const mine = item.assigned_to === staffId;
+
+  const act = async (what: 'take' | 'release') => {
+    setBusy(true);
+    setError(null);
+
+    const response = await (what === 'take' ? takeItem(tenantKey, item.id) : releaseItem(tenantKey, item.id));
+
+    setBusy(false);
+
+    if (response.status >= 400) {
+      setError(refusalMessage(response.status, response.body));
+
+      return;
+    }
+
+    onDone(what === 'take' ? 'This item is yours.' : 'This item is back in the queue.');
+  };
+
+  return (
+    <section className="space-y-2 rounded-control border border-border bg-card p-4">
+      <h2 className="font-semibold">Assignment</h2>
+      <p className="text-sm text-muted-foreground">
+        {item.assigned_to === null ? 'Nobody has taken this.' : mine ? 'You have taken this.' : 'Another moderator has taken this.'}
+      </p>
+      {error === null ? null : <p className="text-sm text-destructive">{error}</p>}
+      <Button
+        type="button"
+        variant="outline"
+        disabled={busy}
+        onClick={() => void act(item.assigned_to === null ? 'take' : 'release')}
+      >
+        {item.assigned_to === null ? 'Take this item' : mine ? 'Put it back' : 'Release it'}
+      </Button>
+    </section>
+  );
+}
+
+/**
+ * The decision panel.
+ *
+ * Keyboard shortcuts A / R / N are in the spec for desktop. They are bound on
+ * the window rather than on the buttons so they work wherever the eye is, and
+ * ignored while a field has focus — a moderator typing "An awful lot of rubbish"
+ * into the note must not approve the item on the first letter.
+ */
+function DecisionPanel({
+  item,
+  tenantKey,
+  mayDecide,
+  onDecided,
+}: {
+  item: ItemDetail;
+  tenantKey: string;
+  mayDecide: boolean;
+  onDecided: (message: string) => void;
+}) {
+  const [decision, setDecision] = useState<DecisionType | null>(null);
+  const [proposes, setProposes] = useState<DecisionType | null>(null);
+  const [reason, setReason] = useState<ReasonCode | null>(null);
+  const [note, setNote] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  const available = item.available_decisions;
+  const blocked = blockedReason(item.authority);
+
+  const choose = useCallback(
+    (next: DecisionType) => {
+      if (!available.includes(next)) {
+        return;
+      }
+
+      setDecision(next);
+      setError(null);
+      setReason(null);
+      setProposes(next === 'request_second_approval' ? 'approve' : null);
+    },
+    [available],
+  );
+
+  useEffect(() => {
+    const shortcuts: Record<string, DecisionType> = { a: 'approve', r: 'reject', n: 'needs_review' };
+
+    const onKey = (event: KeyboardEvent) => {
+      const target = event.target as HTMLElement | null;
+      const typing = target !== null && ['INPUT', 'TEXTAREA', 'SELECT'].includes(target.tagName);
+
+      if (typing || event.metaKey || event.ctrlKey || event.altKey) {
+        return;
+      }
+
+      const wanted = shortcuts[event.key.toLowerCase()];
+
+      if (wanted !== undefined) {
+        choose(wanted);
+      }
+    };
+
+    window.addEventListener('keydown', onKey);
+
+    return () => window.removeEventListener('keydown', onKey);
+  }, [choose]);
+
+  if (!mayDecide) {
+    return (
+      <section className="rounded-control border border-border bg-card p-4">
+        <h2 className="font-semibold">Decision</h2>
+        <p className="text-sm text-muted-foreground">
+          Your role here does not include moderation, so this item is read-only for you.
+        </p>
+      </section>
+    );
+  }
+
+  const reasonRequired = decision !== null && needsReason(decision, proposes);
+  const noteRequired = reasonRequired && needsNote(reason);
+  const ready =
+    decision !== null && (!reasonRequired || reason !== null) && (!noteRequired || note.trim().length > 0) && !busy;
+
+  const submit = async () => {
+    if (decision === null) {
+      return;
+    }
+
+    setBusy(true);
+    setError(null);
+
+    const response = await sendDecision(tenantKey, item.id, { decision, proposes, reason_code: reason, note });
+
+    setBusy(false);
+
+    if (response.status >= 400) {
+      setError(refusalMessage(response.status, response.body));
+
+      return;
+    }
+
+    setDecision(null);
+    setReason(null);
+    setNote('');
+    onDecided(`${decisionLabel(decision)} recorded.`);
+  };
+
+  return (
+    <section className="space-y-3 rounded-control border border-border bg-card p-4">
+      <h2 className="font-semibold">Decision</h2>
+
+      {item.authority.awaiting_confirmation && item.authority.proposed !== null ? (
+        <Alert>
+          <AlertTitle>Second approval needed</AlertTitle>
+          <AlertDescription>
+            A moderator has proposed: <strong>{decisionLabel(item.authority.proposed)}</strong>.
+          </AlertDescription>
+        </Alert>
+      ) : null}
+
+      {blocked === null ? null : (
+        <Alert variant={item.authority.recused ? 'destructive' : 'default'}>
+          <AlertTitle>{item.authority.recused ? 'You cannot act on this item' : 'Before you decide'}</AlertTitle>
+          <AlertDescription>{blocked}</AlertDescription>
+        </Alert>
+      )}
+
+      {available.length === 0 ? (
+        <p className="text-sm text-muted-foreground">There is nothing for you to decide here.</p>
+      ) : (
+        <>
+          <div className="flex flex-wrap gap-2">
+            {available.map((option) => (
+              <Button
+                key={option}
+                type="button"
+                variant={decision === option ? 'default' : 'outline'}
+                onClick={() => choose(option)}
+              >
+                {decisionLabel(option)}
+                {option === 'approve' || option === 'reject' || option === 'needs_review' ? (
+                  <kbd className="ml-1.5 hidden text-xs opacity-60 sm:inline">
+                    {option === 'approve' ? 'A' : option === 'reject' ? 'R' : 'N'}
+                  </kbd>
+                ) : null}
+              </Button>
+            ))}
+          </div>
+
+          {decision === 'request_second_approval' ? (
+            <label className="flex flex-col gap-1 text-sm">
+              <span className="text-muted-foreground">What are you proposing?</span>
+              <select
+                className="rounded-control border border-border bg-background px-2 py-1"
+                value={proposes ?? 'approve'}
+                onChange={(event) => {
+                  setProposes(event.target.value as DecisionType);
+                  setReason(null);
+                }}
+              >
+                {PROPOSABLE.map((option) => (
+                  <option key={option} value={option}>
+                    {decisionLabel(option)}
+                  </option>
+                ))}
+              </select>
+            </label>
+          ) : null}
+
+          {reasonRequired ? (
+            <label className="flex flex-col gap-1 text-sm">
+              <span className="text-muted-foreground">Reason (required)</span>
+              <select
+                className="rounded-control border border-border bg-background px-2 py-1"
+                value={reason ?? ''}
+                onChange={(event) => setReason((event.target.value || null) as ReasonCode | null)}
+              >
+                <option value="">Choose a reason…</option>
+                {REASON_CODES.map((code) => (
+                  <option key={code} value={code}>
+                    {reasonLabel(code)}
+                  </option>
+                ))}
+              </select>
+            </label>
+          ) : null}
+
+          {decision === null ? null : (
+            <label className="flex flex-col gap-1 text-sm">
+              <span className="text-muted-foreground">
+                Note {noteRequired ? '(required)' : '(optional)'} — kept in the decision log, never shown publicly
+              </span>
+              <textarea
+                className="min-h-20 rounded-control border border-border bg-background px-2 py-1"
+                maxLength={2000}
+                value={note}
+                onChange={(event) => setNote(event.target.value)}
+              />
+            </label>
+          )}
+
+          {error === null ? null : <p className="text-sm text-destructive">{error}</p>}
+
+          <Button type="button" disabled={!ready} onClick={() => void submit()}>
+            {busy ? 'Recording…' : decision === null ? 'Choose a decision' : `Record: ${decisionLabel(decision)}`}
+          </Button>
+        </>
+      )}
+    </section>
+  );
+}
+
+/** Every decision ever taken on this item, newest first. Append-only, like the table. */
+function History({ item, staffId }: { item: ItemDetail; staffId: string }) {
+  if (item.decisions.length === 0) {
+    return null;
+  }
+
+  return (
+    <section className="space-y-2 rounded-control border border-border bg-card p-4">
+      <h2 className="font-semibold">Decisions so far</h2>
+      <ol className="space-y-3 text-sm">
+        {[...item.decisions].reverse().map((entry, index) => (
+          <li key={entry.id}>
+            {index === 0 ? null : <Separator className="mb-3" />}
+            <p>
+              <strong>{decisionLabel(entry.decision)}</strong>
+              {entry.proposes === null ? null : <> — {decisionLabel(entry.proposes)}</>}
+              {entry.actor_staff_id === staffId ? ' · by you' : ''}
+            </p>
+            <p className="text-muted-foreground">
+              {new Date(entry.created_at).toLocaleString('en-GB')}
+              {entry.reason_code === null ? null : ` · ${reasonLabel(entry.reason_code)}`}
+            </p>
+            {entry.note === null || entry.note === '' ? null : <p className="whitespace-pre-wrap">{entry.note}</p>}
+          </li>
+        ))}
+      </ol>
+    </section>
+  );
+}

@@ -1,5 +1,6 @@
 'use client';
 
+import Link from 'next/link';
 import { useCallback, useEffect, useState } from 'react';
 import type { FormEvent, ReactNode } from 'react';
 
@@ -291,9 +292,16 @@ export function StaffSignIn() {
               </ul>
             )}
           </div>
-          <Button type="button" variant="outline" onClick={signOut} disabled={busy}>
-            Sign out
-          </Button>
+          <div className="flex flex-wrap gap-2">
+            {/* Where the work is (HW-E14-F02): the queue decides for itself
+                which municipality to open when there is only one. */}
+            <Button asChild>
+              <Link href="/moderation">Go to the queue</Link>
+            </Button>
+            <Button type="button" variant="outline" onClick={signOut} disabled={busy}>
+              Sign out
+            </Button>
+          </div>
         </div>
       ) : null}
     </Panel>

@@ -15,7 +15,9 @@ use App\Modules\Tenancy\Models\Tenant;
 use Database\Seeders\IssueCategorySeeder;
 use Database\Seeders\PositionSeeder;
 use Database\Seeders\SourceTypeSeeder;
+use Illuminate\Database\Events\QueryExecuted;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 
 uses(RefreshDatabase::class);
@@ -141,6 +143,59 @@ it('lists open work with its age against the target, and the header numbers', fu
             ->and($response->json('meta.summary.open'))->toBe(1)
             ->and($response->json('meta.summary.overdue'))->toBe(0)
             ->and($response->json('meta.summary.awaiting_confirmation'))->toBe(0);
+    });
+});
+
+it('puts a headline on every row, and reads a whole page in a fixed number of queries', function (): void {
+    withLiveMunicipality(function (Tenant $tenant, string $path): void {
+        [$issue] = reportInQueue($tenant, $path, ward: 2);
+        reportInQueue($tenant, $path, ward: 1);
+        reportInQueue($tenant, $path, ward: 2);
+
+        $moderator = moderatorOf($tenant);
+
+        /*
+         * Counted with a listener rather than with enableQueryLog(): tenancy
+         * reopens the tenant connection while the request is handled, and a
+         * fresh connection starts with an empty log — which would make this
+         * assertion pass by counting nothing at all.
+         */
+        $queries = 0;
+        DB::listen(function (QueryExecuted $query) use (&$queries): void {
+            if ($query->connectionName === 'tenant') {
+                $queries++;
+            }
+        });
+
+        $response = asStaff($moderator, 'get', queueUrl($tenant))->assertOk();
+
+        // A row says what it is about: a queue of rows reading "issue" three
+        // times over is a queue nobody can triage (09 §6).
+        $titles = array_column($response->json('data'), 'title');
+
+        expect($response->json('data'))->toHaveCount(3)
+            ->and($titles)->toContain($issue->title)
+            ->and(array_filter($titles))->toHaveCount(3)
+            ->and(array_column($response->json('data'), 'ward_number'))->toEqualCanonicalizing([2, 1, 2])
+            ->and($response->json('data.0.category'))->not->toBeNull();
+
+        /*
+         * And the page costs the same whatever its length. A ceiling would rot
+         * — any number large enough to pass today passes an N+1 tomorrow — so
+         * this asks the question directly: twice the rows, the same queries.
+         */
+        $threeRows = $queries;
+
+        reportInQueue($tenant, $path, ward: 1);
+        reportInQueue($tenant, $path, ward: 2);
+        reportInQueue($tenant, $path, ward: 1);
+
+        $queries = 0;
+        $longer = asStaff($moderator, 'get', queueUrl($tenant))->assertOk();
+
+        expect($longer->json('data'))->toHaveCount(6)
+            ->and(array_filter(array_column($longer->json('data'), 'title')))->toHaveCount(6)
+            ->and($queries)->toBe($threeRows);
     });
 });
 

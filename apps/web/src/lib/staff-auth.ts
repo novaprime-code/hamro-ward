@@ -13,13 +13,43 @@ export { ensureCsrfCookie, firstError, minutesUntil, readXsrfToken } from '@/lib
 export { fortifyRequest as staffRequest } from '@/lib/fortify';
 export type { FortifyResponse as StaffResponse } from '@/lib/fortify';
 
+/**
+ * One entry of the municipality switcher (09 §6).
+ *
+ * `role` is null for an operator admin acting by global role rather than by a
+ * membership: they may work the municipality, but they hold no tenant role in
+ * it, and the switcher says so rather than inventing one.
+ */
+export type StaffTenant = {
+  tenant_key: string;
+  role: string | null;
+  status: string;
+  name: { ne: string | null; en: string | null };
+};
+
 export type StaffMe = {
   id: string;
   name: string;
   email: string;
   operator_admin: boolean;
   memberships: { tenant_key: string; role: string }[];
+  /** Where these screens may point, which for an operator admin is everywhere. */
+  tenants: StaffTenant[];
 };
+
+/** A municipality's name for a heading, falling back to its key. */
+export function tenantName(tenant: StaffTenant): string {
+  return tenant.name.ne ?? tenant.name.en ?? tenant.tenant_key;
+}
+
+/** Whether a role may decide items, so the screen can hide a panel it cannot use. */
+export function mayModerate(me: StaffMe, tenantKey: string): boolean {
+  if (me.operator_admin) {
+    return true;
+  }
+
+  return me.tenants.some((tenant) => tenant.tenant_key === tenantKey && tenant.role === 'moderator');
+}
 
 /** "Try again in 14 minutes, at 10:42." — the retry time the spec asks for. */
 export function lockoutMessage(lockedUntil: string, now: Date = new Date()): string {

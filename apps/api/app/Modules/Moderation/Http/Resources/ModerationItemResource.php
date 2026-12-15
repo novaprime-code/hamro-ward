@@ -27,9 +27,15 @@ final class ModerationItemResource
     /**
      * A row in the queue.
      *
+     * `$preview` is the headline the queue screen puts on the row — the
+     * title, category and ward of whatever the item is about. It is passed in
+     * rather than looked up here because a page of rows must not cost a query
+     * each; ModerationQueue::previews() reads a whole page at once.
+     *
+     * @param  array{title: string, category: string|null, ward_number: int|null}|null  $preview
      * @return array<string, mixed>
      */
-    public static function row(ModerationItem $item): array
+    public static function row(ModerationItem $item, ?array $preview = null): array
     {
         return [
             'id' => $item->id,
@@ -45,6 +51,9 @@ final class ModerationItemResource
             'due_at' => $item->due_at?->toIso8601String(),
             'overdue' => $item->isOverdue(),
             ...self::timing($item),
+            'title' => $preview['title'] ?? null,
+            'category' => $preview['category'] ?? null,
+            'ward_number' => $preview['ward_number'] ?? null,
         ];
     }
 
