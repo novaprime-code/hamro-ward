@@ -1,6 +1,7 @@
 'use client';
 
 import Link from 'next/link';
+import { useRouter } from 'next/navigation';
 import { useCallback, useEffect, useState } from 'react';
 import type { FormEvent } from 'react';
 
@@ -29,8 +30,15 @@ import {
  *
  * Signing in lands back here rather than on an account home, because there is
  * not one yet: My wards and My reports are HW-E30-F02-T02 and F03-T02.
+ *
+ * Unless a screen sent the citizen here, in which case it goes back there.
+ * The report flow does (`HW-E11-F02-T01`: "signed-out users see a prompt that
+ * returns to the flow") — somebody who came to report a blocked drain and was
+ * asked to sign in first should not be left on this page to find their own
+ * way back. The target is validated by safeNext, never trusted from the URL.
  */
-export function SignInForm({ copy, locale }: { copy: Copy; locale: Locale }) {
+export function SignInForm({ copy, locale, next }: { copy: Copy; locale: Locale; next?: string | null }) {
+  const router = useRouter();
   const [me, setMe] = useState<Me | null | undefined>(undefined);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
@@ -77,6 +85,14 @@ export function SignInForm({ copy, locale }: { copy: Copy; locale: Locale }) {
           // dead end rather than a missing screen. Say so instead of
           // pretending the sign-in worked.
           setError(copy['signIn.failed']);
+
+          return;
+        }
+
+        if (next !== undefined && next !== null) {
+          // replace(), not push(): the sign-in page is not a step the reader
+          // should land on again by pressing Back once they are signed in.
+          router.replace(next);
 
           return;
         }

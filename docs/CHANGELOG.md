@@ -46,6 +46,26 @@ It answers the whole report rather than a redirect to it. A redirect would be
 tidier and would cost a second round trip to say something the first answer
 already knew.
 
+### Signing in comes back
+
+`T01`'s acceptance criterion is that a signed-out citizen "sees a sign-in /
+register prompt that returns to the flow", and sign-in landed back on itself
+— so somebody who came to report a blocked drain, was asked to sign in, and
+did, was left on the sign-in page to find their own way back. The gate now
+carries the citizen's own address, query string included, and sign-in honours
+it.
+
+`?next=` is validated against an allowlist (`safeNext`), not sanitised: an
+open redirect on the page that asks for a password is a phishing kit wearing
+this project's domain, and exactly the kind of link that gets forwarded in a
+group chat because the address bar looks right. Only a path beginning
+`/<locale>/` is accepted; protocol-relative URLs, backslashes and another
+locale are all refused.
+
+Registering does **not** return to the flow, and that is not an oversight: a
+new account verifies its email first, and that journey goes through a link in
+a message rather than back through this tab.
+
 ### Decided
 
 * **`D-052` — the tracking code resolves its own municipality, so one route
@@ -126,13 +146,15 @@ already knew.
 ### Verified
 
 * 517 API tests, 3367 assertions. `pint` clean, `phpstan` clean.
-* 110 web tests; `tsc`, `next lint` and `next build` clean. The report route is
-  9.88 kB (127 kB first load), the issue page 2.03 kB.
-* **Driven in a browser against a seeded municipality**, which is how the two
-  bugs above were found: signed out, signed in, all four steps, a refused
+* 113 web tests; `tsc`, `next lint` and `next build` clean. The report route is
+  9.93 kB (127 kB first load), the issue page 2.03 kB.
+* **Driven in a browser against a seeded municipality**, which is how most of
+  the bugs above were found: signed out, signed in, all four steps, a refused
   draft, a submission (`201`), the receipt, the published report at its code,
   a carelessly typed code, a code that resolves to nothing, the ward list over
-  two pages, and a page past the end.
+  two pages, and a page past the end. And the sign-in round trip: the gate's
+  link carries the ward, signing in lands back on step 1 with it still
+  chosen, and `?next=https://evil.example` goes nowhere.
 
 ## 2026-12-14 — Phase U: a moderator can actually work the queue
 

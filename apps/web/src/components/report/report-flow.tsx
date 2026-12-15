@@ -239,10 +239,28 @@ export function ReportFlow({
   }
 
   if (gate.name === 'signed-out') {
+    /*
+     * The citizen's own address travels with them, `?at=…&ward=…` included,
+     * so signing in puts them back on the step they were on rather than on
+     * the sign-in page wondering what happened to the drain they came to
+     * report (T01: "returns to the flow"). Rebuilt from `initialWard` rather
+     * than read with useSearchParams, which would make this page render on
+     * the client and need a Suspense boundary around it — for a query string
+     * the server already parsed. Registering does not return here: a new
+     * account has to verify its email first, and that journey goes through a
+     * link in a message rather than back through this tab.
+     */
+    const back =
+      initialWard === null
+        ? `/${locale}/report`
+        : `/${locale}/report?at=${initialWard.slugPath}&ward=${initialWard.wardNumber}`;
+
     return (
       <Gatehouse title={copy['gate.title']} body={copy['gate.intro']}>
         <Button asChild>
-          <Link href={`/${locale}/account/sign-in`}>{copy['gate.signIn']}</Link>
+          <Link href={`/${locale}/account/sign-in?next=${encodeURIComponent(back)}`}>
+            {copy['gate.signIn']}
+          </Link>
         </Button>
         <Button asChild variant="outline">
           <Link href={`/${locale}/account/register`}>{copy['gate.register']}</Link>

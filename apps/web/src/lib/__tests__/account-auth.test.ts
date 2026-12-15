@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { interpret, resetCredentials, waitMessage } from '@/lib/account-auth';
+import { interpret, resetCredentials, safeNext, waitMessage } from '@/lib/account-auth';
 import { fieldErrors } from '@/lib/fortify';
 
 describe('interpret', () => {
@@ -82,5 +82,42 @@ describe('fieldErrors', () => {
     expect(fieldErrors(null)).toEqual({});
     expect(fieldErrors({ errors: 'nope' })).toEqual({});
     expect(fieldErrors({ errors: { email: [] } })).toEqual({});
+  });
+});
+
+describe('where to go after signing in', () => {
+  it('accepts a path inside this site and this locale', () => {
+    expect(safeNext('/ne/report', 'ne')).toBe('/ne/report');
+    expect(safeNext('/en/report?at=bagmati/kathmandu/himtara&ward=4', 'en'))
+      .toBe('/en/report?at=bagmati/kathmandu/himtara&ward=4');
+  });
+
+  it('refuses anything that could leave this site', () => {
+    /*
+     * The page this runs on asks for a password. An open redirect there is a
+     * phishing kit wearing our domain — and the kind of link that gets
+     * forwarded in a group chat precisely because the address bar looks
+     * right. So the rule is an allowlist and these are the ways past one.
+     */
+    for (const hostile of [
+      'https://evil.example/ne/report',
+      'http://evil.example',
+      '//evil.example',           // protocol-relative: another origin, starts with a slash
+      '/\\evil.example',            // a backslash some browsers read as a slash
+      '/ne//evil.example',        // locale-prefixed, then protocol-relative
+      '/ne/\\evil.example',
+      'javascript:alert(1)',
+      '/en/report',               // the right shape, the wrong locale
+      'ne/report',                // no leading slash
+      '/nepal/report',            // starts with the locale's letters, is not the locale
+    ]) {
+      expect(safeNext(hostile, 'ne')).toBeNull();
+    }
+  });
+
+  it('treats nothing as nothing', () => {
+    expect(safeNext(null, 'ne')).toBeNull();
+    expect(safeNext(undefined, 'ne')).toBeNull();
+    expect(safeNext('', 'ne')).toBeNull();
   });
 });
