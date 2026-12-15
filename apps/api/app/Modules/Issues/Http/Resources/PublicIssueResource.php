@@ -29,6 +29,28 @@ final class PublicIssueResource extends JsonResource
 {
     public static $wrap = null;
 
+    /**
+     * What was said about this problem and when (FR-ISS-08).
+     *
+     * On a detail page only: it is the record a citizen follows their report
+     * by, and a list of twenty reports does not need twenty of them.
+     *
+     * Notes come in both languages when both exist. The actor is NOT named:
+     * who moderated a report is staff information, and "the municipality
+     * acknowledged this" is the public fact.
+     *
+     * @return list<array<string, mixed>>
+     */
+    public static function timeline(Issue $issue): array
+    {
+        return $issue->statusEvents->map(fn ($event): array => [
+            'from_status' => $event->from_status?->value,
+            'to_status' => $event->to_status->value,
+            'note' => ['ne' => $event->note_ne, 'en' => $event->note_en],
+            'at' => $event->created_at->toIso8601String(),
+        ])->values()->all();
+    }
+
     /** @return array<string, mixed> */
     public function toArray(Request $request): array
     {

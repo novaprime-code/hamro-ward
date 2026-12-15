@@ -80,4 +80,34 @@ export function resetCredentials(search: URLSearchParams): { token: string; emai
   return { token: search.get('token') ?? '', email: search.get('email') ?? '' };
 }
 
+/**
+ * Where to send somebody after they sign in, when a screen sent them here.
+ *
+ * Only a path inside this site, under this locale, is ever returned. An
+ * unchecked `?next=` is an open redirect: `?next=https://evil.example` on a
+ * page that asks for a password is a phishing kit with our domain on the
+ * address bar, and it is exactly the kind of link that gets forwarded in a
+ * group chat because it looks official.
+ *
+ * So the rule is an allowlist, not a denylist. It must begin `/<locale>/`,
+ * and nothing else is accepted:
+ *
+ *  - `//evil.example` and `/\evil.example` are protocol-relative URLs that a
+ *    browser treats as another origin, and both start with a slash.
+ *  - `https://evil.example` names an origin outright.
+ *  - a backslash is read as a slash by some browsers, so it is refused
+ *    wherever it appears rather than normalised.
+ */
+export function safeNext(value: string | null | undefined, locale: string): string | null {
+  if (value === null || value === undefined || value === '') {
+    return null;
+  }
+
+  if (!value.startsWith(`/${locale}/`) || value.includes('\\') || value.startsWith(`/${locale}//`)) {
+    return null;
+  }
+
+  return value;
+}
+
 export { ensureCsrfCookie, fortifyRequest } from '@/lib/fortify';

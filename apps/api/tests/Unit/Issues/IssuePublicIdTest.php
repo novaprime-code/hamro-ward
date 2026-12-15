@@ -33,6 +33,8 @@ it('reads back a code as a person typed it', function (string $typed, ?string $e
      */
     'O and I in the prefix as well' => ['Of3a-7K2MQ9XW4R', '0f3a-7K2MQ9XW4R'],
     'a prefix of nothing but look-alikes' => ['OIIO-7K2MQ9XW4R', '0110-7K2MQ9XW4R'],
+    'L in the prefix, which the random part never uses for a digit' => ['bIaL-7K2MQ9XW4R', 'b1a1-7K2MQ9XW4R'],
+    'both halves misread at once' => ['OIIO-7K2MQ9XWOI', '0110-7K2MQ9XW01'],
     'U is never valid' => ['5f3a-7K2MQ9XW4U', null],
     'too short' => ['5f3a-7K2MQ9XW4', null],
     'prefix not hex' => ['zz3a-7K2MQ9XW4R', null],

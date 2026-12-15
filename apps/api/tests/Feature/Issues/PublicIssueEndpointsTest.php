@@ -280,3 +280,107 @@ it('is a 404 for a ward that is not published', function (): void {
         testCase()->getJson("/api/v1/wards/{$path}/2/issues")->assertNotFound();
     }, wards: 1, unpublishedWards: 1);
 });
+
+/*
+| -- the same report, found by its code alone (HW-E11-F02-T03) ---------------
+|
+| /api/v1/issues/{code} is the endpoint behind the address on the receipt. It
+| takes no municipality and no ward, because the code's first four characters
+| are the start of the tenant key and central keeps that prefix unique.
+*/
+
+it('finds a report by its tracking code, with no municipality in the path', function (): void {
+    withLiveMunicipality(function (Tenant $tenant, string $path): void {
+        $issue = storedReport($tenant, [
+            'title' => 'Streetlight out by the health post',
+            'moderation_state' => ModerationState::Approved,
+        ], wardNumber: 2);
+
+        $response = testCase()->getJson("/api/v1/issues/{$issue->public_id}")->assertOk();
+
+        expect($response->json('data.public_id'))->toBe($issue->public_id)
+            ->and($response->json('data.title'))->toBe('Streetlight out by the health post')
+            ->and($response->json('data.provenance'))->toBe('community_report')
+            // The timeline comes with it: this is a detail view, and following
+            // a report is what the code is for (FR-ISS-08).
+            ->and($response->json('data.timeline'))->toHaveCount(1)
+            ->and($response->json('data.timeline.0.to_status'))->toBe('open')
+            /*
+             * And the answer says where the report is, so the page it draws
+             * can link to the ward without a second lookup. The ward comes
+             * from the report, not from a path the caller supplied.
+             */
+            ->and($response->json('data.ward.number'))->toBe(2)
+            ->and($response->json('data.ward.slug_path'))->toBe("{$path}/2")
+            ->and($response->json('data.local_level.slug_path'))->toBe($path)
+            ->and($response->json('data.local_level.name.en'))->not->toBeNull();
+
+        // Nothing about the reporter, by the same allowlist as every other
+        // public read.
+        $body = json_encode($response->json(), JSON_THROW_ON_ERROR);
+
+        expect($body)->not->toContain('reporter')
+            ->and($body)->not->toContain('fingerprint');
+    });
+});
+
+it('reads a code as a person typed it', function (): void {
+    withLiveMunicipality(function (Tenant $tenant): void {
+        $issue = storedReport($tenant, ['moderation_state' => ModerationState::Approved]);
+
+        /*
+         * Lower case, the dash dropped, and Crockford's look-alikes the wrong
+         * way round in either half. All of these are the same code, and a
+         * citizen reading one out at a ward office should not have to know
+         * that.
+         */
+        $typed = [
+            strtolower($issue->public_id),
+            str_replace('-', '', $issue->public_id),
+            strtr($issue->public_id, ['0' => 'O', '1' => 'I']),
+        ];
+
+        foreach ($typed as $code) {
+            expect(testCase()->getJson("/api/v1/issues/{$code}")->assertOk()->json('data.public_id'))
+                ->toBe($issue->public_id);
+        }
+
+        /*
+         * A space does NOT survive, and the boundary is deliberate: it is
+         * rejected by the route pattern, before the handler. normalise()
+         * tolerates spaces because a code arrives from a search box or a
+         * pasted line as well, and that is where they come from — not from a
+         * URL, where a space is %20 and means somebody built the link wrong.
+         */
+        testCase()->getJson('/api/v1/issues/'.rawurlencode(str_replace('-', ' ', $issue->public_id)))
+            ->assertNotFound();
+    });
+});
+
+it('is a 404 for a code that names no approved report', function (): void {
+    withLiveMunicipality(function (Tenant $tenant): void {
+        $pending = storedReport($tenant);
+        $prefix = substr($tenant->tenant_key, 0, 4);
+
+        // Each of these is a different failure inside the handler, and all
+        // four are the same answer outside it: a reader holding a code learns
+        // nothing about whether a report was made.
+        testCase()->getJson("/api/v1/issues/{$pending->public_id}")->assertNotFound();
+        testCase()->getJson("/api/v1/issues/{$prefix}-ZZZZZZZZZZ")->assertNotFound();
+        testCase()->getJson('/api/v1/issues/ffff-ZZZZZZZZZZ')->assertNotFound();
+        testCase()->getJson('/api/v1/issues/not-a-tracking-code')->assertNotFound();
+    });
+});
+
+it('is a 404 when the report sits in a ward that is not published', function (): void {
+    withLiveMunicipality(function (Tenant $tenant, string $path): void {
+        $visible = storedReport($tenant, ['moderation_state' => ModerationState::Approved], wardNumber: 1);
+        $hidden = storedReport($tenant, ['moderation_state' => ModerationState::Approved], wardNumber: 2);
+
+        testCase()->getJson("/api/v1/issues/{$visible->public_id}")->assertOk();
+
+        // Approved, but its address is a ward page that is not there. The
+        // report's own state is not the only thing that decides.
+        testCase()->getJson("/api/v1/issues/{$hidden->public_id}")->assertNotFound();
+    }, wards: 1, unpublishedWards: 1);
+});

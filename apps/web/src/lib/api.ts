@@ -1,4 +1,5 @@
 import { cacheTags } from '@/lib/cache-tags';
+import type { IssueDetail, IssueRow } from '@/lib/issues';
 
 /**
  * The read API, typed.
@@ -225,6 +226,30 @@ async function get<T>(path: string, revalidate: number, tags: string[]): Promise
 }
 
 /**
+ * As get(), but keeping `meta` as well.
+ *
+ * A paged list is the one read whose envelope matters: without `meta.total`
+ * the page cannot say "12 reports" or know whether a second page exists, and
+ * counting the rows it was handed would answer a different question.
+ */
+async function getPaged<T, M>(path: string, revalidate: number, tags: string[]): Promise<ApiResult<{ data: T; meta: M }>> {
+  try {
+    const response = await fetch(`${ORIGIN}/api/v1${path}`, {
+      headers: { Accept: 'application/json' },
+      next: { revalidate, tags: [cacheTags.public, ...tags] },
+    });
+
+    if (!response.ok) {
+      return { ok: false, status: response.status };
+    }
+
+    return { ok: true, data: (await response.json()) as { data: T; meta: M } };
+  } catch {
+    return { ok: false, status: 0 };
+  }
+}
+
+/**
  * The same request, deliberately uncached.
  *
  * ISR keys on the URL, so caching a search would mint one cache entry per
@@ -317,6 +342,39 @@ export function fetchPublishedPaths(): Promise<ApiResult<PublishedPath[]>> {
 }
 
 /** Either script, preferring the reader's own (§16). */
+/**
+ * A ward's published reports (HW-E11-F01-T03).
+ *
+ * Tagged with the place, like every other read at this address, so approving
+ * a report refreshes the ward page it appears on. Sixty seconds, the same
+ * window as the ward itself: a citizen who has just been told their report is
+ * published should not have to wait five minutes to see it.
+ */
+export function fetchWardIssues(
+  path: string,
+  ward: number,
+  page = 1,
+): Promise<ApiResult<{ data: IssueRow[]; meta: { ward_number: number; page: number; per_page: number; total: number } }>> {
+  return getPaged<IssueRow[], { ward_number: number; page: number; per_page: number; total: number }>(
+    `/wards/${path}/${ward}/issues?page=${page}`,
+    60,
+    [cacheTags.place(path)],
+  );
+}
+
+/**
+ * One report by its tracking code (HW-E11-F02-T03).
+ *
+ * The code names its own municipality, so this takes no path — which also
+ * means the caller does not know which place to tag until the answer arrives.
+ * It is tagged `public` only, through get()'s own tag; a report's page is
+ * cheap to re-render and changes when a municipality updates its status,
+ * which the short window covers.
+ */
+export function fetchIssueByCode(code: string): Promise<ApiResult<IssueDetail>> {
+  return get<IssueDetail>(`/issues/${encodeURIComponent(code)}`, 60, []);
+}
+
 export function pick(value: Bilingual, locale: string): string {
   const preferred = locale === 'en' ? value.en : value.ne;
 
