@@ -55,9 +55,18 @@ final class IssuePublicId
             return null;
         }
 
-        $prefix = strtolower(substr($compact, 0, 4));
-        $id = strtr(substr($compact, 4), ['I' => '1', 'L' => '1', 'O' => '0']);
-        $candidate = "{$prefix}-{$id}";
+        /*
+         * The look-alikes are folded across the WHOLE code, prefix included.
+         *
+         * The prefix is hexadecimal, so O, I and L can never belong to it —
+         * which means folding them there is unambiguous, and not folding them
+         * loses codes. A prefix is read off a phone call and copied from
+         * paper exactly as the random part is, and roughly two prefixes in
+         * five contain a 0 or a 1 for someone to misread.
+         */
+        $folded = strtr($compact, ['I' => '1', 'L' => '1', 'O' => '0']);
+
+        $candidate = strtolower(substr($folded, 0, 4)).'-'.substr($folded, 4);
 
         return preg_match(self::PATTERN, $candidate) === 1 ? $candidate : null;
     }

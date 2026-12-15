@@ -2,6 +2,106 @@
 
 Project documentation and architecture changes. Newest first.
 
+## 2026-12-14 — Phase V: the screens a moderator works in
+
+### The moderation screens (`HW-E14-F02`)
+
+Phase U put seven endpoints behind the admin host and left them reachable only
+from `curl`. `HW-E14-F02` is now complete — three screens, and `HW-E14-F01` and
+`F02` together mean a report filed by a citizen can be read, judged and
+published by a person:
+
+| | |
+|---|---|
+| `/moderation` | which municipality — skipped outright when there is only one |
+| `/moderation/{tenant}` | the queue: state, assignment, ward and age filters, three header figures |
+| `/moderation/{tenant}/items/{item}` | the review screen and its decision panel |
+| `/audit/{tenant}` | the municipality's trail, newest first |
+
+Reached without the `/staff` prefix: the middleware rewrites every admin-host
+path into that tree, so a link a screen renders and a URL a moderator types are
+the same thing.
+
+**The screens implement none of D-002.** Which decisions are offered, whether
+this moderator is recused, and whether a second approval is needed are read
+from the item's own `authority` and `available_decisions`, which Laravel
+computes from the same `ModerationAuthority` the state machine enforces. A
+second implementation in TypeScript would be a second thing to get wrong, and
+the one that mattered would still be the server's. What the screens do own is
+honesty *before* the click: a panel that cannot be used says why, instead of
+taking a reason and a note and then refusing them.
+
+### Decided
+
+* **`D-048` — the municipality a screen is working is in the URL, not in
+  component state.** A moderator with authority in two municipalities who
+  cannot tell which one they are looking at will approve the wrong thing. In
+  the path, a reload, a bookmark and a link to a colleague all land in the
+  same place, and the switcher is a plain select with the current name always
+  beside it.
+* **`D-049` — the queue row carries a headline, read a page at a time.** A
+  queue of twenty-five rows saying "Reported issue" cannot be triaged, so a row
+  shows the title, ward and category (`09` §6). It cannot come from the
+  subject resource — one subject, its category and its ward is three queries,
+  and a page would be seventy-five — so `ModerationQueue::previews()` reads the
+  whole page in three, and a test proves six rows cost exactly what three do.
+* **`D-050` — `/staff/me` answers where the screens may point, not only what
+  was granted.** `memberships` is the account's record, which for an operator
+  admin is usually empty; `tenants` is every municipality they may work, by
+  name, with the role held there or `null` for one worked by global role
+  (`D-032`). A switcher reading `memberships` alone would show an operator
+  admin nothing and no way to reach a queue they are entitled to work.
+* **`D-051` — a refusal is shown in the server's own words.** The endpoints
+  answer RFC 9457 problem documents whose `detail` is already a sentence
+  written for the person reading it. The screens prefer it to anything they
+  could compose, and fall back only when the answer is not a problem document
+  at all.
+
+### Fixed on the way
+
+**A tracking code with a 0 or a 1 in its prefix could not be typed back in.**
+`IssuePublicId::normalise()` folded Crockford's look-alikes — O to 0, I and L
+to 1 — across the random ten characters but not the four-character prefix,
+which it only lowercased. The prefix is hexadecimal, so O, I and L can never
+belong to it and folding them there is unambiguous; not folding them meant a
+404 for a code read out correctly over the phone. Roughly two prefixes in five
+hold a 0 or a 1, which is why the staff endpoint's own test failed about half
+the times it ran — the bug was in the public tracking endpoint too, since
+Phase R, and is fixed for both.
+
+### Not in this batch
+
+* **Guidelines and onboarding** (`HW-E14-F03`), which are documents rather than
+  code. That is all that remains of `HW-E14`.
+* **The reporter on the review screen.** `09` §6 asks for a display name, a
+  relationship to the ward and an email reveal; `12` §12.3 says identity is not
+  shown to moderators by default, and `D-044` followed `12`. The screen shows
+  no reporter because the API sends none. The two documents disagree and `09`
+  should be corrected, or the decision revisited deliberately — not settled by
+  whichever one a screen happened to be built from.
+* **Photographs**, which no report can carry until `HW-E12-F01` chooses between
+  R2 and MinIO. The review screen says so rather than showing an empty frame.
+* **Keyboard shortcuts beyond A, R and N**, and the desktop table layout for
+  the audit log: it is stacked rows at every width for now.
+
+### Verified
+
+* 510 API tests, 3299 assertions, up from 505. 92 web tests, up from 71.
+* The new web tests are the pure ones: what each state and decision is called,
+  which decisions need a reason code and which reasons need a note, how a
+  duration reads, what a blocked panel says and in what order, and that a ward
+  filter of `0` is sent rather than silently dropped. The components stay thin,
+  as `staff-sign-in.tsx` is thin over `staff-auth.ts`.
+* On the API side: that a row carries its headline and that six rows cost the
+  same queries as three; that `/staff/me` names the municipalities a screen may
+  address and invents no role for an operator admin; and that an archived or
+  suspended municipality is not offered, because the middleware would answer
+  503 for it.
+* `pint` clean. `phpstan` clean. `next lint` clean. `next build` clean.
+* The three suites that touch tracking codes were run three times in a row
+  after the fix above, because a test that fails two runs in three is a bug and
+  not a flake. 157 tests, green each time.
+
 ## 2026-12-14 — Phase U: a moderator can actually work the queue
 
 ### The staff moderation API (`HW-E14-F01-T03`)

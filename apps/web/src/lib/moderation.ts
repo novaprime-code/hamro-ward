@@ -1,0 +1,391 @@
+/**
+ * The moderation queue's side of the API (HW-E14-F02; FR-MOD-01..06).
+ *
+ * Everything here is pure or a single fetch, so the screens stay testable:
+ * the components below render what these functions return and own no rules of
+ * their own. The rules live in Laravel — `authority` and
+ * `available_decisions` come down with every item precisely so that this tier
+ * never has to implement D-002 a second time and get it subtly different.
+ *
+ * The one judgement made here is presentational: what to CALL each state and
+ * each reason code, in a sentence a volunteer moderator can act on.
+ */
+
+import { fortifyRequest, type FortifyResponse } from '@/lib/fortify';
+
+export type ModerationState = 'pending' | 'approved' | 'rejected' | 'needs_review' | 'flagged' | 'archived';
+
+export type DecisionType =
+  | 'approve'
+  | 'reject'
+  | 'needs_review'
+  | 'flag'
+  | 'archive'
+  | 'request_second_approval'
+  | 'confirm'
+  | 'decline_confirmation';
+
+export type ReasonCode =
+  | 'accuses_named_person'
+  | 'personal_data'
+  | 'spam'
+  | 'duplicate'
+  | 'outside_ward_scope'
+  | 'unsafe_content'
+  | 'not_a_civic_issue'
+  | 'other';
+
+export type QueueRow = {
+  id: string;
+  queue: string;
+  subject_type: string;
+  subject_id: string;
+  state: ModerationState;
+  is_restricted: boolean;
+  ward_id: string | null;
+  priority: number;
+  assigned_to: string | null;
+  created_at: string | null;
+  due_at: string | null;
+  overdue: boolean;
+  waiting_minutes: number;
+  overdue_minutes: number | null;
+  /**
+   * The row's headline, read for a whole page at once by the API. Null when
+   * the subject is of a kind this deployment cannot read yet.
+   */
+  title: string | null;
+  category: string | null;
+  ward_number: number | null;
+};
+
+export type QueueSummary = { open: number; overdue: number; awaiting_confirmation: number };
+
+export type IssueSubject = {
+  type: 'issue';
+  public_id: string;
+  title: string;
+  description: string;
+  language: string;
+  category: { key: string; label: { ne: string | null; en: string | null } };
+  ward: { number: number | null; name: { ne: string | null; en: string | null } } | null;
+  location: { precision: string; text: string | null };
+  moderation_state: ModerationState;
+  lifecycle_status: string;
+  submitted_at: string;
+  published_at: string | null;
+};
+
+export type DecisionRow = {
+  id: string;
+  decision: DecisionType;
+  proposes: DecisionType | null;
+  reason_code: ReasonCode | null;
+  note: string | null;
+  actor_staff_id: string;
+  created_at: string;
+};
+
+export type Authority = {
+  has_declared: boolean;
+  recused: boolean;
+  may_decide: boolean;
+  needs_confirmation: boolean;
+  needs_confirmation_because: string | null;
+  awaiting_confirmation: boolean;
+  proposed: DecisionType | null;
+  proposed_by_me: boolean;
+  may_confirm: boolean;
+};
+
+export type ItemDetail = QueueRow & {
+  subject: IssueSubject | null;
+  decisions: DecisionRow[];
+  authority: Authority;
+  available_decisions: DecisionType[];
+};
+
+export type AuditRow = {
+  id: number;
+  actor_type: string;
+  actor_id: string | null;
+  action: string;
+  subject_type: string | null;
+  subject_id: string | null;
+  changes: Record<string, unknown> | null;
+  request_id: string | null;
+  occurred_at: string | null;
+};
+
+/* -------------------------------------------------------------------------
+ | Words
+ * ---------------------------------------------------------------------- */
+
+const STATE_LABELS: Record<ModerationState, string> = {
+  pending: 'Waiting for review',
+  needs_review: 'Needs another look',
+  flagged: 'Flagged',
+  approved: 'Published',
+  rejected: 'Not published',
+  archived: 'Archived',
+};
+
+export function stateLabel(state: ModerationState): string {
+  return STATE_LABELS[state] ?? state;
+}
+
+/**
+ * What each decision button says.
+ *
+ * `request_second_approval` is deliberately not called "Request second
+ * approval" — that is the API's name for the row, not what the moderator is
+ * doing. They are proposing something and asking a colleague to agree.
+ */
+const DECISION_LABELS: Record<DecisionType, string> = {
+  approve: 'Publish',
+  reject: 'Do not publish',
+  needs_review: 'Send back for review',
+  flag: 'Flag for attention',
+  archive: 'Archive',
+  request_second_approval: 'Propose, for a colleague to confirm',
+  confirm: 'Confirm this proposal',
+  decline_confirmation: 'Do not confirm',
+};
+
+export function decisionLabel(decision: DecisionType): string {
+  return DECISION_LABELS[decision] ?? decision;
+}
+
+/** The fixed reasons a refusal may give (FR-MOD-06), in the words of 04. */
+const REASON_LABELS: Record<ReasonCode, string> = {
+  accuses_named_person: 'Accuses a named person',
+  personal_data: 'Contains personal data',
+  spam: 'Spam',
+  duplicate: 'Duplicate of another report',
+  outside_ward_scope: 'Outside this ward',
+  unsafe_content: 'Unsafe content',
+  not_a_civic_issue: 'Not a civic issue',
+  other: 'Other (explain in the note)',
+};
+
+export const REASON_CODES = Object.keys(REASON_LABELS) as ReasonCode[];
+
+export function reasonLabel(code: ReasonCode): string {
+  return REASON_LABELS[code] ?? code;
+}
+
+/** Decisions that cannot be sent without a reason code (FR-MOD-06). */
+export function needsReason(decision: DecisionType, proposes: DecisionType | null = null): boolean {
+  if (decision === 'request_second_approval') {
+    return proposes === 'reject';
+  }
+
+  return decision === 'reject' || decision === 'flag' || decision === 'decline_confirmation';
+}
+
+/** `other` is only honest if it is explained. */
+export function needsNote(code: ReasonCode | null): boolean {
+  return code === 'other';
+}
+
+/** Which decisions a proposal may propose: the ones that settle an item. */
+export const PROPOSABLE: DecisionType[] = ['approve', 'reject', 'archive'];
+
+/**
+ * "4 hours" / "2 days" — a duration a person reads, from whole minutes.
+ *
+ * Minutes come from the API because the server knows what "now" is; the words
+ * are chosen here because they are words. Deliberately coarse: a queue that
+ * says "3 hours 42 minutes" invites arithmetic nobody needs.
+ */
+export function humanMinutes(minutes: number): string {
+  const whole = Math.max(0, Math.floor(minutes));
+
+  if (whole < 60) {
+    return `${whole} min`;
+  }
+
+  const hours = Math.floor(whole / 60);
+
+  if (hours < 48) {
+    return `${hours} ${hours === 1 ? 'hour' : 'hours'}`;
+  }
+
+  const days = Math.floor(hours / 24);
+
+  return `${days} days`;
+}
+
+/**
+ * The sentence under an item's age (FR-MOD-05): how long it has waited, and
+ * whether it is past the target.
+ */
+export function waitingLabel(row: Pick<QueueRow, 'waiting_minutes' | 'overdue' | 'overdue_minutes'>): string {
+  const waited = `Waiting ${humanMinutes(row.waiting_minutes)}`;
+
+  if (!row.overdue || row.overdue_minutes === null) {
+    return waited;
+  }
+
+  return `${waited} — ${humanMinutes(row.overdue_minutes)} past the target`;
+}
+
+/**
+ * Why this moderator cannot decide this item, in one sentence, or null.
+ *
+ * Read off the server's own answer rather than recomputed. The order matches
+ * the order the API refuses in, so the sentence a moderator sees before
+ * clicking is the sentence they would have got after.
+ */
+export function blockedReason(authority: Authority): string | null {
+  if (!authority.has_declared) {
+    return 'Declare whether you have a political affiliation before moderating.';
+  }
+
+  if (authority.recused) {
+    return 'You have a recusal covering this item, so you cannot decide it. Leave it for another moderator.';
+  }
+
+  if (authority.awaiting_confirmation) {
+    return authority.proposed_by_me
+      ? 'You have proposed a decision. Somebody of a different affiliation or none has to confirm it.'
+      : authority.may_confirm
+        ? null
+        : 'A colleague has proposed a decision. Confirming it needs somebody of a different affiliation or none.';
+  }
+
+  if (authority.needs_confirmation) {
+    return `You cannot settle this on your own — ${authority.needs_confirmation_because}. Propose it instead, and a colleague will confirm.`;
+  }
+
+  return null;
+}
+
+/* -------------------------------------------------------------------------
+ | Calls
+ * ---------------------------------------------------------------------- */
+
+export type QueueFilters = {
+  state?: ModerationState[];
+  ward?: number | null;
+  assignment?: 'me' | 'unassigned' | 'any';
+  overdue?: boolean;
+  restricted?: boolean;
+  page?: number;
+};
+
+/** The query string for a set of filters, with the empty ones left out. */
+export function queueQuery(filters: QueueFilters): string {
+  const params = new URLSearchParams();
+
+  for (const state of filters.state ?? []) {
+    params.append('state[]', state);
+  }
+
+  if (typeof filters.ward === 'number') {
+    params.set('ward', String(filters.ward));
+  }
+
+  if (filters.assignment === 'me' || filters.assignment === 'unassigned') {
+    params.set('assignment', filters.assignment);
+  }
+
+  if (filters.overdue === true) {
+    params.set('overdue', '1');
+  }
+
+  if (typeof filters.restricted === 'boolean') {
+    params.set('restricted', filters.restricted ? '1' : '0');
+  }
+
+  if (typeof filters.page === 'number' && filters.page > 1) {
+    params.set('page', String(filters.page));
+  }
+
+  const query = params.toString();
+
+  return query === '' ? '' : `?${query}`;
+}
+
+const base = (tenantKey: string) => `/api/v1/staff/tenants/${tenantKey}`;
+
+export function fetchQueue(tenantKey: string, filters: QueueFilters): Promise<FortifyResponse> {
+  return fortifyRequest('GET', `${base(tenantKey)}/moderation/items${queueQuery(filters)}`);
+}
+
+export function fetchItem(tenantKey: string, itemId: string): Promise<FortifyResponse> {
+  return fortifyRequest('GET', `${base(tenantKey)}/moderation/items/${itemId}`);
+}
+
+export function sendDecision(
+  tenantKey: string,
+  itemId: string,
+  payload: { decision: DecisionType; proposes?: DecisionType | null; reason_code?: ReasonCode | null; note?: string | null },
+): Promise<FortifyResponse> {
+  return fortifyRequest('POST', `${base(tenantKey)}/moderation/items/${itemId}/decisions`, {
+    decision: payload.decision,
+    ...(payload.proposes ? { proposes: payload.proposes } : {}),
+    ...(payload.reason_code ? { reason_code: payload.reason_code } : {}),
+    ...(payload.note ? { note: payload.note } : {}),
+  });
+}
+
+export function takeItem(tenantKey: string, itemId: string): Promise<FortifyResponse> {
+  return fortifyRequest('PUT', `${base(tenantKey)}/moderation/items/${itemId}/assignment`);
+}
+
+export function releaseItem(tenantKey: string, itemId: string): Promise<FortifyResponse> {
+  return fortifyRequest('DELETE', `${base(tenantKey)}/moderation/items/${itemId}/assignment`);
+}
+
+export function setLifecycle(
+  tenantKey: string,
+  publicId: string,
+  payload: { status: string; note_ne?: string; note_en?: string },
+): Promise<FortifyResponse> {
+  return fortifyRequest('POST', `${base(tenantKey)}/issues/${publicId}/status`, payload);
+}
+
+export function fetchAudit(tenantKey: string, options: { action?: string; before?: number | null } = {}): Promise<FortifyResponse> {
+  const params = new URLSearchParams();
+
+  if (options.action) {
+    params.set('action', options.action);
+  }
+
+  if (typeof options.before === 'number') {
+    params.set('before', String(options.before));
+  }
+
+  const query = params.toString();
+
+  return fortifyRequest('GET', `${base(tenantKey)}/audit${query === '' ? '' : `?${query}`}`);
+}
+
+/**
+ * What a refusal says, in the moderator's words.
+ *
+ * Laravel answers these as RFC 9457 problem documents, so `detail` is already
+ * a sentence written for the person reading it — this prefers it over
+ * anything this tier could compose, and only falls back when the shape is not
+ * a problem document (a 500, a proxy error, an offline browser).
+ */
+export function refusalMessage(status: number, body: unknown): string {
+  const problem = (body ?? {}) as { detail?: unknown; message?: unknown; title?: unknown };
+
+  for (const candidate of [problem.detail, problem.message, problem.title]) {
+    if (typeof candidate === 'string' && candidate.trim() !== '') {
+      return candidate;
+    }
+  }
+
+  if (status === 404) {
+    return 'That item is not in this municipality.';
+  }
+
+  if (status === 403) {
+    return 'Your role here does not allow that.';
+  }
+
+  return 'Something went wrong. Try again in a moment.';
+}

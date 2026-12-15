@@ -9,6 +9,16 @@ describe('routeFor', () => {
     expect(routeFor(ADMIN, '/', ADMIN)).toEqual({ kind: 'staff', pathname: '/staff' });
     expect(routeFor(ADMIN, '/queue', ADMIN)).toEqual({ kind: 'staff', pathname: '/staff/queue' });
     expect(routeFor(ADMIN, '/staff/queue', ADMIN)).toEqual({ kind: 'staff', pathname: '/staff/queue' });
+    // The moderation screens (HW-E14-F02) are linked without the prefix.
+    expect(routeFor(ADMIN, '/moderation/4d3d431a', ADMIN)).toEqual({
+      kind: 'staff',
+      pathname: '/staff/moderation/4d3d431a',
+    });
+    expect(routeFor(ADMIN, '/moderation/4d3d431a/items/0193a1', ADMIN)).toEqual({
+      kind: 'staff',
+      pathname: '/staff/moderation/4d3d431a/items/0193a1',
+    });
+    expect(routeFor(ADMIN, '/audit/4d3d431a', ADMIN)).toEqual({ kind: 'staff', pathname: '/staff/audit/4d3d431a' });
   });
 
   it('never serves a public page on the admin host', () => {
@@ -21,6 +31,7 @@ describe('routeFor', () => {
   it('returns 404 for staff routes on the public host', () => {
     expect(routeFor('hamroward.example', '/staff', ADMIN)).toEqual({ kind: 'not-found' });
     expect(routeFor('hamroward.example', '/staff/queue', ADMIN)).toEqual({ kind: 'not-found' });
+    expect(routeFor('hamroward.example', '/staff/moderation/4d3d431a', ADMIN)).toEqual({ kind: 'not-found' });
     expect(routeFor('hamroward.example', '/staffing-news', ADMIN)).toEqual({ kind: 'public' });
     expect(routeFor('hamroward.example', '/ne', ADMIN)).toEqual({ kind: 'public' });
   });
