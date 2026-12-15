@@ -108,6 +108,15 @@ const TENANT_WRITE_ROUTES = [
  */
 const SELF_RESOLVING_TENANT_ROUTES = [
     'api.v1.issues.show',
+    /*
+     * A citizen's own report, by the same tracking code (`HW-E30-F03-T01`).
+     * It opens the municipality the code names and checks `reporter_user_id`
+     * THERE, so it is tenant-scoped for exactly the same reason — and its own
+     * proof is in tests/Feature/Accounts/MyIssuesTest.php, "it refuses one
+     * citizen another citizen's report in the same municipality" and "it
+     * keeps each municipality's reports to their own reporter".
+     */
+    'api.v1.me.issues.show',
 ];
 
 /**
@@ -147,6 +156,16 @@ const CENTRAL_ROUTES = [
     'api.v1.health',
     'api.v1.local-levels.index',
     'api.v1.me',
+    /*
+     * The LIST of a citizen's own reports is central, and that is the whole
+     * point of `user_issue_index` (`HW-E30-F03-T01`, docs/12 §14): one
+     * account reports in several municipalities, and looping over them in a
+     * request handler is prohibited (docs/12 §4.4). Its sibling
+     * `api.v1.me.issues.show` is in SELF_RESOLVING_TENANT_ROUTES above —
+     * the two halves of one screen, deliberately on opposite sides of this
+     * boundary.
+     */
+    'api.v1.me.issues.index',
     /*
      * Saved wards are central: a citizen's wards span municipalities by
      * design, which is the reason the account lives in the central database

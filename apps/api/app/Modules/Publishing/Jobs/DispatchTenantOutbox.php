@@ -4,7 +4,10 @@ declare(strict_types=1);
 
 namespace App\Modules\Publishing\Jobs;
 
+use App\Modules\Accounts\Actions\IndexUserIssue;
+use App\Modules\Issues\Actions\RecordLifecycleChange;
 use App\Modules\Issues\Actions\SubmitIssue;
+use App\Modules\Issues\Models\Issue;
 use App\Modules\Moderation\Actions\RecordModerationDecision;
 use App\Modules\Publishing\Actions\IndexPersonPage;
 use App\Modules\Publishing\Models\ProcessedOutboxEvent;
@@ -45,7 +48,7 @@ final class DispatchTenantOutbox implements ShouldBeUnique, ShouldQueue
         return $this->tenantId;
     }
 
-    public function handle(TenantManager $tenancy, IndexPersonPage $indexPersonPage): void
+    public function handle(TenantManager $tenancy, IndexPersonPage $indexPersonPage, IndexUserIssue $indexUserIssue): void
     {
         $tenant = Tenant::query()->find($this->tenantId);
 
@@ -55,16 +58,16 @@ final class DispatchTenantOutbox implements ShouldBeUnique, ShouldQueue
 
         $applied = 0;
 
-        $tenancy->run($tenant, function () use ($indexPersonPage, &$applied): void {
+        $tenancy->run($tenant, function () use ($indexPersonPage, $indexUserIssue, &$applied): void {
             $central = DB::connection((string) config('tenancy.central_connection'));
 
             foreach (OutboxEvent::query()->pending()->limit(self::BATCH)->get() as $event) {
-                $wasApplied = $central->transaction(function () use ($event, $indexPersonPage): bool {
+                $wasApplied = $central->transaction(function () use ($event, $indexPersonPage, $indexUserIssue): bool {
                     if (ProcessedOutboxEvent::query()->whereKey($event->id)->exists()) {
                         return true;
                     }
 
-                    if (! $this->apply($event, $indexPersonPage)) {
+                    if (! $this->apply($event, $indexPersonPage, $indexUserIssue)) {
                         return false;
                     }
 
@@ -85,8 +88,16 @@ final class DispatchTenantOutbox implements ShouldBeUnique, ShouldQueue
         }, allowInactive: true);
 
         // Holdings changed outside an import — through RecordOfficeHolding or
-        // EndOfficeHolding — reach the web tier this way. After an import this
-        // repeats the import's own signal, which is harmless.
+        // EndOfficeHolding — reach the web tier this way, and so does a report
+        // being approved or its timeline moving. After an import this repeats
+        // the import's own signal, which is harmless.
+        //
+        // This is also why an event must be APPLIED rather than merely
+        // understood: until HW-E30-F03-T01, `issue.lifecycle.changed` had no
+        // case here at all, so it stayed pending, logged a warning on every
+        // run, and never counted towards this signal — a report marked
+        // resolved left its ward page saying otherwise until something else
+        // happened to drain.
         $path = TenantPath::of($tenant);
 
         if ($applied > 0 && $path !== null) {
@@ -98,38 +109,31 @@ final class DispatchTenantOutbox implements ShouldBeUnique, ShouldQueue
      * An event type this code does not know stays pending rather than being
      * marked done: it was written by newer code, and newer code will apply it.
      */
-    private function apply(OutboxEvent $event, IndexPersonPage $indexPersonPage): bool
+    private function apply(OutboxEvent $event, IndexPersonPage $indexPersonPage, IndexUserIssue $indexUserIssue): bool
     {
         /*
-         * A report was accepted (HW-E11-F01-T02). Central holds no index of
-         * reports yet — the one a citizen's "My reports" screen will read is
-         * HW-E30-F03-T01 — so there is nothing to apply, and the event is
-         * marked processed rather than left pending.
+         * Everything that moves a report: it was filed (HW-E11-F01-T02), a
+         * moderator settled it (HW-E14-F01-T01), or its public timeline moved
+         * (HW-E14-F01-T03). All three change what the reporter's own "My
+         * reports" screen should say, and all three are applied the same way:
+         * read the tenant row now and bring central's copy into step with it
+         * (HW-E30-F03-T01).
          *
-         * Why write it at all: the outbox is the only place a tenant can
-         * record a change in the same transaction as the change itself
-         * (docs/12 §4.3), and that record is what the central index will be
-         * built from. Recording it from the start means the index arrives
-         * knowing about every report filed since this deploy, and only has to
-         * backfill the ones that came before.
+         * Reading the row rather than trusting the payload is deliberate.
+         * Events can be applied out of order after a retry, and a payload
+         * describes the moment it was written; the row describes now. An
+         * upsert from the row therefore converges however the events arrive.
          *
-         * Why it cannot simply be left pending: the drain stamps nothing it
-         * does not understand, so unhandled events accumulate forever and
-         * every run logs a warning about each of them.
+         * `moderation.decided` is recorded against the SUBJECT, which for a
+         * report is the issue — docs/05 §9.1 — so the three share a subject
+         * type and only differ in which of them wrote the event.
          */
-        if ($event->event_type === SubmitIssue::SUBMITTED) {
-            return true;
-        }
-
-        /*
-         * An item was settled (HW-E14-F01-T01). Nothing to apply centrally
-         * for the same reason as above — the report index is HW-E30-F03-T01 —
-         * but draining it is what makes the ward page refresh: any applied
-         * event triggers the revalidation below, and an approved report is
-         * the main thing a ward page's cache is stale about.
-         */
-        if ($event->event_type === RecordModerationDecision::DECIDED) {
-            return true;
+        if (in_array($event->event_type, [
+            SubmitIssue::SUBMITTED,
+            RecordModerationDecision::DECIDED,
+            RecordLifecycleChange::CHANGED,
+        ], true)) {
+            return $this->indexIssue($event, $indexUserIssue);
         }
 
         if ($event->event_type === RecordOutboxEvent::HOLDING_CHANGED) {
@@ -151,5 +155,37 @@ final class DispatchTenantOutbox implements ShouldBeUnique, ShouldQueue
         ]);
 
         return false;
+    }
+
+    /**
+     * Brings central's copy of the report this event is about into step.
+     *
+     * A `moderation.decided` event about something other than a report — a
+     * person page, say, once more subjects reach the queue — carries a subject
+     * id that is not an issue, so the lookup finds nothing and the event is
+     * still marked done: there is simply no report index entry to keep.
+     */
+    private function indexIssue(OutboxEvent $event, IndexUserIssue $indexUserIssue): bool
+    {
+        if ($event->subject_type !== 'issue') {
+            return true;
+        }
+
+        $issue = Issue::query()->whereKey($event->subject_id)->first();
+
+        /*
+         * The report is gone from the municipality that held it. Retrying
+         * cannot bring it back, so the event is done — but central must not go
+         * on listing it, which is what the delete is for.
+         */
+        if (! $issue instanceof Issue) {
+            $indexUserIssue->forget($this->tenantId, $event->subject_id);
+
+            return true;
+        }
+
+        $indexUserIssue->handle($this->tenantId, $issue);
+
+        return true;
     }
 }

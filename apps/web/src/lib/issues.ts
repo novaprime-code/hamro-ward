@@ -1,3 +1,4 @@
+import { formatNumber } from '@/i18n/config';
 import type { Locale } from '@/i18n/config';
 import type { Bilingual } from '@/lib/api';
 
@@ -81,21 +82,62 @@ export function statusTone(status: LifecycleStatus): 'done' | 'working' {
  * same sentence in either calendar. The exact instant is still in the
  * `dateTime` attribute for anyone who needs it.
  */
+const UNITS: [Intl.RelativeTimeFormatUnit, number][] = [
+  ['year', 365 * 24 * 3600],
+  ['month', 30 * 24 * 3600],
+  ['week', 7 * 24 * 3600],
+  ['day', 24 * 3600],
+  ['hour', 3600],
+  ['minute', 60],
+];
+
+/**
+ * The Nepali words, for engines that do not have them.
+ *
+ * `ne` is not in every ICU build. Node has it — which is why the server-
+ * rendered ward pages are fine and why a unit test here passes — but a
+ * browser built with a reduced ICU resolves `ne` to `en-US` and prints
+ * "8 minutes ago" on a Nepali page, next to a ward number this project
+ * renders in Devanagari itself. That combination showed up on the account
+ * screens, which are the only client-rendered pages on the public site.
+ *
+ * i18n/config.ts already declined to trust Intl for Nepali DIGITS, for the
+ * same reason; this is the same decision about words. Intl is still used
+ * wherever it has the data, because it gets "yesterday" and the plurals right
+ * and a table never will.
+ *
+ * The past forms are ICU's own wording, copied from an engine that does have
+ * the data: "३ दिन पहिले".
+ */
+const NEPALI_UNITS: Record<string, string> = {
+  year: 'वर्ष',
+  month: 'महिना',
+  week: 'हप्ता',
+  day: 'दिन',
+  hour: 'घण्टा',
+  minute: 'मिनेट',
+};
+
+/** Whether this engine actually has relative-time data for the locale. */
+function hasRelativeTimeData(locale: Locale): boolean {
+  try {
+    return Intl.RelativeTimeFormat.supportedLocalesOf([locale]).includes(locale);
+  } catch {
+    return false;
+  }
+}
+
 export function relativeTime(iso: string, locale: Locale, now: Date = new Date()): string {
   const then = new Date(iso);
   const seconds = Math.round((then.getTime() - now.getTime()) / 1000);
+
+  if (locale === 'ne' && !hasRelativeTimeData(locale)) {
+    return nepaliRelativeTime(seconds);
+  }
+
   const format = new Intl.RelativeTimeFormat(locale, { numeric: 'auto' });
 
-  const units: [Intl.RelativeTimeFormatUnit, number][] = [
-    ['year', 365 * 24 * 3600],
-    ['month', 30 * 24 * 3600],
-    ['week', 7 * 24 * 3600],
-    ['day', 24 * 3600],
-    ['hour', 3600],
-    ['minute', 60],
-  ];
-
-  for (const [unit, size] of units) {
+  for (const [unit, size] of UNITS) {
     if (Math.abs(seconds) >= size) {
       return format.format(Math.round(seconds / size), unit);
     }
@@ -103,6 +145,23 @@ export function relativeTime(iso: string, locale: Locale, now: Date = new Date()
 
   // Under a minute. "0 seconds ago" is not something anyone says.
   return format.format(0, 'second');
+}
+
+/** "३ दिन पहिले", without Intl. */
+function nepaliRelativeTime(seconds: number): string {
+  for (const [unit, size] of UNITS) {
+    if (Math.abs(seconds) >= size) {
+      const count = Math.abs(Math.round(seconds / size));
+      const word = NEPALI_UNITS[unit] ?? unit;
+      const digits = formatNumber(count, 'ne');
+
+      // Past is the only case these screens produce; a future instant is a
+      // clock a few seconds out, or a timeline entry stamped ahead.
+      return seconds < 0 ? `${digits} ${word} पहिले` : `${digits} ${word}पछि`;
+    }
+  }
+
+  return 'भर्खरै';
 }
 
 /**

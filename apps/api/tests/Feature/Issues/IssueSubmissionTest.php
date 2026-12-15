@@ -13,6 +13,7 @@ use App\Modules\Issues\Enums\ModerationState;
 use App\Modules\Issues\Enums\ReporterRelationship;
 use App\Modules\Issues\Models\Issue;
 use App\Modules\Issues\Models\IssueStatusEvent;
+use App\Modules\Publishing\Jobs\DispatchTenantOutbox;
 use App\Modules\Staff\Models\StaffUser;
 use App\Modules\Tenancy\Models\OutboxEvent;
 use App\Modules\Tenancy\Models\Tenant;
@@ -22,6 +23,7 @@ use Database\Seeders\SourceTypeSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\Queue;
 
 /*
 | The submission endpoint (HW-E11-F01-T02; FR-ISS-01, FR-ISS-03, FR-ISS-04,
@@ -127,7 +129,18 @@ it('records the submission in the outbox and the audit trail of that municipalit
     withLiveMunicipality(function (Tenant $tenant, string $path): void {
         $user = User::factory()->create();
 
+        /*
+         * The drain is held back so the event can be seen as the transaction
+         * left it. Submission queues one of its own (HW-E30-F03-T01), and the
+         * test queue runs jobs inline — which would stamp the event processed
+         * before this test could look at it, and hide the thing it is here to
+         * check: that the event exists, unprocessed, for a drain to find.
+         */
+        Queue::fake();
+
         sendReport($user, $path, 1)->assertCreated();
+
+        Queue::assertPushed(DispatchTenantOutbox::class);
 
         [$outbox, $audit, $issue] = inTenant($tenant, fn (): array => [
             OutboxEvent::query()->where('event_type', SubmitIssue::SUBMITTED)->sole(),

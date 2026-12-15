@@ -31,6 +31,7 @@ export function AccountArea({
     signIn: string;
     account: string;
     myWards: string;
+    myReports: string;
     signOut: string;
     verifyPending: string;
   };
@@ -137,6 +138,19 @@ export function AccountArea({
           role="menu"
           className="absolute end-0 z-10 mt-1 w-48 rounded-card border border-border bg-card p-1 shadow-lg"
         >
+          {/*
+            Reports first, wards second. A saved ward is set up once and then
+            forgotten; what brings somebody back to this menu is wanting to
+            know what happened to something they reported.
+          */}
+          <Link
+            role="menuitem"
+            href={`/${locale}/account/reports`}
+            onClick={() => setOpen(false)}
+            className="block rounded-control px-3 py-2 text-base hover:bg-muted"
+          >
+            {labels.myReports}
+          </Link>
           <Link
             role="menuitem"
             href={`/${locale}/account/wards`}

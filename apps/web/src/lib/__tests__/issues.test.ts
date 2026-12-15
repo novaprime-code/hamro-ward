@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it } from 'vitest';
 
 import {
   type IssueRow,
@@ -132,5 +132,52 @@ describe('language', () => {
   it('marks a report written in the other language', () => {
     expect(isForeignLanguage(row({ language: 'ne' }), 'en')).toBe(true);
     expect(isForeignLanguage(row({ language: 'en' }), 'en')).toBe(false);
+  });
+});
+
+describe('relativeTime without Intl data for Nepali', () => {
+  const supported = Intl.RelativeTimeFormat.supportedLocalesOf;
+
+  afterEach(() => {
+    Intl.RelativeTimeFormat.supportedLocalesOf = supported;
+  });
+
+  /**
+   * `ne` is not in every ICU build. Node has it, which is why the tests above
+   * exercise the Intl path; a browser with a reduced ICU resolves `ne` to
+   * `en-US` and would otherwise print "8 minutes ago" on a Nepali page, next
+   * to a ward number this project renders in Devanagari itself. That is what
+   * the account screens showed, being the only client-rendered pages on the
+   * public site.
+   */
+  function withoutNepali() {
+    Intl.RelativeTimeFormat.supportedLocalesOf = ((locales: string | string[]) => {
+      const asked = typeof locales === 'string' ? [locales] : locales;
+
+      return asked.filter((tag) => !tag.startsWith('ne'));
+    }) as typeof Intl.RelativeTimeFormat.supportedLocalesOf;
+  }
+
+  const now = new Date('2026-12-15T12:00:00Z');
+
+  it('says it in Nepali anyway, with Devanagari digits', () => {
+    withoutNepali();
+
+    expect(relativeTime('2026-12-12T12:00:00Z', 'ne', now)).toBe('३ दिन पहिले');
+    expect(relativeTime('2026-12-15T04:00:00Z', 'ne', now)).toBe('८ घण्टा पहिले');
+    expect(relativeTime('2026-12-15T11:52:00Z', 'ne', now)).toBe('८ मिनेट पहिले');
+    expect(relativeTime('2026-12-15T11:59:50Z', 'ne', now)).toBe('भर्खरै');
+  });
+
+  it('handles an instant in the future rather than printing a minus sign', () => {
+    withoutNepali();
+
+    expect(relativeTime('2026-12-18T12:00:00Z', 'ne', now)).toBe('३ दिनपछि');
+  });
+
+  it('leaves English alone', () => {
+    withoutNepali();
+
+    expect(relativeTime('2026-12-12T12:00:00Z', 'en', now)).toBe('3 days ago');
   });
 });

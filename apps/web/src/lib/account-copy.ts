@@ -13,6 +13,13 @@ import { getMessages } from '@/i18n/messages';
  * so the page reads the strings here and passes them down as one object.
  *
  * The `account.` prefix is dropped, so a component asks for `signIn.title`.
+ *
+ * The `issue.` keys come along too, under their full names. My reports draws
+ * the same StatusBadge and the same timeline as a ward page does
+ * (HW-E30-F03-T02), and those components look a lifecycle state up as
+ * `issue.status.resolved` — so either they take the public spelling here, or
+ * the six state labels exist twice in both languages and the copy that goes
+ * stale is the one nobody on the team reads.
  */
 export async function accountCopy(locale: Locale): Promise<Copy> {
   const messages = await getMessages(locale);
@@ -21,6 +28,10 @@ export async function accountCopy(locale: Locale): Promise<Copy> {
   for (const [key, value] of Object.entries(messages)) {
     if (key.startsWith('account.')) {
       copy[key.slice('account.'.length)] = value;
+    }
+
+    if (key.startsWith('issue.')) {
+      copy[key] = value;
     }
   }
 

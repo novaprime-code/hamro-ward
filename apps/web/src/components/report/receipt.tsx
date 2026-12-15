@@ -1,5 +1,6 @@
 'use client';
 
+import Link from 'next/link';
 import { useState } from 'react';
 
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
@@ -68,11 +69,13 @@ export function Receipt({
             {copied ? copy['receipt.copied'] : copy['receipt.copy']}
           </Button>
           {/*
-           * "See My reports" belongs here (09 §5.5) but the screen it opens is
-           * HW-E30-F03-T02, which waits on GET /api/v1/me/issues (HW-E30-F03-T01).
-           * Until both land, the tracking code is how a citizen follows this
-           * report, and a button to a 404 would be worse than no button.
+           * "See My reports" (09 §5.5), which HW-E30-F03 finally made real.
+           * It was deliberately absent until then: the screen it opens did
+           * not exist, and a button to a 404 would be worse than no button.
            */}
+          <Button asChild variant="outline">
+            <Link href={`/${locale}/account/reports`}>{copy['receipt.myReports']}</Link>
+          </Button>
           <Button type="button" onClick={onAnother}>
             {copy['receipt.another']}
           </Button>

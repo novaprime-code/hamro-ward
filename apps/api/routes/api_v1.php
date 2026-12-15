@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use App\Modules\Accounts\Http\Controllers\MeController;
+use App\Modules\Accounts\Http\Controllers\MyIssuesController;
 use App\Modules\Accounts\Http\Controllers\UserWardsController;
 use App\Modules\Audit\Http\Controllers\TenantAuditController;
 use App\Modules\Geography\Http\Controllers\LocalLevelController;
@@ -191,6 +192,20 @@ Route::middleware(['auth:sanctum', 'auth.host'])->group(function (): void {
     Route::put('/me/wards/{saved_ward}/primary', [UserWardsController::class, 'makePrimary'])
         ->whereUuid('saved_ward')
         ->name('api.v1.me.wards.primary');
+
+    /*
+     * My reports (HW-E30-F03-T01, docs/12 §14). The list opens no
+     * municipality — it reads central's index — and the detail opens exactly
+     * the one the tracking code names, so neither needs ResolveTenant.
+     *
+     * The same code pattern as the public read, for the same reason: a code
+     * is typed by hand, so the route has to accept the forms a person
+     * produces and let the controller normalise them.
+     */
+    Route::get('/me/issues', [MyIssuesController::class, 'index'])->name('api.v1.me.issues.index');
+    Route::get('/me/issues/{public_id}', [MyIssuesController::class, 'show'])
+        ->where('public_id', '[0-9A-Za-z-]{14,20}')
+        ->name('api.v1.me.issues.show');
 
     /*
      * Reporting a problem (HW-E11-F01-T02, FR-ISS-01). The only write in this

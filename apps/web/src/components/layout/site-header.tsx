@@ -20,6 +20,7 @@ export function SiteHeader({
     signIn: string;
     account: string;
     myWards: string;
+    myReports: string;
     signOut: string;
     verifyPending: string;
   };
