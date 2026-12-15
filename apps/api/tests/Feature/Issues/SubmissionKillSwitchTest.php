@@ -6,6 +6,7 @@ use App\Modules\Accounts\Models\User;
 use App\Modules\Audit\Models\AuditEvent;
 use App\Modules\Audit\Models\TenantAuditEvent;
 use App\Modules\Issues\Models\Issue;
+use App\Modules\Issues\Models\TenantIssueCategory;
 use App\Modules\Staff\Models\StaffUser;
 use App\Modules\Tenancy\Actions\ChangeSetting;
 use App\Modules\Tenancy\Models\PlatformSetting;
@@ -221,4 +222,82 @@ it('requires a reason and a confirmation, and refuses an unknown key', function 
         ->assertNotFound();
 
     expect(PlatformSetting::query()->count())->toBe(0);
+});
+
+// -- what the form is told before it draws anything ---------------------------
+
+/*
+| The report form asks one question before it draws (HW-E11-F02-T01, 09 §5.5):
+| may anyone report here, about what, and within what bounds. §5.5 says a
+| paused municipality shows NO form, which a client can only honour if it is
+| told before a citizen has written anything.
+*/
+
+it('tells the report form which categories this municipality accepts', function (): void {
+    withLiveMunicipality(function (Tenant $tenant, string $path): void {
+        $response = testCase()->getJson("/api/v1/wards/{$path}/1/issues/new")->assertOk();
+
+        expect($response->json('data.submissions_paused'))->toBeFalse()
+            ->and($response->json('data.categories'))->toHaveCount(14)
+            // In the order the catalogue sets, not the order rows happen to
+            // come back in: "Other" is last on the screen because it is last
+            // in the list (05 §6.1).
+            ->and($response->json('data.categories.0.key'))->toBe('roads')
+            ->and($response->json('data.categories.13.key'))->toBe('other')
+            ->and($response->json('data.categories.0.label.ne'))->not->toBeNull()
+            ->and($response->json('data.categories.0.icon'))->toBe('construction')
+            // The bounds the live counters show, which are the request rules
+            // and the database's CHECK constraints.
+            ->and($response->json('data.limits.title_max'))->toBe(120)
+            ->and($response->json('data.limits.description_min'))->toBe(10)
+            // And where the report would go, named.
+            ->and($response->json('data.ward.number'))->toBe(1)
+            ->and($response->json('data.local_level.name.en'))->not->toBeNull()
+            ->and($response->json('data.review_hours'))->toBe(24)
+            // Never cached: a cached "open" would keep a form on screen after
+            // the operator pulled it.
+            ->and($response->headers->get('Cache-Control'))->toContain('no-store');
+    });
+});
+
+it('leaves a deactivated category out, so the form cannot offer one that would be refused', function (): void {
+    withLiveMunicipality(function (Tenant $tenant, string $path): void {
+        inTenant($tenant, function (): void {
+            TenantIssueCategory::query()->where('key', 'drainage')->update(['is_active' => false]);
+        });
+
+        $keys = array_column(
+            testCase()->getJson("/api/v1/wards/{$path}/1/issues/new")->assertOk()->json('data.categories'),
+            'key',
+        );
+
+        expect($keys)->toHaveCount(13)->and($keys)->not->toContain('drainage');
+
+        // And the submission endpoint agrees — which is the whole point of
+        // reading the list from the municipality's own replica.
+        sendReport(User::factory()->create(), $path, 1, ['category_key' => 'drainage'])
+            ->assertStatus(422)
+            ->assertJsonValidationErrors('category_key');
+    });
+});
+
+it('says reporting is paused, and offers nothing to choose from', function (): void {
+    withLiveMunicipality(function (Tenant $tenant, string $path): void {
+        asStaff(operatorAdmin(), 'PUT', '/staff/settings/issues.submissions_paused', pauseBody(true))->assertOk();
+
+        $response = testCase()->getJson("/api/v1/wards/{$path}/1/issues/new")->assertOk();
+
+        expect($response->json('data.submissions_paused'))->toBeTrue()
+            // Empty rather than absent: the shape does not change, and there
+            // is nothing to choose from while reporting is off.
+            ->and($response->json('data.categories'))->toBe([]);
+    });
+});
+
+it('answers 404 for a ward the municipality has not published', function (): void {
+    withLiveMunicipality(function (Tenant $tenant, string $path): void {
+        // The same answer the ward page gives, so a citizen cannot be invited
+        // to report about a ward that is not there.
+        testCase()->getJson("/api/v1/wards/{$path}/9/issues/new")->assertNotFound();
+    }, wards: 2, unpublishedWards: 1);
 });

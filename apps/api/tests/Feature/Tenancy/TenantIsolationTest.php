@@ -63,6 +63,7 @@ const TENANT_ROUTES = [
     'api.v1.evidence.show',
     'api.v1.local-levels.show',
     'api.v1.persons.show',
+    'api.v1.wards.issues.form',
     'api.v1.wards.issues.index',
     'api.v1.wards.issues.show',
     'api.v1.wards.show',
@@ -87,6 +88,26 @@ const TENANT_ROUTES = [
 const TENANT_WRITE_ROUTES = [
     'api.v1.uploads.store',
     'api.v1.wards.issues.store',
+];
+
+/**
+ * Endpoints that open a tenant they resolve THEMSELVES, with no middleware to
+ * give them away (`HW-E11-F02-T03`).
+ *
+ * There is one, and it needs this list to exist: /api/v1/issues/{code} takes
+ * a tracking code and no path, because the code's first four characters are
+ * the start of the tenant key. Having no ResolveTenant on it, the classifier
+ * below would file it as central — "cannot leak a tenant's rows because it
+ * never opens one" — which would be exactly wrong, and wrong silently.
+ *
+ * Listed here is not an exemption from being proven isolated. The loop cannot
+ * cover it, because its URL names no municipality and so is not built from
+ * `$own`; the proof is "answers a tracking code from its own municipality
+ * only" further down, which asks each municipality's code of the API while
+ * the other municipality is live and holds a report of its own.
+ */
+const SELF_RESOLVING_TENANT_ROUTES = [
+    'api.v1.issues.show',
 ];
 
 /**
@@ -308,6 +329,7 @@ function ownRequests(array $own): array
         'api.v1.evidence.show' => $evidence,
         'api.v1.wards.issues.index' => ["/api/v1/wards/{$own['path']}/1/issues"],
         'api.v1.wards.issues.show' => ["/api/v1/wards/{$own['path']}/1/issues/{$own['issue_public_id']}"],
+        'api.v1.wards.issues.form' => ["/api/v1/wards/{$own['path']}/1/issues/new"],
     ];
 }
 
@@ -353,6 +375,9 @@ it('classifies every API route as tenant-scoped or central', function (): void {
          */
         in_array(ResolveTenant::class, $middleware, true)
         || in_array(ResolveStaffTenant::class, $middleware, true)
+        // No middleware opens this one; its controller does. The list says so
+        // out loud, which is the only way a reader of this file can tell.
+        || in_array($name, SELF_RESOLVING_TENANT_ROUTES, true)
             ? $tenant[] = $name
             : $central[] = $name;
     }
@@ -363,7 +388,12 @@ it('classifies every API route as tenant-scoped or central', function (): void {
     // A new endpoint fails here until it is added to one list — and, if it
     // opens a tenant, either to ownRequests() so the assertions below cover
     // it, or to TENANT_WRITE_ROUTES naming the test that does.
-    $classified = [...TENANT_ROUTES, ...TENANT_WRITE_ROUTES, ...STAFF_TENANT_ROUTES];
+    $classified = [
+        ...TENANT_ROUTES,
+        ...TENANT_WRITE_ROUTES,
+        ...STAFF_TENANT_ROUTES,
+        ...SELF_RESOLVING_TENANT_ROUTES,
+    ];
     sort($classified);
 
     expect($tenant)->toBe($classified)
@@ -457,6 +487,32 @@ it('refuses every id of one municipality through the other one\'s address', func
         // for under the other municipality, it does not exist.
         $this->getJson("/api/v1/wards/{$own['path']}/1/issues/{$other['issue_public_id']}")
             ->assertNotFound();
+    });
+});
+
+it('answers a tracking code from its own municipality only', function (): void {
+    acrossTwoMunicipalities(function (array $own, array $other): void {
+        /*
+         * The proof the classification loop cannot give: this URL names no
+         * municipality, so it is not built from $own and the loop never asks
+         * it. Both municipalities are live here, each holding an approved
+         * report, and the question is whether a code reaches its own and only
+         * its own.
+         */
+        $body = json_encode(
+            $this->getJson("/api/v1/issues/{$own['issue_public_id']}")->assertOk()->json(),
+            JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR,
+        );
+
+        // It reached the right municipality: its own path, its own ward, its
+        // own report's text.
+        expect($body)->toContain($own['path'])
+            ->and($body)->toContain(ucfirst($own['label']).'drain')
+            // …and carries nothing of the other, not its path and not a word
+            // of the report it holds.
+            ->and($body)->not->toContain($other['path'])
+            ->and($body)->not->toContain(ucfirst($other['label']).'drain')
+            ->and($body)->not->toContain($other['issue_public_id']);
     });
 });
 

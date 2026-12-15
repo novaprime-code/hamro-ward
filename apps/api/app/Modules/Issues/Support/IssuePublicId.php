@@ -55,9 +55,18 @@ final class IssuePublicId
             return null;
         }
 
-        $prefix = strtolower(substr($compact, 0, 4));
-        $id = strtr(substr($compact, 4), ['I' => '1', 'L' => '1', 'O' => '0']);
-        $candidate = "{$prefix}-{$id}";
+        /*
+         * The look-alikes are folded across the WHOLE code, prefix included.
+         * The prefix is four hex characters, and O, I and L are not hex — so
+         * somebody who wrote `O5f2` can only have meant `05f2`, and the fold
+         * cannot turn one real prefix into another.
+         *
+         * It matters most exactly there: about two prefixes in five hold a 0
+         * or a 1, and the prefix is the part a citizen reads out slowly at a
+         * ward office ("oh five eff two") for somebody else to write down.
+         */
+        $folded = strtr($compact, ['I' => '1', 'L' => '1', 'O' => '0']);
+        $candidate = strtolower(substr($folded, 0, 4)).'-'.substr($folded, 4);
 
         return preg_match(self::PATTERN, $candidate) === 1 ? $candidate : null;
     }

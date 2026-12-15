@@ -65,6 +65,23 @@ final class ApprovedIssues
     }
 
     /**
+     * One approved report anywhere in this municipality, by its public id.
+     *
+     * The ward is NOT part of the lookup here, and that is the difference
+     * from one(): this answers a tracking code, which carries its
+     * municipality in its first four characters but says nothing about a
+     * ward. A citizen reading a code off a receipt — or over the phone to a
+     * ward office — does not know which ward the office filed it under, and
+     * should not have to.
+     */
+    public function byPublicId(string $publicId): ?Issue
+    {
+        return $this->select()
+            ->where('public_id', $publicId)
+            ->first();
+    }
+
+    /**
      * @return Builder<Issue>
      */
     private function approved(): Builder

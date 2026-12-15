@@ -7,6 +7,8 @@ use App\Modules\Accounts\Http\Controllers\UserWardsController;
 use App\Modules\Audit\Http\Controllers\TenantAuditController;
 use App\Modules\Geography\Http\Controllers\LocalLevelController;
 use App\Modules\Geography\Http\Controllers\SearchController;
+use App\Modules\Issues\Http\Controllers\IssueByCodeController;
+use App\Modules\Issues\Http\Controllers\IssueFormController;
 use App\Modules\Issues\Http\Controllers\IssueSubmissionController;
 use App\Modules\Issues\Http\Controllers\StaffIssueLifecycleController;
 use App\Modules\Issues\Http\Controllers\WardIssuesController;
@@ -76,6 +78,23 @@ Route::middleware('throttle:public-read')->group(function (): void {
     Route::get('/published-paths', PublishedPathsController::class)
         ->name('api.v1.published-paths');
 
+    /*
+     * One report by its tracking code alone (HW-E11-F02-T03), which is the
+     * address on the receipt and the one a citizen reads out at a ward office.
+     * Outside the tenant group on purpose: the code's first four characters
+     * name the municipality, so this route resolves its own rather than
+     * taking one from the path. See IssueByCodeController.
+     *
+     * The pattern is wide enough for a code as a person typed it — a missing
+     * or extra dash, either case, the look-alikes Crockford allows — and the
+     * controller does the real check. A space is not in it: in a URL a space
+     * is %20, which means the link was built wrong, not that somebody typed
+     * the code with a gap in it.
+     */
+    Route::get('/issues/{public_id}', IssueByCodeController::class)
+        ->where('public_id', '[0-9A-Za-z-]{14,20}')
+        ->name('api.v1.issues.show');
+
     // ---- Per-municipality: everything below resolves a tenant first --------
 
     Route::middleware(ResolveTenant::class)->group(function (): void {
@@ -85,6 +104,18 @@ Route::middleware('throttle:public-read')->group(function (): void {
         Route::get('/wards/{province}/{district}/{local_level}/{ward}', [WardController::class, 'show'])
             ->whereNumber('ward')
             ->name('api.v1.wards.show');
+
+        /*
+         * What the report form needs before it draws anything: whether
+         * reporting is paused here, which categories this municipality
+         * accepts, and the lengths its counters must respect
+         * (HW-E11-F02-T01). Declared before the tracking-code route for
+         * readability; the two cannot collide, because `new` is shorter than
+         * any code that route's pattern accepts.
+         */
+        Route::get('/wards/{province}/{district}/{local_level}/{ward}/issues/new', IssueFormController::class)
+            ->whereNumber('ward')
+            ->name('api.v1.wards.issues.form');
 
         /*
          * The approved reports about a ward (HW-E11-F01-T03). Under the

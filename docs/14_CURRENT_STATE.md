@@ -16,11 +16,14 @@ Next.js → REST API → tenant resolution → per-municipality database. The
 frontend runs on shadcn/ui primitives mapped onto five switchable palettes.
 Person pages, evidence pages, search and the sitemap exist, and `hw:import` can
 load a real sheet with an audit trail. Citizens can sign in and report an
-issue, and a moderator can work it: a report goes into a queue that enforces
-D-002 — recusals, and cross-affiliation confirmation — and the staff API now
-serves that queue, its decisions, a report's timeline and the municipality's
-audit trail. There is still no real data, no staff dashboard, no moderation
-screen, no photographs on a report, and no production environment.
+issue through a four-step form, and a moderator can work it: a report goes
+into a queue that enforces D-002 — recusals, and cross-affiliation
+confirmation — and the staff API serves that queue, its decisions, a report's
+timeline and the municipality's audit trail. An approved report is then public
+at its own tracking code and in its ward's list. The moderation screens are
+written and awaiting review, so until they land a moderator still needs an
+HTTP client to approve anything. There is still no real data, no staff
+dashboard, no photographs on a report, and no production environment.
 
 ---
 
@@ -237,6 +240,21 @@ at that database. `ModerationAuthority` holds the D-002 predicates and is read
 by both the state machine and the API, so a screen cannot offer a decision the
 action would refuse. No response carries the reporter.
 
+**Reporting, end to end** (`HW-E11-F02`, Phase W) — `09` §5.5's four steps at
+`/{locale}/report`: the sign-in gate, the ward (saved wards or any other, and
+prefilled from a ward page), the category, the details with their counters,
+and a review step with Turnstile. `GET …/issues/new` tells the form whether
+reporting is paused here, which categories this municipality accepts and what
+lengths to enforce, in one request. The draft is never persisted. A sent
+report answers with a receipt and its tracking code.
+
+**Reading a report** (`HW-E11-F02-T03`, Phase W) — `/{locale}/issue/{code}` is
+the address on the receipt: title, category, ward, the lifecycle badge, the
+text as written, the place if one was given, the public status timeline and a
+"Community report" label. It is the one public read with no municipality in
+its path, because the code's first four characters name one. A ward page shows
+its three newest reports; `…/{n}/issues` pages through the rest.
+
 ---
 
 ## 4. The demonstration data
@@ -269,12 +287,13 @@ Demo path: `/ne` → `/ne/palika/koshi/sunsari/koshara` → wards 1 to 4 in orde
 
 ## 5. What is not built
 
-The report form itself (`09` §5.5's four steps — the API exists, no screen
-calls it), the moderation screens (`HW-E14-F02` — the API is complete, nothing
-draws it, so a moderator would need an HTTP client); photographs on a report
-(`HW-E12-F01-T01`, waiting on the storage decision); the rest of the account
-area — My reports
-and Settings (`HW-E30-F03`, `HW-E30-F01` settings) — the staff dashboard
+The moderation screens (`HW-E14-F02` — written, awaiting review; until they
+land the API is complete but nothing draws it, so a moderator would need an
+HTTP client); photographs on a report (`HW-E12-F01-T01`, waiting on the
+storage decision), which is now the only unbuilt part of `09` §5.5 other than
+the greyed cooldown wards (`HW-E30-F02-T04`); the map and the filters on a
+ward's report list, both v0.3; the rest of the account area — My reports and
+Settings (`HW-E30-F03`, `HW-E30-F01` settings) — the staff dashboard
 (`HW-E13-F03`), promises, the election module, the AI assistant, Cloudflare
 cache purge alongside revalidation, and a command to publish a place. Also: no
 real geography import has been run — the importer exists, the data does not.
@@ -320,23 +339,24 @@ real geography import has been run — the importer exists, the data does not.
 The demonstration data is the test data until the owner decides otherwise
 (`D-030`), so work continues on v0.2 against it:
 
-1. **The moderation screens** (`HW-E14-F02-T01`…`T03`) — the queue, the review
-   panel with its restricted, recused and second-approval states, and the
-   audit log. The API behind all three is complete as of Phase U, and until
-   they exist a moderator cannot approve anything without an HTTP client — so
-   in practice every report is still `pending` and the public read path still
-   answers empty. This is the blocker on anything being visible.
-2. **The report form** (`HW-E11-F02-T01`, `T02`) — `09` §5.5's four steps
-   against the endpoint that now exists, with Turnstile on the last one, and
-   the receipt and paused states beside it. Photographs are the one step that
-   has to wait for the storage decision.
-3. **My reports** (`HW-E30-F03-T01`) — a citizen can file a report and read it
-   by its code, but cannot list their own. The `issue.submitted` outbox event
-   is already being written and completed with nothing to do, waiting for
-   exactly this.
-4. **The reporting scope setting** (`HW-E30-F02-T03`) — newly unblocked: the
+1. **Land the moderation screens** (`HW-E14-F02`) — written and awaiting
+   review. Until they merge, nothing in the product can approve a report, so
+   the public read path answers empty however much of it exists.
+2. **My reports** (`HW-E30-F03-T01`, then `T02`) — a citizen can file a report
+   and read it by its code, but cannot list their own. The `issue.submitted`
+   outbox event is already being written and completed with nothing to do,
+   waiting for exactly this. It is also the one place the product currently promises
+   something it does not have: the receipt's "See My reports" button was
+   removed in Phase W rather than ship a link to a 404.
+3. **The reporting scope setting** (`HW-E30-F02-T03`) — newly unblocked: the
    settings table, the key allowlist and the staff endpoint it needed now
    exist, and `can_report` in `/api/v1/me` was written expecting this clause.
+   `HW-E30-F02-T04` — the greyed cooldown wards in the report flow — waits on
+   it, and is the last unbuilt piece of `09` §5.5.
+4. **Object storage** (`HW-E12-F01`) — the R2-versus-MinIO decision. It is now
+   the only thing standing between the report flow and all of §5.5: the form's
+   step 3 and the issue page both say "photographs are not available yet"
+   because the submission endpoint accepts none.
 5. **Bring `09_UX_UI_SPEC.md` up to date** with the palettes, the shadcn
    component set and the screens as built.
 
@@ -363,7 +383,14 @@ are config, not runtime settings · `D-043` reading a queue is open to every
 role, deciding is not · `D-044` a moderator is never told who reported
 something · `D-045` nobody is assigned work by somebody else · `D-046` the
 audit trail is readable by every role · `D-047` the trail is paged by cursor,
-not offset.
+not offset · `D-052` one route opens a tenant it resolves itself, and the
+isolation suite names it · `D-053` a report is dated from when it was
+reported, not approved · `D-054` relative dates until there is a Bikram Sambat
+calendar · `D-055` only `resolved` is drawn as settled · `D-056` a coordinate
+is never printed as words · `D-057` an unknown tracking code answers 200 and
+`noindex` · `D-058` the full ward report list is its own page.
+
+`D-048`–`D-051` belong to the moderation screens, which are still in review.
 
 Full text and reasoning in `DECISIONS.md` up to `D-016`; from `D-017` on, under
 "Decided" in `CHANGELOG.md`.

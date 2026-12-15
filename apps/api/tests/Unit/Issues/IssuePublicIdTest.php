@@ -28,4 +28,13 @@ it('reads back a code as a person typed it', function (string $typed, ?string $e
     'U is never valid' => ['5f3a-7K2MQ9XW4U', null],
     'too short' => ['5f3a-7K2MQ9XW4', null],
     'prefix not hex' => ['zz3a-7K2MQ9XW4R', null],
+    /*
+     * The prefix is read out loud more carefully than the rest, and it is
+     * also the part a listener is most likely to write down as letters: O for
+     * 0, I or L for 1. None of the three is a hex character, so folding them
+     * there is unambiguous.
+     */
+    'O for 0 in the prefix' => ['Of3a-7K2MQ9XW4R', '0f3a-7K2MQ9XW4R'],
+    'I and L for 1 in the prefix' => ['bIaL-7K2MQ9XW4R', 'b1a1-7K2MQ9XW4R'],
+    'both halves at once' => ['OIIO-7K2MQ9XWOI', '0110-7K2MQ9XW01'],
 ]);

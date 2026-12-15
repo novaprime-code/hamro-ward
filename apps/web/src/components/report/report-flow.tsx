@@ -1,0 +1,416 @@
+'use client';
+
+import Link from 'next/link';
+import Script from 'next/script';
+import { useCallback, useEffect, useMemo, useState } from 'react';
+
+import { CategoryGrid } from '@/components/report/category-grid';
+import { DetailsStep } from '@/components/report/details-step';
+import { Receipt } from '@/components/report/receipt';
+import { ReviewStep } from '@/components/report/review-step';
+import { WardStep } from '@/components/report/ward-step';
+import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
+import { Button } from '@/components/ui/button';
+import { Card, CardContent } from '@/components/ui/card';
+import { Skeleton } from '@/components/ui/skeleton';
+import { formatNumber } from '@/i18n/config';
+import type { Locale } from '@/i18n/config';
+import type { LocalLevelSummary } from '@/lib/api';
+import { fetchMe, type Me } from '@/lib/account-auth';
+import { listWards, readList, type SavedWard } from '@/lib/account-wards';
+import { ensureCsrfCookie } from '@/lib/fortify';
+import {
+  type Draft,
+  EMPTY_DRAFT,
+  fill,
+  fetchReportForm,
+  furthestStep,
+  interpretSubmission,
+  type Receipt as ReceiptData,
+  type ReportForm,
+  sendReport,
+  type Step,
+  STEPS,
+  stepComplete,
+  submitBody,
+  type WardChoice,
+} from '@/lib/report';
+
+/**
+ * Reporting an issue (HW-E11-F02-T01, T02; docs/09 §5.5).
+ *
+ * Four numbered steps, because it is a real sequence and a citizen on a phone
+ * needs to know how much is left. The draft lives in this component and
+ * nowhere else: it is never written to storage, because a half-written report
+ * about a named person is exactly the thing this project should not leave on
+ * a shared phone.
+ *
+ * The gate comes first. A signed-out visitor is told why, not shown a form
+ * that will refuse them at the end (§5.5: "Sign in to report a problem. It
+ * keeps spam out and lets you follow your report."), and an unverified
+ * address is sent to its inbox rather than to step 1.
+ *
+ * Nothing here decides what is valid. The bounds, the categories and whether
+ * reporting is paused all come from the API, and lib/report.ts turns the
+ * answer into what the screen says. A paused municipality is the clearest
+ * case: no form is drawn at all.
+ */
+
+type Gate =
+  | { name: 'loading' }
+  | { name: 'signed-out' }
+  | { name: 'unverified' }
+  | { name: 'ready'; me: Me; saved: SavedWard[] };
+
+export function ReportFlow({
+  copy,
+  locale,
+  localLevels,
+  turnstileSiteKey,
+  initialWard,
+}: {
+  copy: Record<string, string>;
+  locale: Locale;
+  localLevels: LocalLevelSummary[];
+  turnstileSiteKey: string | null;
+  /** Prefilled when the flow was opened from a ward page (§5.5). */
+  initialWard: { slugPath: string; wardNumber: number } | null;
+}) {
+  const [gate, setGate] = useState<Gate>({ name: 'loading' });
+  const [draft, setDraft] = useState<Draft>({ ...EMPTY_DRAFT, language: locale });
+  const [step, setStep] = useState<Step>('ward');
+  const [form, setForm] = useState<ReportForm | null>(null);
+  const [formError, setFormError] = useState<string | null>(null);
+  const [receipt, setReceipt] = useState<ReceiptData | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
+  const [sending, setSending] = useState(false);
+
+  /* Who is signed in, and which wards they have saved. */
+  useEffect(() => {
+    let live = true;
+
+    void (async () => {
+      const me = await fetchMe();
+
+      if (!live) {
+        return;
+      }
+
+      if (me === null) {
+        setGate({ name: 'signed-out' });
+
+        return;
+      }
+
+      if (!me.email_verified) {
+        setGate({ name: 'unverified' });
+
+        return;
+      }
+
+      const response = await listWards();
+
+      if (live) {
+        setGate({ name: 'ready', me, saved: response.status === 200 ? readList(response.body).wards : [] });
+      }
+    })();
+
+    return () => {
+      live = false;
+    };
+  }, []);
+
+  /*
+   * The chosen ward decides the form: the categories and the pause are a
+   * municipality's own, so they are fetched when the ward is chosen rather
+   * than when the page opens.
+   */
+  const chooseWard = useCallback((ward: WardChoice | null) => {
+    setDraft((current) => ({ ...current, ward, category: null }));
+    setForm(null);
+    setFormError(null);
+  }, []);
+
+  useEffect(() => {
+    const ward = draft.ward;
+
+    if (ward === null) {
+      return;
+    }
+
+    let live = true;
+
+    void fetchReportForm(ward.slugPath, ward.wardNumber).then((response) => {
+      if (!live) {
+        return;
+      }
+
+      if (response.status === 200) {
+        setForm((response.body as { data: ReportForm }).data);
+      } else {
+        setFormError(response.status === 404 ? copy['ward.notOpen'] : copy.formFailed);
+      }
+    });
+
+    return () => {
+      live = false;
+    };
+  }, [draft.ward, copy]);
+
+  /* A ward page sends the citizen here with the place already decided. */
+  const prefilled = useMemo(() => {
+    if (initialWard === null) {
+      return null;
+    }
+
+    const level = localLevels.find((candidate) => candidate.slug_path === initialWard.slugPath);
+
+    return level === undefined
+      ? null
+      : { slugPath: initialWard.slugPath, wardNumber: initialWard.wardNumber, localLevelName: level.name };
+  }, [initialWard, localLevels]);
+
+  useEffect(() => {
+    if (prefilled !== null && gate.name === 'ready') {
+      chooseWard(prefilled);
+    }
+  }, [prefilled, gate.name, chooseWard]);
+
+  const limits = form?.limits ?? null;
+  const furthest = limits === null ? 'ward' : furthestStep(draft, limits);
+
+  async function submit(turnstileToken: string | null) {
+    const ward = draft.ward;
+
+    if (ward === null) {
+      return;
+    }
+
+    setSending(true);
+    setError(null);
+    setFieldErrors({});
+
+    try {
+      await ensureCsrfCookie();
+
+      const response = await sendReport(ward.slugPath, ward.wardNumber, submitBody(draft, turnstileToken));
+      const outcome = interpretSubmission(response.status, response.body, copy.failed);
+
+      switch (outcome.kind) {
+        case 'sent':
+          setReceipt(outcome.receipt);
+          break;
+        case 'paused':
+          setForm((current) => (current === null ? current : { ...current, submissions_paused: true }));
+          break;
+        case 'not-verified':
+          setGate({ name: 'unverified' });
+          break;
+        case 'signed-out':
+          setGate({ name: 'signed-out' });
+          break;
+        case 'invalid':
+          setFieldErrors(outcome.errors);
+          setError(outcome.message);
+          // The offending field is back on step 3, and sitting on the review
+          // screen with an error about a field that is not on it is a dead end.
+          setStep('details');
+          break;
+        default:
+          setError(outcome.message);
+      }
+    } catch {
+      setError(copy.offline);
+    } finally {
+      setSending(false);
+      // A Turnstile token is single-use: a refused submission needs a new one.
+      window.turnstile?.reset();
+    }
+  }
+
+  if (gate.name === 'loading') {
+    return (
+      <div className="space-y-3" aria-busy="true">
+        <Skeleton className="h-8 w-56" />
+        <Skeleton className="h-48 w-full" />
+      </div>
+    );
+  }
+
+  if (gate.name === 'signed-out') {
+    return (
+      <Gatehouse title={copy['gate.title']} body={copy['gate.intro']}>
+        <Button asChild>
+          <Link href={`/${locale}/account/sign-in`}>{copy['gate.signIn']}</Link>
+        </Button>
+        <Button asChild variant="outline">
+          <Link href={`/${locale}/account/register`}>{copy['gate.register']}</Link>
+        </Button>
+      </Gatehouse>
+    );
+  }
+
+  if (gate.name === 'unverified') {
+    return (
+      <Gatehouse title={copy['verify.title']} body={copy['verify.intro']}>
+        <Button asChild>
+          <Link href={`/${locale}/account/verify`}>{copy['verify.link']}</Link>
+        </Button>
+      </Gatehouse>
+    );
+  }
+
+  if (receipt !== null) {
+    return (
+      <Receipt
+        receipt={receipt}
+        copy={copy}
+        locale={locale}
+        onAnother={() => {
+          setReceipt(null);
+          setDraft({ ...EMPTY_DRAFT, language: locale, ward: draft.ward });
+          setStep('category');
+        }}
+      />
+    );
+  }
+
+  // §5.5: a paused municipality shows no form at all.
+  if (form?.submissions_paused === true) {
+    return (
+      <Gatehouse title={copy['paused.title']} body={copy['paused.body']}>
+        <Button asChild variant="outline">
+          <Link href={`/${locale}`}>{copy['receipt.myReports']}</Link>
+        </Button>
+      </Gatehouse>
+    );
+  }
+
+  const index = STEPS.indexOf(step);
+
+  return (
+    <div className="space-y-5">
+      <header className="space-y-1">
+        <h1 className="font-display text-[26px] font-bold">{copy.title}</h1>
+        <p className="text-sm text-muted-foreground">
+          {fill(copy.stepCount, { current: formatNumber(index + 1, locale), total: formatNumber(STEPS.length, locale) })}
+          {' · '}
+          {copy.intro}
+        </p>
+      </header>
+
+      {error === null ? null : (
+        <Alert variant="destructive">
+          <AlertDescription>{error}</AlertDescription>
+        </Alert>
+      )}
+
+      {formError === null ? null : (
+        <Alert>
+          <AlertDescription>{formError}</AlertDescription>
+        </Alert>
+      )}
+
+      <Card>
+        <CardContent className="space-y-4 pt-6">
+          {step === 'ward' ? (
+            <WardStep
+              copy={copy}
+              locale={locale}
+              localLevels={localLevels}
+              saved={gate.saved}
+              draft={draft}
+              limits={limits}
+              onChoose={chooseWard}
+              onLocation={(location) => setDraft((current) => ({ ...current, location }))}
+            />
+          ) : null}
+
+          {step === 'category' ? (
+            form === null ? (
+              <Skeleton className="h-40 w-full" />
+            ) : (
+              <CategoryGrid
+                copy={copy}
+                locale={locale}
+                categories={form.categories}
+                chosen={draft.category}
+                onChoose={(category) => {
+                  setDraft((current) => ({ ...current, category }));
+                  setStep('details');
+                }}
+              />
+            )
+          ) : null}
+
+          {step === 'details' && limits !== null ? (
+            <DetailsStep
+              copy={copy}
+              locale={locale}
+              draft={draft}
+              limits={limits}
+              fieldErrors={fieldErrors}
+              onChange={(change) => setDraft((current) => ({ ...current, ...change }))}
+            />
+          ) : null}
+
+          {step === 'review' && form !== null ? (
+            <ReviewStep
+              copy={copy}
+              locale={locale}
+              draft={draft}
+              form={form}
+              sending={sending}
+              turnstileSiteKey={turnstileSiteKey}
+              onEdit={setStep}
+              onSend={submit}
+            />
+          ) : null}
+        </CardContent>
+      </Card>
+
+      <nav className="flex items-center justify-between gap-3">
+        <Button
+          type="button"
+          variant="outline"
+          disabled={index === 0 || sending}
+          onClick={() => setStep(STEPS[index - 1] ?? 'ward')}
+        >
+          {copy.back}
+        </Button>
+
+        {step === 'review' ? (
+          <span />
+        ) : (
+          <Button
+            type="button"
+            disabled={limits === null || !stepComplete(step, draft, limits) || STEPS.indexOf(furthest) <= index}
+            onClick={() => setStep(STEPS[index + 1] ?? 'review')}
+          >
+            {copy.next}
+          </Button>
+        )}
+      </nav>
+
+      {turnstileSiteKey === null ? null : (
+        <Script src="https://challenges.cloudflare.com/turnstile/v0/api.js" strategy="lazyOnload" />
+      )}
+    </div>
+  );
+}
+
+/** A screen that is not the form: the gate, the inbox, the pause. */
+function Gatehouse({ title, body, children }: { title: string; body: string; children: React.ReactNode }) {
+  return (
+    <Card className="mx-auto w-full max-w-md">
+      <CardContent className="space-y-4 pt-6">
+        <Alert>
+          <AlertTitle>{title}</AlertTitle>
+          <AlertDescription>{body}</AlertDescription>
+        </Alert>
+        <div className="flex flex-wrap gap-2">{children}</div>
+      </CardContent>
+    </Card>
+  );
+}

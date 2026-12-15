@@ -73,22 +73,7 @@ final class WardIssuesController
             'data' => [
                 ...(new PublicIssueResource($issue))->resolve(),
 
-                /*
-                 * The timeline (FR-ISS-08), on the detail page only: it is
-                 * the record of what was said about this problem and when,
-                 * and a list of twenty reports does not need twenty of them.
-                 *
-                 * Notes are shown in both languages when both exist. The
-                 * actor is NOT named: who moderated a report is staff
-                 * information, and "the municipality acknowledged this" is
-                 * the public fact.
-                 */
-                'timeline' => $issue->statusEvents->map(fn ($event): array => [
-                    'from_status' => $event->from_status?->value,
-                    'to_status' => $event->to_status->value,
-                    'note' => ['ne' => $event->note_ne, 'en' => $event->note_en],
-                    'at' => $event->created_at->toIso8601String(),
-                ])->values()->all(),
+                'timeline' => PublicIssueResource::timeline($issue),
             ],
         ]);
     }

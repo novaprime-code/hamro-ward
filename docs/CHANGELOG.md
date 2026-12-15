@@ -2,6 +2,138 @@
 
 Project documentation and architecture changes. Newest first.
 
+## 2026-12-15 — Phase W: a citizen can report a problem, and anyone can read it
+
+`HW-E11-F02` is complete — the report flow (`T01`), the receipt and the paused
+state (`T02`), and the issue list and issue page (`T03`) — along with the one
+API endpoint the form needed and the one the tracking code needed.
+
+**Decision numbers start at `D-052`.** `D-048`…`D-051` belong to Phase V, which
+is still in review; leaving the gap means the two can merge in either order.
+
+### What the form is told before it draws anything
+
+`GET …/wards/{path}/{n}/issues/new` answers three questions in one request:
+whether reporting is paused in this municipality, which categories it accepts,
+and the lengths its character counters must respect. Three separate reads
+would be three round trips on the connection this product is built for
+(docs/09 §17), and a form that drew itself before the answer arrived would
+offer a category the municipality had switched off.
+
+It is `private, no-store`: a cached "open" would keep a form on screen after
+an operator pulled the kill switch.
+
+### The four steps (09 §5.5)
+
+Ward, category, details, review — numbered, because it is a sequence and
+pretending otherwise on a phone means a reader who cannot tell how much is
+left. The ward step is prefilled from `?at=…&ward=…` when a ward page hands
+over; it does **not** skip ahead, because the location question lives on that
+step too.
+
+The draft is never persisted. A half-written report about a named person is
+exactly the thing this project should not leave on a shared phone.
+
+### One report, found by its code alone
+
+`GET /api/v1/issues/{code}` is the address on the receipt and the one a
+citizen reads out at a ward office. It is the only public read with no
+municipality in its path, because the code carries one: the first four
+characters are the start of the tenant key, and central keeps that prefix
+unique. One central row, then one tenant query — never a sweep.
+
+It answers the whole report rather than a redirect to it. A redirect would be
+tidier and would cost a second round trip to say something the first answer
+already knew.
+
+### Decided
+
+* **`D-052` — the tracking code resolves its own municipality, so one route
+  opens a tenant with no middleware to say so.** `TenantIsolationTest`
+  classified every route by whether `ResolveTenant` or `ResolveStaffTenant` was
+  on it, and would have filed this one as central — "cannot leak a tenant's
+  rows because it never opens one", which is exactly backwards. A fourth list,
+  `SELF_RESOLVING_TENANT_ROUTES`, now names it out loud, and a test asks each
+  municipality's code of the API while the other is live and holding a report
+  of its own.
+* **`D-053` — a report is dated from when it was reported, not from when it was
+  approved.** `published_at` is a fact about the queue. A report that waited
+  three days for review is three days old to the person who filed it, and
+  "published 2 hours ago" would hide the wait — which is the municipality's own
+  conduct, and not this site's to flatter.
+* **`D-054` — relative dates, not Bikram Sambat ones.** §5.7 asks for a date in
+  BS, and converting to BS needs a calendar table this project does not have.
+  "३ दिन पहिले" is the same sentence in either calendar, `Intl` gets its
+  plurals and Devanagari numerals right, and the exact instant is in the
+  `dateTime` attribute. An absolute BS date arrives with the calendar library.
+* **`D-055` — only `resolved` is drawn as settled.** Every other lifecycle
+  state, "work started" included, gets the neutral badge. A citizen who sees a
+  finished colour beside an unrepaired drain learns that this site cannot be
+  trusted about the rest of what it says.
+* **`D-056` — a coordinate is never printed as words.** An `approximate` point
+  is a 100 m grid square (FR-ISS-09) and reads as a doorstep in numbers. The
+  issue page shows what the reporter typed and nothing else; the map is v0.3.
+* **`D-057` — a tracking code that resolves to nothing answers 200, not 404.**
+  The page's job is to answer a code a person typed, and the shared 404 ("the
+  address may be wrong, or that municipality may not be on Hamro Ward yet")
+  would not tell them what to do. A 404 with better words would need a third
+  consumer of `i18n/client-messages`, which ships *both* catalogues to the
+  browser and is deliberately limited to two. The one real cost of a 200 is a
+  crawler indexing junk codes, so that page is `noindex`.
+* **`D-058` — the full ward list is its own page.** The ward page is the most
+  visited on the site and is cached by URL; reading `?page=` there would make
+  every visit dynamic for a list most readers never scroll to. It shows the
+  three newest and a count; `…/{n}/issues` pages through the rest.
+
+### Fixed on the way
+
+* **A tracking code read out loud did not always work.** `IssuePublicId::normalise()`
+  folded Crockford's look-alikes (`O`→`0`, `I`/`L`→`1`) across the ten random
+  characters but not across the four-character prefix, which it only
+  lowercased. The prefix is hex, so `O`, `I` and `L` cannot be anything else
+  there — and it is the part a citizen reads out slowly for somebody else to
+  write down. About two prefixes in five hold a `0` or a `1`. Folded across
+  the whole code now, with cases for both halves.
+* **The "another ward" picker could not say which ward was chosen.** Its two
+  selects held the choice in their own state, so a ward the citizen had not
+  typed into them was invisible: arriving from a ward page with `?at=…&ward=4`,
+  or pressing Back from step 2, left both reading "Choose…" over a live
+  Continue button. They read the draft now.
+* **The whole of lucide was in the report route.** `import * as Icons` and a
+  lookup by name defeats tree-shaking completely: 172 kB on that page against
+  7 kB for the rest of the site. Fourteen named imports, about 2 kB, with a
+  test pinning the names so a typo fails rather than silently dropping a tile.
+  The map moved to `components/civic/category-icon` so the public issue list,
+  a server component, can use it too.
+* **"See My reports" led to a 404.** The receipt offers it (§5.5) but the
+  screen is `HW-E30-F03-T02`, which waits on `GET /api/v1/me/issues`
+  (`HW-E30-F03-T01`). The button is gone until both land; the tracking code is
+  how a citizen follows a report in the meantime.
+
+### Not in this batch
+
+* **Photographs.** Step 3 of §5.5 and a bullet of §5.7. Object storage is
+  `HW-E12-F01`, still undecided between R2 and MinIO, so the submission
+  endpoint accepts none — the form and the issue page both say so rather than
+  leaving a gap a reader would take for a loading failure.
+* **The map on an issue page**, and **filters on the ward list**: both v0.3 in
+  the spec.
+* **Greyed cooldown wards** in the report flow (`HW-E30-F02-T04`): the
+  reporting-scope setting it reads does not exist yet.
+* **`HW-E14-F03`**, the moderation guidelines and moderator onboarding: prose,
+  and `oper`-owned.
+
+### Verified
+
+* 517 API tests, 3367 assertions. `pint` clean, `phpstan` clean.
+* 110 web tests; `tsc`, `next lint` and `next build` clean. The report route is
+  9.88 kB (127 kB first load), the issue page 2.03 kB.
+* **Driven in a browser against a seeded municipality**, which is how the two
+  bugs above were found: signed out, signed in, all four steps, a refused
+  draft, a submission (`201`), the receipt, the published report at its code,
+  a carelessly typed code, a code that resolves to nothing, the ward list over
+  two pages, and a page past the end.
+
 ## 2026-12-14 — Phase U: a moderator can actually work the queue
 
 ### The staff moderation API (`HW-E14-F01-T03`)

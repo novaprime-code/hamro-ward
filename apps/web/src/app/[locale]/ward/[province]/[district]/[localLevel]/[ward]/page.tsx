@@ -2,13 +2,14 @@ import Link from 'next/link';
 import { notFound } from 'next/navigation';
 
 import { CoverageLine } from '@/components/civic/coverage-line';
+import { IssueList } from '@/components/civic/issue-list';
 import { SeatList } from '@/components/civic/seat-list';
 import { ShareButton } from '@/components/civic/share-button';
 import { StateNotice } from '@/components/civic/state-notice';
 import { WardPlate } from '@/components/civic/ward-plate';
 import { isLocale, formatNumber } from '@/i18n/config';
 import { getMessages, translator } from '@/i18n/messages';
-import { fetchWard, pick } from '@/lib/api';
+import { fetchWard, fetchWardIssues, pick } from '@/lib/api';
 import { shareMetadata } from '@/lib/share-metadata';
 
 type PageParams = {
@@ -101,7 +102,18 @@ export default async function WardPage({ params }: { params: Promise<PageParams>
 
   const path = `${province}/${district}/${localLevel}`;
   const t = translator(await getMessages(locale));
-  const result = await fetchWard(path, wardNumber);
+
+  /*
+   * The reports come with the ward rather than after it: two sequential round
+   * trips to the same API on a slow connection is one more than this page
+   * needs (§17). A failure here is not a failure of the page — the section
+   * simply does not appear, because "who represents me" is what the reader
+   * came for and a missing list must not take it down with it.
+   */
+  const [result, reports] = await Promise.all([
+    fetchWard(path, wardNumber),
+    fetchWardIssues(path, wardNumber),
+  ]);
 
   if (!result.ok) {
     if (result.status === 404) {
@@ -191,6 +203,69 @@ export default async function WardPage({ params }: { params: Promise<PageParams>
             <Detail label={t('ward.hours')} value={pick(data.ward_office.office_hours, locale)} />
           </dl>
         )}
+      </section>
+
+      {/*
+        What has already been reported here (HW-E11-F02-T03, 09 §5.7).
+        Deliberately above the "Report an issue" button: somebody about to
+        report a blocked drain should see that three neighbours already have,
+        and open that report instead of filing a fourth.
+
+        The newest few only, with the count and a way to the rest. The full
+        list is its own page so that paging through it cannot make this one
+        dynamic.
+      */}
+      {!reports.ok || reports.data.meta.total === 0 ? null : (
+        <section className="space-y-2" aria-labelledby="ward-issues-heading">
+          <h2 id="ward-issues-heading" className="font-display text-[21px] font-semibold">
+            {t('ward.issues')}
+          </h2>
+          <p className="text-sm text-muted-foreground">{t('ward.issuesHelp')}</p>
+
+          <IssueList
+            issues={reports.data.data.slice(0, 3)}
+            locale={locale}
+            copy={Object.fromEntries(
+              (
+                [
+                  'open',
+                  'community_confirmed',
+                  'reported_to_authority',
+                  'acknowledged',
+                  'in_progress',
+                  'resolved',
+                ] as const
+              ).map((status) => [`issue.status.${status}`, t(`issue.status.${status}`)]),
+            )}
+          />
+
+          <p>
+            <Link className="underline" href={`/${locale}/ward/${place.slug_path}/${data.ward_number}/issues`}>
+              {t('ward.issuesAll', { count: formatNumber(reports.data.meta.total, locale) })}
+            </Link>
+          </p>
+        </section>
+      )}
+
+      {/*
+        The way into the report flow (HW-E11-F02-T01, 09 §5.5). A link rather
+        than a button, and always shown: whether this citizen may report is a
+        question about their account, and asking it here would make a cached
+        public page depend on who is reading it. The flow itself does the
+        gating, and says why.
+
+        The ward is handed over in the query string so step 1 arrives
+        prefilled.
+      */}
+      <section className="space-y-2 rounded-control border border-border bg-muted p-4">
+        <h2 className="font-display text-[19px] font-semibold">{t('ward.reportIssue')}</h2>
+        <p className="text-[15px] text-muted-foreground">{t('ward.reportIssueHelp')}</p>
+        <Link
+          className="inline-flex h-12 items-center justify-center rounded-control bg-primary px-4 font-medium text-primary-foreground"
+          href={`/${locale}/report?at=${place.slug_path}&ward=${data.ward_number}`}
+        >
+          {t('ward.reportIssue')}
+        </Link>
       </section>
 
       <p>
