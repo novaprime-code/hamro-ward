@@ -1,9 +1,20 @@
 # Hamro Ward — 09 UX/UI Specification
 
-> **Status:** Draft v0.2
-> **Date:** 2026-09-17
+> **Status:** v0.2, describing what is built
+> **Date:** 2026-12-16
 > **Implements:** `03` FR-OFF, FR-SRC, FR-ISS, FR-ACC, FR-SHR, FR-L10N; NFR-ACC, NFR-PERF, NFR-NEU; `12` §11–15
-> **Review needed:** Native Nepali UX writer for all copy; neutrality check of the palette (task `HW-E07-F01-T03`)
+> **Review needed:** Native Nepali UX writer for all copy (B7)
+>
+> **How to read this.** Until 2026-12-16 this document described a design that
+> was never built: a single ink-and-brass palette that was replaced by five
+> switchable ones (`D-017`), and about a third of the screens as they were
+> sketched rather than as they shipped. It has been rewritten against the code.
+>
+> A screen described here in the present tense exists and can be opened.
+> Anything still ahead is marked with the version it belongs to, or with the
+> task that has to land first. Where this document and the code disagree, the
+> code is right and this is a bug in the document — say so rather than building
+> to the sketch.
 
 ---
 
@@ -31,8 +42,8 @@ It does not borrow from party campaign material, news-site layouts, or SaaS dash
 ## 2. Principles
 
 1. **Answer first.** The ward page shows who holds each seat before anything else. There is no hero marketing.
-2. **Every fact shows its footing.** A provenance badge sits next to facts. Tapping it opens the sources. "Not yet verified" is a visible, respectable state, not an error.
-3. **Order is neutral and explained.** Seats follow ballot order and people are never sorted by party. The explanation is one tap away ("Why this order?").
+2. **Every fact shows its footing.** A provenance badge sits next to facts and links to the evidence page (§5.4). "Not yet verified" is a visible, respectable state, not an error, and a page says how much of a ward it has confirmed rather than quietly omitting the rest.
+3. **Order is neutral.** Seats follow ballot order and people are never sorted by party. The "Why this order?" explanation is not built yet.
 4. **Lists before maps, text before images.** These are cheap to load. Heavy features are opt-in (maps, photos at full size).
 5. **One idea per screen on mobile.** No dense tables; comparisons stack vertically.
 6. **Plain Nepali.** Everyday words first, official terms in parentheses when needed.
@@ -44,28 +55,56 @@ It does not borrow from party campaign material, news-site layouts, or SaaS dash
 
 ### 3.1 Colour
 
-Deliberately **not** red, green, saffron or blue as brand accents. Those carry party or national-flag associations. The palette is built from ink, slate, paper and the muted brass of an office signboard.
+Deliberately **not** red, green, saffron or royal blue as the accent, in any
+palette: those read as party or flag colours. The rule holds; the single
+ink-and-brass palette this document used to specify does not. The site ships
+**five palettes**, chosen by one environment variable (`HW_THEME`, default
+`himal`) and applied as `data-theme` on `<html>`. Nothing is rebuilt to switch.
 
-| Token | Hex | Use |
+`apps/web/src/styles/tokens.css` is the only file in the application that
+contains a colour value. Every component refers to semantic names, so a palette
+is a block in that file plus a name in `src/lib/theme.ts`.
+
+| Palette | What it is | Accent |
 |---|---|---|
-| `--ink` | `#1B2430` | Primary text, ward plate background |
-| `--slate` | `#4A5A6A` | Secondary text, icons |
-| `--paper` | `#FCFCFA` | Page background (neutral white, not cream) |
-| `--rule` | `#DCE1E5` | Dividers, list separators |
-| `--brass` | `#A8842C` | The single accent: ward plate numeral, focus ring, primary button border |
-| `--brass-ink` | `#6E5518` | Accessible brass for text and links on paper (≥ 4.5:1) |
+| `himal` | cool slate with deep teal — the default | `#0f6e70` |
+| `sal` | walnut and amber, like a wooden notice board | `#b4762a` |
+| `aaba` | plum, quiet and unusual | `#6b3a5b` |
+| `raat` | night, for phones after dark | `#67d6b5` |
+| `kagaj` | newsprint black and white, one violet | `#5b21b6` |
 
-| Semantic token | Hex | Use | Pairing rule |
-|---|---|---|---|
-| `--state-verified` | `#2F5D50` | Verified tick icon | Always with icon + text |
-| `--state-unverified` | `#8A6D1F` | Dashed outline for unverified | Always with icon + text |
-| `--state-vacant` | `#5B6470` | Vacant seat | Always with icon + text |
-| `--danger` | `#9B2C2C` | Form errors only | Never used for people or parties |
-| `--focus` | `--brass` | 3 px outline + 2 px offset | — |
+Every palette defines the same names. A component never names a colour.
 
-**Dark mode:** v1.0, not v0.
+| Token | Use |
+|---|---|
+| `--bg` / `--surface` / `--surface-2` | page, card, raised card |
+| `--text` / `--text-muted` | body text, secondary text |
+| `--line` | dividers and borders |
+| `--accent` / `--accent-ink` / `--on-accent` / `--accent-wash` | the one accent, its darker text form, what sits on it, its tint |
+| `--plate-bg` / `--plate-number` | the ward plate and its numeral |
+| `--state-verified` / `--state-pending` / `--state-vacant` | the three seat and report states |
+| `--danger` / `--on-danger` | form errors only; never used for people or parties |
 
-**Neutrality check:** before launch, compare the palette against current major party flags and symbols. If any token closely matches a party's primary colour, change it (NFR-NEU-04).
+Rules that hold in every palette, and are written at the head of `tokens.css`
+so they are read before one is added:
+
+* body text on `--surface` reaches 4.5:1, large text and icons 3:1;
+* colour never carries meaning alone — every state also has an icon and words
+  (NFR-ACC-01);
+* the accent is never a party or flag colour.
+
+**Focus** is one treatment for the whole site, in `globals.css`: a 3 px
+`outline` in `--accent` with 2 px offset, not a ring. An outline is drawn
+outside the element and cannot be clipped by an ancestor's `overflow`, which a
+ring can; the shadcn components therefore ship with their ring classes removed,
+which is deliberate rather than an omission.
+
+**Dark mode** arrived early, as `raat`, rather than in v1.0: it is a palette
+like the others, with `color-scheme: dark`. There is no automatic switch on
+`prefers-color-scheme` — the operator chooses.
+
+**Neutrality check:** before launch, compare every palette's accent against
+current major party flags and symbols (NFR-NEU-04). Still outstanding.
 
 ### 3.2 Typography
 
@@ -74,15 +113,48 @@ Deliberately **not** red, green, saffron or blue as brand accents. Those carry p
 | Display: ward numeral, page titles | **Anek Devanagari** (variable width and weight; Devanagari + Latin) | Its condensed widths echo painted signboard lettering; one variable file covers every display size |
 | Body and UI | **Noto Sans Devanagari** + **Noto Sans** (Latin) | Most reliable conjunct and matra rendering on Android; neutral |
 
-Both are self-hosted via `next/font`, subset to Devanagari + Basic Latin, with `font-display: swap`. The budget for all font files on first load is ≤ 120 KB.
+Both are **vendored** into `apps/web/src/fonts/` and loaded with
+`next/font/local`, not `next/font/google`. The Google loader downloads the
+files during `next build`, and that request failed intermittently in CI; a
+civic site's deploy should not depend on a third party answering at the moment
+an image is built. The files are the same ones Google serves — the Fontsource
+variable-weight subsets, SIL OFL 1.1, licences beside them.
+
+Devanagari and Latin are separate faces with their own `unicode-range`, so a
+page downloads a subset only when it uses a character from it.
+`font-display: swap` throughout.
+
+| File | Size |
+|---|---|
+| Anek Devanagari — Devanagari | 252 KB |
+| Anek Devanagari — Latin | 44 KB |
+| Noto Sans Devanagari — Devanagari | 118 KB |
+| Noto Sans Devanagari — Latin | 25 KB |
+
+A Nepali page therefore pulls about **370 KB of font**, and an English one
+about 69 KB. The ≤ 120 KB budget this document used to state was never met and
+is not enforced anywhere; §9 now records that honestly rather than repeating
+it. Variable-weight Devanagari is simply large. Dropping to two or three static
+weights, or subsetting further, is the lever if it has to come down, and no
+measurement has yet said it must.
+
+Anek's **width axis is not included** in the vendored file. The ward plate asks
+for `wdth 78` and gets the default width; the numeral is large enough that the
+difference is invisible, but the type scale below says what is asked for rather
+than what arrives.
 
 | Step | Size / line height | Use |
 |---|---|---|
-| `plate` | clamp(72px, 22vw, 120px) / 1.0, Anek, wdth 75, wght 700 | Ward number |
-| `h1` | 28px / 1.3, Anek, wght 650 | Page title |
-| `h2` | 21px / 1.35, Anek, wght 600 | Section title |
+| `plate` | clamp(64px, 19vw, 104px) / 0.95, Anek, wdth 78 (unavailable), wght 800 | Ward number |
+| `h1` | 28px / 1.25, Anek, wght 700 | Page title |
+| `h2` | 21px / 1.25, Anek, wght 600 | Section title |
+| `h3` | 19px / 1.25, Anek, wght 600 | Sub-section |
 | `body` | 17px / 1.65 | Default (NFR-ACC-02) |
 | `small` | 15px / 1.55 | Meta: dates, source publisher |
+
+Headings get `--font-display` and `--leading-heading` from one rule in
+`globals.css`; sizes are set per use with Tailwind's arbitrary values, which is
+why they are written in pixels above.
 
 **Rules:**
 
@@ -94,12 +166,13 @@ Both are self-hosted via `next/font`, subset to Devanagari + Basic Latin, with `
 
 | Token | Value |
 |---|---|
-| Space scale | 4, 8, 12, 16, 24, 32, 48 px |
-| Page gutter | 16 px mobile, 24 px tablet; content max width 720 px |
-| Radius | `0` for the ward plate (signboard), `6px` for inputs and buttons, `12px` for bottom sheets |
-| Elevation | None on lists. Bottom sheets and dialogs only: `0 -8px 24px rgba(27,36,48,.12)` |
-| Motion | Only on user action: sheet slide (200 ms), status change confirmation. `prefers-reduced-motion` removes all transitions |
-| Touch targets | ≥ 44 × 44 px |
+| Space scale | Tailwind's, in 4 px steps |
+| Page gutter | 16 px mobile, 24 px tablet; `--content-width: 720px` |
+| Line length | `--measure: 70ch` |
+| Radius | `--radius-control: 6px` (inputs, buttons), `--radius-card: 8px`, `--radius-sheet: 14px`; `0` on the ward plate, which is a plate and not a card |
+| Elevation | None on lists or cards; cards are separated by `--line` |
+| Motion | Only on user action. `prefers-reduced-motion: reduce` sets every animation and transition to 0.01 ms and disables smooth scrolling, in one global rule |
+| Touch targets | `--tap-target: 44px`, applied by a global rule to `button`, `a[role="button"]` and `input[type="submit"]` |
 
 ### 3.4 Numerals and dates
 
@@ -107,50 +180,86 @@ Both are self-hosted via `next/font`, subset to Devanagari + Basic Latin, with `
 |---|---|
 | `ne` locale, content numbers | Devanagari digits (वडा नं. ४, २०७९) |
 | Phone numbers, codes, tracking IDs, URLs | Latin digits (copyable, dialable) |
-| Dates | BS primary ("२०७९ जेठ १३"); AD secondary in small text on detail views ("27 May 2022") |
+| Dates, as built | **Relative** ("३ दिन पहिले"), with an exact date and time only where one is actionable — a cooldown's "available from", a decision's timestamp in the audit log |
+| Dates, intended | BS primary ("२०७९ जेठ १३"); AD secondary in small text on detail views ("27 May 2022") |
 | Money (v0.5+) | Lakh/crore: "रु. १२ करोड ५० लाख" / "Rs 12.5 crore" |
+
+**Why relative dates, for now (`D-054`).** Converting an AD timestamp to
+Bikram Sambat needs a per-year month-length table, which this project does not
+have and should not invent. A relative date is the same sentence in either
+calendar, so it is correct rather than approximate. When the calendar table
+exists, the BS rule above is what to build; `formatRelative` is the one place
+to change.
+
+**Digits are converted in our own code, not by `Intl`.** `formatNumber` in
+`src/i18n/config.ts` maps digits to Devanagari itself, and `relativeTime` in
+`src/lib/issues.ts` checks `Intl.RelativeTimeFormat.supportedLocalesOf(['ne'])`
+and falls back to a small Nepali table when the engine has no `ne` data
+(`D-064`). Node has that data; browsers do not always, so a page rendered on
+the server was right and the same component rendered in the browser was not.
 
 ---
 
 ## 4. Information architecture
 
-```
-Home (/ne)
-├─ [pilot local level] ─────────── /ne/ward/{province}/{district}/{local-level}
-│   ├─ Ward N ──────────────────── …/{n}
-│   │   ├─ Representatives (seat roster)
-│   │   ├─ Local-level-wide seats (mayor, deputy)
-│   │   ├─ Ward office
-│   │   ├─ Issues (v0.2) ─────────── /ne/issue/{publicId}
-│   │   └─ Report an issue (v0.2) ── /ne/report?ward=…
-│   └─ Local level leadership
-├─ Person ─────────────────────── /ne/person/{slug}
-├─ Account (v0.2)
-│   ├─ Sign in / Register ─────── /ne/account/sign-in, /ne/account/register
-│   ├─ Verify email / Reset ───── /ne/account/verify, /ne/account/reset-password
-│   ├─ My wards ───────────────── /ne/account/wards
-│   ├─ My reports ─────────────── /ne/account/reports
-│   └─ Settings (password, export, delete) ── /ne/account/settings
-├─ How sources work ───────────── /ne/sources
-├─ About ──────────────────────── /ne/about
-├─ Privacy ────────────────────── /ne/privacy
-└─ Beta ───────────────────────── /ne/beta
+Every public route is under a locale segment, `ne` or `en`. `{place}` below
+stands for `{province}/{district}/{localLevel}`, the slug path a municipality
+is addressed by.
 
-Staff (admin host)
-├─ Sign in → two-factor challenge / enrolment
-├─ Local level switcher (only tenants I'm a member of)
-├─ Queue (issues | corrections | flags)
-│   └─ Review item
-├─ Audit log
-└─ Settings (kill switch) · My declaration
 ```
+Home (/ne)                                     municipality picker + search
+├─ Municipality ──────────────── /ne/palika/{place}
+│   └─ Ward N ────────────────── /ne/ward/{place}/{n}
+│       ├─ Ward seats (roster)
+│       ├─ Seats for the whole municipality (mayor, deputy)
+│       ├─ Ward office
+│       ├─ Newest reports (3) ── /ne/ward/{place}/{n}/issues   full list
+│       └─ Report a problem ──── /ne/report?at={place}&ward={n}
+├─ Person ────────────────────── /ne/person/{place}/{slug}
+├─ Evidence ──────────────────── /ne/source/{place}/{subjectType}/{subjectId}
+├─ A report ──────────────────── /ne/issue/{code}        no municipality in the path
+├─ Search ────────────────────── /ne/search
+├─ Account
+│   ├─ Sign in / Register ────── /ne/account/sign-in, /ne/account/register
+│   ├─ Verify email ─────────── /ne/account/verify
+│   ├─ Forgot / Reset password ─ /ne/account/forgot-password, …/reset-password
+│   ├─ My wards ─────────────── /ne/account/wards
+│   └─ My reports ───────────── /ne/account/reports, …/reports/{code}
+├─ How sources work ──────────── /ne/sources
+├─ About ─────────────────────── /ne/about
+└─ Privacy ───────────────────── /ne/privacy
+
+Staff (admin host; the middleware rewrites every page into /staff/*)
+├─ Sign in → two-factor challenge, or first-time enrolment
+├─ Municipality switcher (only the memberships this account holds)
+├─ Queue ─────────────────────── /moderation, /moderation/{tenant}
+│   └─ Review item ───────────── /moderation/{tenant}/items/{item}
+├─ Audit log ─────────────────── /audit/{tenant}
+└─ Settings ──────────────────── /settings, /settings/{tenant}
+```
+
+**Differences from the sketch this replaces**, each deliberate:
+
+* **A municipality page exists** (`/palika/{place}`) and the home page is a
+  **searchable picker**, not a ward grid. Four municipalities are published,
+  not one, so "the pilot local level" was never a real shape.
+* **A person's path carries their municipality.** A bare `/person/{slug}` would
+  have to be unique across the country; slugs are only unique within a place.
+* **Sources are a page, not a bottom sheet** — see §5.4.
+* **`/ne/account/settings` does not exist** (`HW-E30-F01`, blocked on
+  `HW-E30-F02-T01`), and neither does `/ne/beta`; the beta notice is a banner
+  on every page.
 
 **Global navigation (mobile):**
 
-* Top bar: logo wordmark "हाम्रो वडा", locale switch (ने | EN), menu.
-* Menu: My ward (last visited, stored locally), Report an issue (v0.2), How sources work, About.
-* Account area (v0.2): "Sign in" when signed out; display name with My wards, My reports, Settings, Sign out when signed in. Rendered client-side after page load so cached pages stay identical for everyone (`12` §11.4).
-* **No bottom tab bar in v0**: too few destinations.
+* Top bar: wordmark "हाम्रो वडा", search, locale switch (ने | EN), account area.
+* Account area: "Sign in" when signed out; the display name with **My reports**,
+  **My wards**, a verify-your-email link when that is still pending, and
+  **Sign out** when signed in. Rendered client-side after page load so cached
+  pages stay identical for everyone (`12` §11.4), with a fixed-size placeholder
+  so nothing shifts.
+* Settings is absent from the menu because the screen does not exist yet.
+* **No bottom tab bar**: too few destinations.
 
 ---
 
@@ -158,84 +267,115 @@ Staff (admin host)
 
 ### 5.1 Home (v0.1)
 
-**Purpose:** get to a ward in one or two taps.
+**Purpose:** get to a municipality, and from there a ward, in two or three taps.
 
 ```
 ┌──────────────────────────────┐
-│ हाम्रो वडा            ने|EN ☰ │
+│ This is a beta. …            │  beta banner, every page
 ├──────────────────────────────┤
-│ तपाईंको वडा, तपाईंको जानकारी  │  h1
-│ Who represents your ward, and│  body (short)
-│ how we know.                 │
+│ हाम्रो वडा      🔍 ने|EN  ▸    │  wordmark · search · locale · account
+├──────────────────────────────┤
+│ [home.title]                 │  h1
+│ [home.intro]                 │  body (short)
 │                              │
-│ [Pilot local level name]     │  h2
-│ ┌──┐┌──┐┌──┐┌──┐┌──┐         │  ward tiles: numerals only,
-│ │ १││ २││ ३││ ४││ ५│         │  a numbered set, so numbering
-│ └──┘└──┘└──┘└──┘└──┘         │  is information
+│ Choose a municipality        │  h2
+│ ┌──────────────────────────┐ │
+│ │ 🔍 Search                │ │  filters the list in the browser
+│ └──────────────────────────┘ │
+│ हिमतारा महानगरपालिका      ›  │  name, then "२५ wards"
+│ २५ वडा                       │
+│ कोशारा उपमहानगरपालिका     ›  │
 │ …                            │
-│ Last visited: वडा नं. ४ ›     │  (if stored locally)
 │──────────────────────────────│
-│ Every fact shows its source. │
-│ How sources work ›           │
+│ Not listed? …                │  StateNotice, tone "paused"
 │──────────────────────────────│
-│ Beta · About · Privacy       │  footer
+│ About · Sources · Privacy ·  │  footer
+│ Found a mistake?             │
 └──────────────────────────────┘
 ```
 
-**States:**
+**Rules:**
 
-* Only one local level published → its ward grid shows directly (FR-GEO-02).
-* Later, with multiple local levels → province, district, local level pickers plus search (v0.4).
+* The **whole list arrives with the page** and filtering happens in the
+  browser. Four municipalities is not a server round trip, and a search box
+  that waits on the network feels broken on mobile data.
+* **The type is not printed under the name** when the name already ends in it:
+  "कोशारा उपमहानगरपालिका" *is* the name and the type, and repeating it reads
+  as a stutter. It is printed only when the name does not contain it.
+* Two failures are distinguished: "we could not ask" (`error.unavailable`) and
+  "nothing is published yet" (`picker.none`). A single empty state would tell
+  a citizen the site has no data when the API is simply down.
+* The page is rendered on demand with `revalidate = 300`, not prerendered:
+  one image serves several environments (`D-015`), and a baked list would
+  freeze at build time.
 
-### 5.2 Ward profile (v0.1)
+**Not built:** "Last visited" from local storage, and province/district
+pickers for when there are hundreds of municipalities (v0.4).
+
+### 5.2 Ward profile (v0.1, extended in v0.2)
 
 ```
 ┌──────────────────────────────┐
-│ ‹ [Local level]        Share │
+│ ‹ [Municipality]       Share │
 │┏━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓│
-│┃ वडा नं.                    ┃│  ward plate: ink bg,
-│┃  ४                         ┃│  brass numeral
-│┃ [Local level], [District]  ┃│
+│┃ वडा नं.                    ┃│  ward plate: --plate-bg,
+│┃  ४                         ┃│  --plate-number, square
+│┃ [Municipality], [District] ┃│  corners, inset hairline
 │┃ [Province]                 ┃│
 │┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛│
 │ Your representatives         │  h2
-│ 2022–2027 term · why order? ⓘ│
+│ ४ of ७ seats confirmed       │  coverage line — no icon, no colour
 │──────────────────────────────│
 │ Ward chair (वडाध्यक्ष)        │  seat label
 │ [Name in Nepali]         ›   │  person row
 │ [Party or Independent]       │
-│ ◉ Official source            │  provenance badge
+│ ◉ Official source            │  provenance badge → evidence page
 │──────────────────────────────│
 │ Woman member                 │
-│ ┆ Not yet verified ┆         │  dashed outline state
-│ We haven't confirmed this    │
-│ seat yet. Know a source?     │
-│ Report it ›                  │
-│──────────────────────────────│
-│ Dalit woman member           │
-│ ○ Vacant since २०८२ फागुन     │  vacant state + source badge
-│──────────────────────────────│
-│ Members (2)                  │
+│ ┆ Not yet verified ┆         │  .state-unverified: dashed border
 │ …                            │
 │──────────────────────────────│
-│ For the whole local level    │  h2, clearly separated
+│ For the whole municipality   │  h2, clearly separated
 │ Mayor · Deputy mayor rows    │
 │──────────────────────────────│
 │ Ward office                  │
-│ [address] · 📞 025-xxxxxx     │  Latin digits for phone
+│ [address] · 📞 025-580003     │  Latin digits for phone
 │──────────────────────────────│
-│ Report an error on this page │
+│ Reports from this ward       │  h2 — newest three
+│ [category] [title] [status]  │
+│ See all reports ›            │
+│──────────────────────────────│
+│ Report a problem             │  h3
+│ [availability notice]        │  fetched after the page is served
+│ [ Report a problem ]         │
+│──────────────────────────────│
+│ All wards of [municipality]  │
 └──────────────────────────────┘
 ```
 
 **Rules:**
 
 * **Seat order** is fixed by `positions.ballot_order` (FR-OFF-01).
-* **The party line** is plain text, the same weight for everyone, with no logo in v0.1.
-* **The "Why this order?" sheet** explains that seats follow the ballot order and that people are never sorted by party.
-* **Share** uses the Web Share API with a pre-filled localized title, falling back to copy link with a "Link copied" toast.
+* **The coverage line** ("4 of 7 seats confirmed", FR-OFF-04) is set as a
+  statement, not a caption, and deliberately carries **no icon and no colour**:
+  a tick beside "4/7" would imply the other three are fine. A page that shows
+  four confirmed seats and silently omits three unconfirmed ones is more
+  misleading than one that counts them.
+* **The party line** is plain text, the same weight for everyone, no logo.
+* **Share** uses the Web Share API with a pre-filled localized title, falling
+  back to copy-link with a live-region "Link copied".
+* **The page is cached and must not vary by reader.** The report-availability
+  notice is therefore fetched client-side: the municipality's rule depends on
+  nobody, so the page stays cacheable and the notice stays live (`D-070`). It
+  says nothing until it knows, rather than guessing and correcting itself.
+
+**Not built:** the "Why this order?" sheet, and a per-page "Report an error"
+link (the footer carries one for the whole site).
 
 ### 5.3 Person (v0.1)
+
+At `/{locale}/person/{place}/{slug}` — the municipality is in the path because
+a slug is only unique within a place.
 
 ```
 ┌──────────────────────────────┐
@@ -243,152 +383,276 @@ Staff (admin host)
 │ [Full name — Nepali]         │  h1
 │ [Full name — English]        │  small
 │                              │
-│ Current role                 │  h2
-│ Ward chair, Ward 4,          │
-│ [Local level]                │
-│ Since २०७९ जेठ १३             │
-│ (27 May 2022)                │
+│ Current seats                │  h2
+│ Only seats in [municipality] │  scope note
+│ Ward chair, Ward 4           │
 │ [Party / Independent]        │
-│ ◉ Official source · 2 sources│
+│ ◉ Official source            │  → evidence page
 │──────────────────────────────│
 │ Earlier roles (v0.4)         │
 │──────────────────────────────│
 │ Promises (v0.5)              │
-│──────────────────────────────│
-│ Report an error on this page │
 └──────────────────────────────┘
 ```
 
-No photo in v0.1 unless a usable official photo is sourced. When there is no photo, show **no placeholder silhouette** (it reads as missing data).
+**The scope note is load-bearing.** A person page is served from one
+municipality's database, so it can only show seats held there. Without the
+note, a person who also sits elsewhere would appear to hold less than they do,
+which is a silent falsehood rather than a missing feature (`D-028`).
 
-### 5.4 Source sheet (v0.1) — component, opened from any badge
+No photo unless a usable official photo is sourced. When there is none, show
+**no placeholder silhouette** — it reads as missing data.
+
+### 5.4 Evidence (v0.1) — a page, not a bottom sheet
+
+A provenance badge is a **link** to `/{locale}/source/{place}/{subjectType}/{subjectId}`,
+not a button that opens a dialog. The evidence page is a real address: it can
+be shared, linked to from a correction, opened in a new tab and cited. A sheet
+can be none of those, and "show me where this came from" is exactly the thing
+a reader wants to be able to pass on.
 
 ```
 ┌──────────────────────────────┐
-│ ▔▔▔                          │  bottom sheet handle
-│ Sources for: Ward chair      │
+│ Where this comes from        │  h1
+│ [intro]                      │
 │──────────────────────────────│
+│ The whole record             │  sources about the subject itself
 │ ◉ Official                   │  provenance type
 │ Local election results 2079  │  title
 │ Election Commission Nepal    │  publisher
 │ Published २०७९ जेठ १५         │
-│ Checked  २०८३ भदौ ३२          │
-│ ✓ Verified by our team       │
 │ Open source ↗                │
 │──────────────────────────────│
-│ ⚠ Sources disagree (v0.4)    │  conflict block: both values,
-│  Source A says … (ward site, │  authority + date, "under
-│  2014)                       │  review"
-│  Source B says … (CBS, 2021) │
+│ [Field name]                 │  one section per field
+│ ┆ Sources disagree ┆         │  StateNotice, unverified tone
+│  …both sources, in full      │
 │──────────────────────────────│
-│ What these labels mean ›     │
+│ How we check things          │
 └──────────────────────────────┘
 ```
 
-### 5.5 Report an issue (v0.2) — a real sequence, so the steps are numbered
+**Rules:**
 
-**Before step 1:** signed-out visitors see "Sign in to report a problem. It keeps spam out and lets you follow your report." with **Sign in** and **Create account** buttons. After signing in or verifying their email they return to the flow with their progress kept.
+* **It does not resolve a disagreement.** Where two sources conflict, both are
+  shown with their publisher and date and the page says they disagree. Picking
+  a winner here would hide the one fact a reader most needs.
+* **An empty record is a state, not an error:** "we have no source for this
+  yet", in the unverified tone, with the dashed edge.
+* The badge keeps a legacy in-page-sheet hook, unused; `href` is the path.
+
+### 5.5 Report a problem (v0.2) — a real sequence, so the steps are numbered
+
+**Four steps, not five**, at `/{locale}/report`, arriving prefilled from a ward
+page as `?at={place}&ward={n}`. The draft lives in component state and is never
+persisted: a half-written complaint about a neighbour is not something to leave
+in a browser.
+
+**Before step 1**, a *gatehouse* rather than a form. Signed-out visitors see
+"Sign in to report a problem…" with **Sign in** and **Create account**; the
+sign-in link carries `?next=` back to the flow, including the ward it was
+opened for, so signing in returns to where they were. An account whose email
+is unverified sees the verify prompt in the same place. One `GET …/issues/new`
+answers all of this — whether reporting is paused here, which categories this
+municipality accepts, what lengths to enforce, and the reporting scope — in one
+request, made when a ward is chosen.
 
 | Step | Screen | Notes |
 |---|---|---|
-| 1 | **Which ward?** Saved wards first, each labelled with its relationship ("Permanent address · Ward 4, Namuna Nagarpalika"), then **Another ward** (search/picker) — hidden when reporting is limited to saved wards. Then location: "Use my location" or "Describe the place" | Prefilled if coming from a ward page. If the chosen ward's municipality isn't open yet: "Reporting isn't open in this municipality yet." Location permission only on tap; exact spot shown publicly only if the reporter chooses |
-| 2 | **What kind of problem?** Category list with icons + text, one tap | 14 categories; "Other" last |
-| 3 | **Tell us about it.** Title, description, up to 3 photos | Live counters; guidance: "Describe the problem, not a person." Photos compressed on device, with a progress bar |
-| 4 | **Check and send.** Summary + note "Your name is never shown publicly" + Turnstile widget + Send report | Button label is exactly "Send report" |
-| — | **Receipt.** "Report sent. It will appear after review, usually within 24 hours." Tracking code (Latin, copyable), "See My reports", "Report another" | Same verb as the button |
+| 1 | **Which ward?** Saved wards first, each labelled with its relationship ("स्थायी ठेगाना · वडा १, हिमतारा महानगरपालिका"), then **Another ward**: a municipality select and a ward select. Then location: "Use my location" or "Describe the place" | Prefilled from a ward page. A municipality that is not open shows "Reporting isn't open in this municipality yet" and its row is not selectable. Location permission only on tap. Three public precisions: ward only, approximate (rounded in SQL to three decimal places, about 100 m) and exact, which the reporter has to choose |
+| 2 | **What kind of problem?** A grid of icon + text, one tap | 14 categories, "Other" last. **Choosing one advances by itself** — a Continue button after a single tap is a tap for nothing |
+| 3 | **Tell us about it.** Title, description, and the language this report is written in | Live "N characters left" counters, not "N/120". Guidance: "Describe the problem, not a person." Photographs say "not available yet; up to three can be added later" |
+| 4 | **Check and send.** Every answer with a **Change** link beside it, the note "Your name is never shown publicly", Turnstile, and **Send report** | Each Change link returns to that step and back |
+| — | **Receipt.** "Report sent. It will appear after review, usually within 24 hours." The tracking code in Latin digits, **Copy code**, **See my reports**, **Report another** | Same verb as the button |
 
-**Reporting limited to saved wards** (when an operator has turned it on, `12` §12.4):
+**Why "Another ward" is two selects and not a search box.** A citizen who is
+reporting is not browsing; they know which ward they mean. The picker on the
+home page searches because there a reader is looking for a place.
 
-* The ward page's "Report an issue" button stays visible. Tapping it for a ward the citizen hasn't saved shows: "Reports here are limited to people who have saved this ward. Add it in My wards; you can report from it after 72 hours." with **Add to My wards**.
-* A ward still in cooldown appears in step 1 greyed out with "Available from [date, time]".
+**Reporting limited to saved wards** (when an operator has turned it on,
+`12` §12.4 — see §6):
+
+* Step 1 opens with a notice naming the municipality and its rule, shown only
+  once a ward has been chosen, because the rule belongs to a municipality and
+  the form does not know which one until then.
+* A saved ward **still in cooldown is greyed with "Available from [date,
+  time]"** — the date, not "later": a citizen told to come back at some point
+  does not come back. The time is written numerically (`२०२६-१२-१९, ००:०२`)
+  rather than with a month name, because the month name would be the one piece
+  of the sentence still in the wrong calendar (§3.4).
+* A ward **not saved at all** is blocked with "this ward is not in My wards"
+  and an **Add to My wards** link.
+* Continue stays disabled while the chosen ward is blocked, and the location
+  block is hidden — there is nothing to locate yet.
+* **Only the municipality whose rule is in hand is greyed** (`D-067`). A saved
+  ward in another municipality stays selectable until it is picked, because
+  applying this municipality's rule to it would grey a perfectly reportable
+  ward.
 * Wording never implies the citizen did something wrong.
 
-The former optional contact step is removed: the account email is used for status emails, which the citizen can switch off in Settings.
+The former optional contact step is removed: the account email is used for
+status emails.
 
-**Submissions paused state:** "New reports are paused for now. Existing reports are still visible. Try again later." No form is shown.
+**Submissions paused state:** the gatehouse again — "New reports are paused for
+now. Existing reports are still visible." No form is shown.
 
-**Errors are specific:**
+**Errors are specific**, and the ones from the API are shown in its own words
+rather than replaced with a generic sentence: "You have sent 3 reports about
+this ward today, which is the limit. You can send another in about 8 hours."
+Those sentences are still **English on a Nepali page**; see §8.
 
-* "Photo is larger than 10 MB. Choose a smaller photo."
-* "Add a few more words to the description (at least 10 characters)."
+**Not built:** photographs (`HW-E12-F01-T01`, waiting on the storage decision).
+Step 3 and the public issue page both say so in the same words.
 
 ### 5.6 Account screens (v0.2)
 
 | Screen | Content | Rules |
 |---|---|---|
-| Register | Display name, email, password (show/hide), preferred language, Turnstile, link to Privacy notice | Plain explanation: "We ask for an email so reports stay accountable. Your name is never shown on public pages." |
-| Sign in | Email, password, "Forgot password?" | Throttle message states the wait time |
-| Verify email | "Check your inbox" with resend (limited) and change-email link | Reporting button stays disabled until verified, with this reason shown |
-| My wards | List of saved wards (up to 5): ward, local level, relationship badge, primary marker; **Add ward** → ward picker → relationship choice | Relationship options: स्थायी ठेगाना / Permanent address, अस्थायी ठेगाना / Temporary address, काम गर्ने ठाउँ / Where I work, अन्य / Other. Only the ward is saved, never a street address. Wards in municipalities not yet open show "Not open yet" |
-| My reports | Rows across all municipalities: title, ward + local level, moderation state ("Waiting for review", "Published", "Not published — reason"), lifecycle status badge | Empty state: "You haven't reported anything yet." with Report an issue |
-| Settings | Change password, language, status emails on/off, **Download my data**, **Delete account** | Delete requires password and a confirmation that states exactly what happens (`12` §15) |
+| Register | Display name, email, password (show/hide), preferred language, Turnstile, link to the privacy notice | "We ask for an email so reports stay accountable. Your name is never shown on public pages." |
+| Sign in | Email, password, "Forgot password?" | Throttle message states the wait. Carries `?next=` back to wherever sign-in was asked for |
+| Verify email | "Check your inbox", with resend (limited) and a change-email link | Reporting stays closed until verified, and says so as the reason |
+| Forgot / Reset password | Request a link; set a new password from it | The request answers the same way whether or not the address is known |
+| My wards | Saved wards (up to 5): ward, municipality, relationship badge, primary marker; **Add ward** → municipality + ward selects → relationship | Relationships: स्थायी ठेगाना / Permanent address, अस्थायी ठेगाना / Temporary address, काम गर्ने ठाउँ / Where I work, अन्य / Other. Only the ward is saved, never a street address. At most three added in any rolling 30 days. A ward in a municipality that is not open shows "Not open yet" |
+| My reports | Rows **grouped by municipality**, newest activity first: title, ward, moderation state and lifecycle state as icon + word. Detail at `…/reports/{code}` | Empty state: "You haven't reported anything yet", with Report a problem. A refused report shows the **reason** and never the moderator's note (`D-062`). Signed-out, it offers sign-in with `?next=` back here |
+| Settings | — | **Not built** (`HW-E30-F01`), blocked on `HW-E30-F02-T01`. It is absent from the account menu rather than present and dead |
+
+**My reports crosses municipalities, and that shapes it.** The list is answered
+from a central index so one query covers every municipality a person has
+reported in (`docs/12` §14); the detail opens the one municipality the code
+names and checks ownership there, in the database that maintains it, because
+the index is a cache and must not be what decides who may read a report
+(`D-059`). Both responses are `private, no-store`: a list of what one person
+has reported is as identifying as a list of where they live.
 
 ### 5.7 Issue list and issue page (v0.2)
 
-* **List:** rows showing category icon + label, title, lifecycle status badge (text + icon), and relative date in BS. Filters arrive in v0.3.
-* **Issue page:**
-  * title, category, ward, status badge
-  * description
-  * photos (tap for full size)
-  * approximate location text, with the map in v0.3
-  * the public **status timeline** (FR-ISS-08)
+* **List:** a ward page shows its **three newest** published reports; the full
+  list is its own page at `…/{n}/issues` (`D-058`), paged. Rows show the
+  category icon and label, the title, the lifecycle badge as icon + word, and a
+  **relative** date (§3.4). Filters arrive in v0.3.
+* **Issue page** at `/{locale}/issue/{code}` — the address on the receipt, and
+  **the one public read with no municipality in its path**, because the code's
+  first four characters name one:
+  * title, category, ward, lifecycle badge
+  * the description as written
+  * the place, if one was given, as the reporter's own words or an approximate
+    area. **A coordinate is never printed as words** (`D-056`), and the
+    response always carries its `precision` so a client cannot draw a pin at a
+    rounded point and send a reader to the wrong house
+  * the public status timeline (FR-ISS-08)
   * a "Community report" provenance label
-  * Report an error / Flag (v0.3)
-
----
+  * a line saying photographs are not available yet
+* **A report is dated from when it was reported, not when it was approved**
+  (`D-053`). The moderation queue's own delay is not the citizen's.
+* **An unknown tracking code answers 200 and `noindex`** (`D-057`), not 404: a
+  404 would tell a guesser that a code they tried is not in use, and the page
+  is not something search engines should hold either way.
+* **Not built:** photographs, the map (v0.3), and Report an error / Flag (v0.3).
 
 ## 6. Staff screens (v0.2)
 
-Staff UI is desktop-first, but must remain usable on a phone for twice-daily queue checks.
+On the **admin host** only. The middleware rewrites every page request there
+into the `/staff` tree and answers it with a nonce CSP, `noindex` and
+`no-store`; `/staff` asked for on the public host is the public 404. The
+municipality a screen works in is **in the URL** (`D-048`), never in component
+state: a moderator with authority in two who cannot tell which they are
+looking at will approve the wrong thing.
+
+Desktop-first, but usable on a phone for twice-daily queue checks. The staff
+area is **English only** and its strings are literals in the components, not
+catalogue keys — it has one audience, and a second translation of "Awaiting
+confirmation" is a second thing to keep right.
 
 | Screen | Content | Key interactions |
 |---|---|---|
-| Sign in | Email, password → two-factor code; first-time TOTP enrolment with QR + recovery codes (must confirm saved) | Lockout message states the retry time |
-| Queue | Tabs: Issues / Corrections / Flags. Rows: age (overdue in `--danger` text + icon), ward, category, restricted marker, assigned | Filter by state, ward, age; assign to me |
-| Local level switcher | Top-bar select listing only the staff member's tenant memberships; the current local level name is always visible | Switching reloads queue data; no cross-tenant lists except operator admin overview |
-| Review | **Left:** content, photos, location (precise, staff only), reporter display name and **relationship to the ward** (Permanent address / Temporary address / Workplace / Other / Visitor), email reveal (click + audit event). **Right:** decision panel with Approve / Reject (reason code required) / Needs review / Mark restricted, plus note; history of decisions | Keyboard shortcuts on desktop (A/R/N). Restricted items show "Second approval needed" and block self-approval. Recusal match shows "You can't act on this item" |
-| Audit log | Table (desktop) / stacked rows (mobile): time, actor, action, subject link; filters | Read-only |
-| Settings | Kill switch toggle; **reporting scope** (Any ward / Saved wards only) with cooldown hours, platform-wide or per local level; each change needs a reason and a confirmation dialog stating the exact effect | Operator admin only; audited |
-| My declaration | Affiliation declaration form (private) | Required before moderator/verifier role |
+| Sign in | Email, password → two-factor code; first-time TOTP enrolment in three steps (confirm password, scan, confirm a code) | Lockout message states the retry time. Two-factor is required before anything else opens |
+| Municipality switcher | A top-bar select listing only this account's memberships, by name, read from `/staff/me` (`D-050`). The current municipality is always visible | Switching changes the URL. An operator admin sees every municipality |
+| Queue (`/moderation/{tenant}`) | Three figures across the top — Open, Past target, Awaiting confirmation. Rows: age, ward, category, a headline, a Restricted marker, who holds it | Filter by state, assignment (Anyone / Me / Nobody), ward number, and "Past target only". Overdueness is computed by the server, which is the only thing that knows what "now" is |
+| Review (`/moderation/{tenant}/items/{item}`) | **Left:** the report as written, its category, ward and place. **Right:** a decision panel offering exactly the decisions the API says are available, plus a note, and the history of decisions | A/R/N on a desktop. The panel renders `authority` and `available_decisions` rather than reimplementing D-002: it says *before anything is typed* why it is blocked — "You cannot act on this item" for a recusal, "A moderator has proposed …" while a second approval is awaited |
+| Audit log (`/audit/{tenant}`) | Time, actor, action, subject; paged by cursor, not offset (`D-047`) | Read-only, and readable by every role (`D-046`) |
+| Settings (`/settings`, `/settings/{tenant}`) | One card per setting: what is in force, and a **Platform / Set here / Inherited** badge saying where it came from; an overridden row also shows the default it departed from. Three settings — the kill switch, **Who can report** (Any ward / Saved wards only) and the **saved-ward cooldown** in hours | Operator admin only; a moderator reads the screen and sees no controls at all rather than buttons that answer 403. A change opens a confirmation **under the setting it is about**, stating the exact effect in words, and takes a reason of at least 10 characters. Audited with the actor and the time |
+| My declaration | The affiliation declaration form (private) | Required before a moderator or verifier role |
 
----
+**The reporter is not shown, and this document used to say otherwise.**
+`09` §6 previously asked the review screen for the reporter's display name,
+their relationship to the ward, and an email reveal behind an audit event.
+`docs/12` §12.3 says identity is not shown to moderators by default. `D-044`
+followed `12`: the API sends no reporter, so the screen shows none. The two
+documents still disagree in principle, and that is a **privacy decision for
+the owner**, not something to settle by whichever document a future screen is
+built from. Until it is settled, the code is what ships: no reporter.
+
+**Not built:** the Corrections and Flags tabs on the queue — only issues exist
+so far.
 
 ## 7. Component inventory
 
-| Component | Variants / states | Accessibility |
+Built on **shadcn/ui primitives mapped onto the palettes** (`D-017`), not on a
+component library of our own. The registry's files are vendored and edited:
+the focus ring is replaced by an outline (§3.1), and the `Badge` and `Alert`
+variant lists are extended with this product's own vocabulary. Those are
+deliberate edits, and a `npx shadcn add` that overwrites them is a regression.
+
+### 7.1 Primitives (`components/ui/`)
+
+| Component | Variants |
+|---|---|
+| `Alert` | `default`, `destructive`, `unverified` (the dashed edge), `paused` |
+| `Badge` | `default`, `secondary`, `destructive`, `outline`, `verified`, `unverified`, `neutral`, `ai` |
+| `Button` | the registry's set |
+| `Card`, `Input`, `Separator`, `Skeleton` | — |
+
+**There is no `success` variant**, and adding one would be a mistake: a second
+green beside `verified` is a second answer to a settled question. `verified` is
+what every palette already means by "confirmed", in all five and in the dark
+one.
+
+### 7.2 Civic (`components/civic/`)
+
+| Component | States | Accessibility |
 |---|---|---|
-| `WardPlate` | ward, local-level (smaller) | Numeral has `aria-label="Ward number 4"` in the locale |
-| `SeatRoster` | ward seats, local-level seats | `<section>` with heading; list semantics |
-| `PersonRow` | held, vacant, not_verified | Whole row is a link when held |
-| `ProvenanceBadge` | 8 provenance types × verified/unverified | Icon + text; button opens `SourceSheet`; `aria-haspopup="dialog"` |
-| `SourceSheet` | sources list, conflict block | Focus trap, Esc/close, returns focus |
-| `StateNotice` | not_verified (dashed), vacant, paused, empty | Text always present |
-| `StatusBadge` | 6 lifecycle statuses | Icon + text; no colour-only meaning |
-| `DateText` | BS primary, AD secondary | `<time datetime="2022-05-27">` |
-| `ShareButton` | native share, copy fallback | Live region announces "Link copied" |
-| `LocaleSwitch` | ne / en | Keeps current path; `lang` attributes on labels |
-| `StepForm` | 5 steps + receipt | Step count announced; errors linked with `aria-describedby` |
-| `WardPicker` | saved wards first, search, not-open state | Combobox semantics; results announced |
-| `RelationshipBadge` | 5 relationship values | Text label always present |
-| `AccountMenu` | loading placeholder, signed out, signed in | Placeholder has fixed size; menu is a disclosure button |
-| `PhotoPicker` | empty, compressing, uploaded, error, removed | Progress announced |
-| `Toast` | info, success, error | `role="status"` |
-| `DecisionPanel` (staff) | normal, restricted, recused, awaiting second approval | Disabled actions state why |
+| `WardPlate` | ward | `.ward-plate`, square corners, inset hairline; the numeral is `aria-label`led in the locale |
+| `SeatList` / `SeatRow` | held, vacant, not verified | `<section>` with a heading; the whole row is a link when held |
+| `CoverageLine` | — | A statement, not a caption; deliberately no icon and no colour |
+| `ProvenanceBadge` | 8 provenance types | Icon + text; a **link** to the evidence page (an unused legacy dialog hook remains) |
+| `SourceCard` | one source, with publisher and dates | — |
+| `StateNotice` | `unverified`, `neutral`, `paused` | Wraps `Alert`; text always present |
+| `StatusBadge` | 6 lifecycle states | Icon + word. Typed as a `Record` over the union, so adding a state fails the build until it has an icon — an exhaustiveness check the compiler gives for free, and a better one than a test |
+| `CategoryIcon` | 14 categories | Icon beside the label, never alone |
+| `IssueList` / `IssueTimeline` | list rows; the public status timeline | Relative dates (§3.4) |
+| `MunicipalityPicker` | list, filtered, empty | A `type="search"` input; filtering happens in the browser |
+| `ShareButton` | native share, copy fallback | A live region announces "Link copied" |
+| `ReportAvailability` | silent, paused, saved-wards-only | Fetched after the page is served; says nothing until it knows |
+
+### 7.3 Flow, account, layout and staff
+
+| Component | Notes |
+|---|---|
+| `ReportFlow` + `WardStep`, `CategoryGrid`, `DetailsStep`, `ReviewStep`, `Receipt` | **4 steps + receipt**, not 5. The step count is announced; a blocked ward disables Continue |
+| `AccountArea` | loading placeholder (fixed size), signed out, signed in. A disclosure button, rendered client-side |
+| `MyWards`, `MyReports`, `MyReport` | relationship badges; reports grouped by municipality |
+| `SignInForm`, `RegisterForm`, `VerifyPanel`, `ForgotPasswordForm`, `ResetPasswordForm`, `AccountPanel` | `?next=` is carried through sign-in |
+| `BetaBanner`, `SiteHeader`, `SiteFooter`, `ProseSection` | layout |
+| `StaffShell` | the nav, the municipality switcher, and the session-ended state |
+| `ModerationQueue`, `ModerationReview`, `AuditLog`, `SettingsPanel`, `MunicipalityChoice`, `StaffSignIn` | the staff screens of §6 |
+
+`components/` holds exactly one component that is not in a subdirectory,
+`not-found-body.tsx`. Flat copies of `beta-banner`, `site-header` and
+`site-footer`, and an `api-status.tsx`, used to sit beside it; they had no
+importers and were written against the rejected palette, so they were deleted
+(`D-073`). A component that belongs to the layout goes in `layout/`.
 
 **Provenance badge icons and labels** (Nepali labels are drafts for review):
 
-| Type | Icon idea | EN label | NE label (draft) |
-|---|---|---|---|
-| official | Stamp seal | Official source | आधिकारिक स्रोत |
-| candidate_submitted | Speech mark | Submitted by candidate | उम्मेदवारले पेश गरेको |
-| public_record | Document | Public record | सार्वजनिक अभिलेख |
-| verified_community_report | People + tick | Verified community report | प्रमाणित नागरिक रिपोर्ट |
-| community_report | People | Community report | नागरिक रिपोर्ट |
-| media_report | Newspaper | News report | समाचार स्रोत |
-| ai_generated_summary | Text lines | AI summary | एआई सारांश |
-| unverified_claim | Dashed circle | Unverified claim | अप्रमाणित दाबी |
-
----
+| Type | Icon | Badge variant | EN label | NE label (draft) |
+|---|---|---|---|---|
+| official | Circle-check | `verified` | Official source | आधिकारिक स्रोत |
+| verified_community_report | Circle-check | `verified` | Verified community report | प्रमाणित नागरिक रिपोर्ट |
+| public_record | File | `neutral` | Public record | सार्वजनिक अभिलेख |
+| candidate_submitted | Speech mark | `neutral` | Submitted by candidate | उम्मेदवारले पेश गरेको |
+| community_report | People | `neutral` | Community report | नागरिक रिपोर्ट |
+| media_report | Newspaper | `neutral` | News report | समाचार स्रोत |
+| ai_generated_summary | Sparkles | `ai` | AI summary | एआई सारांश |
+| unverified_claim | Dashed circle | `unverified` | Unverified claim | अप्रमाणित दाबी |
 
 ## 8. Copy rules
 
@@ -398,26 +662,69 @@ Staff UI is desktop-first, but must remain usable on a phone for twice-daily que
 * **Empty and unverified states point to an action:** "Know a source? Report it."
 * **Errors say what happened and how to fix it.** No apologies, no vagueness.
 * **Party names** are written as officially registered, identical formatting for all.
-* All strings live in `messages/ne.json` and `messages/en.json`. **Nepali is written first**, not translated from English.
+* All public strings live in `messages/ne.json` and `messages/en.json`, flat
+  key → string, the two files holding **the same key set** — a test fails when
+  they drift. **Nepali is written first**, not translated from English. The
+  staff area is the exception: English only, literals in the components (§6).
+* **Known gap: an API refusal reaches a Nepali page in English.** Every problem
+  document writes its `detail` in English and the screens show it, so a citizen
+  over the daily report limit reads "You have sent 3 reports about this ward
+  today" on an otherwise Nepali form. The reporting-scope refusals are the
+  pattern to follow — they carry a `reason` code and the browser writes the
+  sentence — but the older refusals do not. Closing it means giving every
+  problem document a code the client can translate.
 
 ---
 
 ## 9. Accessibility and performance acceptance
 
-| Check | Target | How |
-|---|---|---|
-| Contrast | Text ≥ 4.5:1, large text/icons ≥ 3:1 | Token check in CI (axe) |
-| Keyboard | All flows operable; visible focus | Playwright + manual |
-| Screen reader | TalkBack pass on ward page and report flow | Manual, each release |
-| Zoom | 200% without horizontal scroll | Manual |
-| LCP / INP | ≤ 2.5 s / ≤ 200 ms (p75, mid Android, 4G) | Lighthouse CI throttled + field data |
-| JS budget | ≤ 150 KB gz per public route | `next build` output check in CI |
-| Fonts | ≤ 120 KB total | Build check |
-| Devanagari rendering | Conjunct test string renders correctly in pages and OG images | Visual snapshot test |
+**The "How" column used to describe checks that do not exist.** CI runs
+`next lint`, `tsc`, the vitest suite, `next build` and `pnpm audit`, and
+nothing else: there is no axe step, no Lighthouse CI, and no budget assertion
+on JS or fonts. The table below separates what is enforced from what is a
+standing intention, because a target nobody measures is not a target.
+
+| Check | Target | Enforced by | Standing |
+|---|---|---|---|
+| Contrast | Text ≥ 4.5:1, large text and icons ≥ 3:1 | — | Written at the head of `tokens.css`, checked by eye when a palette is added. An axe step is the obvious first thing to add |
+| Colour is never the only signal | Every state has an icon and words | Partly by construction: `StatusBadge` is typed over the state union, so a new state cannot ship without an icon | NFR-ACC-01 |
+| Keyboard | All flows operable; visible focus | One global `:focus-visible` outline covers every component, including shadcn's | Manual |
+| Tap targets | ≥ 44 × 44 px | A global rule on `button`, `a[role="button"]`, `input[type="submit"]` | Manual for custom hit areas |
+| Screen reader | TalkBack pass on the ward page and the report flow | — | Manual, each release. Not yet run |
+| Zoom | 200% without horizontal scroll | — | Manual |
+| Reduced motion | No animation or smooth scrolling | One global `prefers-reduced-motion` rule | — |
+| LCP / INP | ≤ 2.5 s / ≤ 200 ms (p75, mid Android, 4G) | — | No Lighthouse CI and no field data yet |
+| JS per public route | ≤ 150 KB first load | — | **Met today**: the heaviest public route is `/[locale]/report` at 129 kB, 102 kB of it the shared chunk. Read it off `next build` by hand |
+| Fonts | — | — | **Not met, and the old ≤ 120 KB figure was never real.** A Nepali page pulls ~370 KB of variable-weight Devanagari, an English one ~69 KB. Static weights or a tighter subset are the levers, if a measurement ever says it matters (§3.2) |
+| Devanagari rendering | Conjunct test string renders in pages and OG images | — | Checked by eye in a browser; no snapshot test |
+
+**Where the real checking happens today:** every batch is driven in a browser
+against the seeded municipalities before it ships. That is how the two bugs no
+test could have caught were found — Nepali relative times rendering in English
+because this engine has no `ne` data for `Intl` (`D-064`), and a ward number
+written in Latin digits inside a Nepali sentence. Neither would have failed in
+CI, and neither would have been found by reading the code.
 
 ---
 
 ## 10. Usability validation
 
-* **v0.1:** 5 people (mixed ages, at least 2 first-time voters, at least 1 low-literacy participant) complete "Find who represents your ward and show me where that information comes from." Pass: 4 of 5 within 2 minutes (NFR-USE-01).
-* **v0.2:** 5 people report a sample issue on their own phone over mobile data. Pass: 4 of 5 complete without help; no one enters personal accusations after reading the guidance.
+**Neither round has been run.** Both wait on a pilot municipality (`D-006`)
+and on real data; the demonstration dataset is invented, and asking somebody to
+find who represents their ward in a municipality that does not exist tests
+nothing. They are recorded here as the acceptance they were written to be, not
+as something passed.
+
+* **v0.1:** 5 people (mixed ages, at least 2 first-time voters, at least 1
+  low-literacy participant) complete "Find who represents your ward and show me
+  where that information comes from." Pass: 4 of 5 within 2 minutes
+  (NFR-USE-01).
+* **v0.2:** 5 people report a sample issue on their own phone over mobile data.
+  Pass: 4 of 5 complete without help; no one enters personal accusations after
+  reading the guidance.
+
+One thing the first round should be asked to settle, because this document
+cannot: whether a greyed saved ward in the report flow reads as "not yet" or as
+"you did something wrong" (§5.5), and whether the two disabled-looking buttons
+on a settings card read as "this is the current value" or "this choice is
+unavailable" (§6).

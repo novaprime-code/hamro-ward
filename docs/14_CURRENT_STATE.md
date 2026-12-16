@@ -355,21 +355,20 @@ real geography import has been run — the importer exists, the data does not.
 
 ## 7. Known debt
 
-* **`docs/09_UX_UI_SPEC.md` is out of date** — it still describes the rejected
-  palette and roughly a third of the approved screens. The largest documentation
-  gap in the project.
 * **`ci-api.yml` has no `docker build` smoke check.** The web workflow already
   runs `pnpm --filter web build`; the API image is only built after merge.
 * **`09` §6 and `12` §12.3 disagree about the reporter on the review screen.**
-  `09` asks for a display name, a relationship to the ward and an email reveal;
-  `12` says identity is not shown to moderators by default. `D-044` followed
-  `12` and the screen shows no reporter, because the API sends none. One of the
-  two documents should be corrected deliberately rather than left for whichever
-  a future screen is built from.
-* **Three duplicate components** may still exist in `apps/web/src/components/`
-  (`beta-banner`, `site-header`, `site-footer` both flat and under `layout/`),
-  plus a possibly-orphaned `api-status.tsx`. The flat copies use the old token
-  vocabulary, where `text-muted` now means a background colour.
+  `09` asked for a display name, a relationship to the ward and an email
+  reveal; `12` says identity is not shown to moderators by default. `D-044`
+  followed `12` and the screen shows no reporter, because the API sends none.
+  `09` now states the conflict in place rather than contradicting the code, but
+  the principle is still unresolved and it is a privacy decision for the owner.
+* **No accessibility or performance check runs in CI.** `09` §9 used to list an
+  axe step, Lighthouse CI and budget assertions on JS and fonts; none of them
+  exist. CI runs lint, types, tests, build and a dependency audit. The JS
+  budget happens to be met (129 kB on the heaviest public route against a
+  150 kB target); the font budget is not, and never was — a Nepali page pulls
+  about 370 KB of variable-weight Devanagari against a stated 120 KB.
 * **An API refusal reaches a Nepali page in English.** Every problem document
   writes its `detail` in English, and the screens show it: a citizen over the
   daily report limit reads "You have sent 3 reports about this ward today" on
@@ -393,14 +392,15 @@ The demonstration data is the test data until the owner decides otherwise
 two operations documents (`HW-E14-F03`), which are the owner's to write; the
 code of the epic is done. The citizen's half of reporting now runs end to end
 as well, a citizen can follow what they filed, and a municipality can narrow
-who may report. Two things are in front of the next feature:
+who may report. `09_UX_UI_SPEC.md` now describes the screens as built. Two
+things are in front of the next feature:
 
 1. **Object storage** (`HW-E12-F01`) — the R2-versus-MinIO decision. It is now
    the only thing standing between the report flow and all of §5.5: the form's
    step 3 and the issue page both say "photographs are not available yet"
    because the submission endpoint accepts none.
-2. **Bring `09_UX_UI_SPEC.md` up to date** with the palettes, the shadcn
-   component set and the screens as built.
+2. **An axe step in `ci-web.yml`**, the cheapest of the checks §9 claims and
+   does not have.
 
 `HW-E30-F02` is finished. The rest of the account area — settings
 (`HW-E30-F01`) and account deletion with its data export
@@ -453,7 +453,9 @@ is never printed as words · `D-057` an unknown tracking code answers 200 and
 `D-068` the scope is checked before the rate limits ·
 `D-069` the cooldown runs from the earliest save of that ward ·
 `D-070` the ward page asks after it is served ·
-`D-071` the settings screen names where a value came from.
+`D-071` the settings screen names where a value came from ·
+`D-072` the UX spec describes what is built, and the code wins a tie ·
+`D-073` a component that belongs to the layout lives in `layout/`.
 
 Full text and reasoning in `DECISIONS.md` up to `D-016`; from `D-017` on, under
 "Decided" in `CHANGELOG.md`.
