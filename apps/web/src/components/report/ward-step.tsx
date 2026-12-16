@@ -2,6 +2,7 @@
 
 import { useState } from 'react';
 
+import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { formatNumber } from '@/i18n/config';
@@ -10,7 +11,19 @@ import { pick } from '@/lib/api';
 import type { LocalLevelSummary } from '@/lib/api';
 import type { SavedWard } from '@/lib/account-wards';
 import { wardNumbers } from '@/lib/account-wards';
-import { type Draft, type Limits, type LocationChoice, type WardChoice, wardLabel } from '@/lib/report';
+import {
+  type Draft,
+  fill,
+  type Limits,
+  type LocationChoice,
+  named,
+  type Reporting,
+  type WardBlock,
+  wardBlock,
+  type WardChoice,
+  wardLabel,
+  whenAvailable,
+} from '@/lib/report';
 
 /**
  * Step 1 — which ward, and where in it (09 §5.5).
@@ -24,6 +37,18 @@ import { type Draft, type Limits, type LocationChoice, type WardChoice, wardLabe
  * Location is asked for only after the ward, and only on a tap: the browser
  * prompt is a real interruption, and §5.5 is explicit that permission is
  * requested on tap rather than on arrival.
+ *
+ * Under `saved_wards_only` (12 §12.4) this step is also where the refusal
+ * happens, and it happens HERE rather than on submit because rule 5 is
+ * explicit: the restriction is shown before the citizen starts writing. A
+ * ward still in cooldown is greyed out with the date it becomes usable; one
+ * that is not saved at all offers the action that fixes it.
+ *
+ * The rule arrives with the form, so it is known for the chosen ward's
+ * municipality and for the other saved wards in the same one. A saved ward
+ * somewhere else is left alone until it is picked: its municipality has its
+ * own setting, and guessing from this one's would grey a ward that is
+ * perfectly reportable.
  */
 export function WardStep({
   copy,
@@ -32,6 +57,8 @@ export function WardStep({
   saved,
   draft,
   limits,
+  reporting,
+  blocked,
   onChoose,
   onLocation,
 }: {
@@ -41,6 +68,10 @@ export function WardStep({
   saved: SavedWard[];
   draft: Draft;
   limits: Limits | null;
+  /** The chosen ward's municipality rule, once the form has answered. */
+  reporting: Reporting | null;
+  /** Why the chosen ward cannot be reported about, decided by the flow. */
+  blocked: WardBlock | null;
   onChoose: (ward: WardChoice | null) => void;
   onLocation: (location: LocationChoice) => void;
 }) {
@@ -90,9 +121,33 @@ export function WardStep({
     );
   }
 
+  /*
+   * The municipality's rule, stated once at the top rather than repeated on
+   * every row: it is a fact about the place, and a citizen who reads it
+   * understands every greyed row below without being told five times.
+   */
+  const restricted = reporting?.requires_saved_ward === true;
+  const place = named(draft.ward?.localLevelName ?? { ne: null, en: null }, locale);
+
   return (
     <div className="space-y-5">
       <h2 className="font-display text-[20px] font-bold">{copy['ward.title']}</h2>
+
+      {restricted ? (
+        <Alert>
+          <AlertTitle>{copy['scope.title']}</AlertTitle>
+          <AlertDescription className="space-y-1">
+            <p>{fill(copy['scope.body'], { place })}</p>
+            {reporting !== null && reporting.saved_ward_cooldown_hours > 0 ? (
+              <p>
+                {fill(copy['scope.cooldown'], {
+                  hours: formatNumber(reporting.saved_ward_cooldown_hours, locale),
+                })}
+              </p>
+            ) : null}
+          </AlertDescription>
+        </Alert>
+      ) : null}
 
       {usable.length === 0 ? (
         <p className="text-sm text-muted-foreground">{copy['ward.none']}</p>
@@ -109,11 +164,21 @@ export function WardStep({
             const chosen =
               draft.ward?.slugPath === choice.slugPath && draft.ward?.wardNumber === choice.wardNumber;
 
+            /*
+             * Only rows in the municipality whose rule we have. The flow
+             * fetched it for the chosen ward, so it is the right rule for
+             * its neighbours and a guess anywhere else.
+             */
+            const sameMunicipality = reporting !== null && choice.slugPath === draft.ward?.slugPath;
+            const cooling = sameMunicipality ? wardBlock(choice, saved, reporting) : null;
+            const waiting = cooling?.code === 'in-cooldown' ? cooling.availableFrom : null;
+            const selectable = ward.open && waiting === null;
+
             return (
               <label
                 key={ward.id}
                 className={`flex items-start gap-3 rounded-control border p-3 text-base ${
-                  ward.open ? 'border-border' : 'border-dashed border-border opacity-70'
+                  selectable ? 'border-border' : 'border-dashed border-border opacity-70'
                 }`}
               >
                 <input
@@ -121,13 +186,23 @@ export function WardStep({
                   name="saved_ward"
                   className="mt-1 size-5"
                   checked={chosen}
-                  disabled={!ward.open}
+                  disabled={!selectable}
                   onChange={() => onChoose(choice)}
                 />
                 <span>
                   {wardLabel(choice, locale, copy)}
                   {ward.open ? null : (
                     <span className="block text-sm text-muted-foreground">{copy['ward.notOpen']}</span>
+                  )}
+                  {/*
+                    §5.5: "greyed out with Available from [date, time]". The
+                    date, not "later": a citizen told to come back at some
+                    point does not come back.
+                  */}
+                  {waiting === null ? null : (
+                    <span className="block text-sm text-muted-foreground">
+                      {fill(copy['scope.inCooldown'], { when: whenAvailable(waiting, locale) })}
+                    </span>
                   )}
                 </span>
               </label>
@@ -187,7 +262,30 @@ export function WardStep({
         </div>
       </div>
 
-      {draft.ward === null ? null : (
+      {blocked === null ? null : (
+        <Alert variant="destructive">
+          <AlertTitle>{copy['scope.blockedTitle']}</AlertTitle>
+          <AlertDescription className="space-y-2">
+            {blocked.code === 'in-cooldown' ? (
+              <p>{fill(copy['scope.inCooldown'], { when: whenAvailable(blocked.availableFrom, locale) })}</p>
+            ) : (
+              <>
+                <p>{copy['scope.notSaved']}</p>
+                {/*
+                  The action that fixes it, not only the refusal. Saving the
+                  ward is a different screen, and a citizen sent away with no
+                  link does not find it.
+                */}
+                <Button asChild variant="outline" size="sm">
+                  <a href={`/${locale}/account/wards`}>{copy['scope.addWard']}</a>
+                </Button>
+              </>
+            )}
+          </AlertDescription>
+        </Alert>
+      )}
+
+      {draft.ward === null || blocked !== null ? null : (
         <div className="space-y-2 border-t border-border pt-4">
           <p className="text-sm font-medium">{copy['ward.location']}</p>
           <p className="text-sm text-muted-foreground">{copy['ward.locationHelp']}</p>

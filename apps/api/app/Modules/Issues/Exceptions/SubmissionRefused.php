@@ -89,6 +89,32 @@ final class SubmissionRefused extends RuntimeException
     }
 
     /**
+     * FR-ACC-09, docs/12 §12.4 rule 2: this municipality accepts reports only
+     * about wards the citizen has saved, and this ward is not one of them —
+     * or is, but not for long enough yet.
+     *
+     * 403 and its own type, not the rate limit's 429: nothing about this
+     * clears by waiting a few minutes, and the two things that do clear it —
+     * saving the ward, or the cooldown passing — are different enough that
+     * the flow shows a different action for each. `reason` says which, and
+     * `available_from` is the date §12.4 insists the citizen be given rather
+     * than left to guess.
+     */
+    public static function reportingScopeRestricted(string $reason, ?string $availableFrom, string $detail): self
+    {
+        return new self(
+            type: 'reporting-scope-restricted',
+            title: 'Reports here are limited to your saved wards',
+            status: 403,
+            detail: $detail,
+            extensions: array_filter(
+                ['reason' => $reason, 'available_from' => $availableFrom],
+                static fn (?string $value): bool => $value !== null,
+            ),
+        );
+    }
+
+    /**
      * FR-ISS-03: a rate limit. `retry_after` is in the body as well as the
      * header because the screen says when the citizen may try again, and a
      * fetch wrapper that only reads JSON should not have to reach for headers

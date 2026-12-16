@@ -42,7 +42,7 @@ final class ChangeSetting
      * overridden it — and, for a kill switch, everywhere full stop
      * (Settings::paused).
      */
-    public function platform(SettingKey $key, bool $value, string $reason, string $staffId): PlatformSetting
+    public function platform(SettingKey $key, mixed $value, string $reason, string $staffId): PlatformSetting
     {
         return DB::connection((string) config('tenancy.central_connection'))
             ->transaction(function () use ($key, $value, $reason, $staffId): PlatformSetting {
@@ -64,7 +64,7 @@ final class ChangeSetting
                     action: self::PLATFORM_CHANGED,
                     changes: [
                         'key' => $key->value,
-                        'before' => $before === null ? null : $key->cast($before->value),
+                        'before' => $before === null ? null : $key->toStorage($before->value),
                         'after' => $value,
                         'reason' => $reason,
                     ],
@@ -81,7 +81,7 @@ final class ChangeSetting
      * connection happened to be initialized is how a pause lands on the wrong
      * municipality.
      */
-    public function tenant(Tenant $tenant, SettingKey $key, bool $value, string $reason, string $staffId): TenantSetting
+    public function tenant(Tenant $tenant, SettingKey $key, mixed $value, string $reason, string $staffId): TenantSetting
     {
         if (! $key->isTenantOverridable()) {
             throw new InvalidArgumentException("{$key->value} is a platform-only setting.");
@@ -102,7 +102,7 @@ final class ChangeSetting
                     action: self::TENANT_CHANGED,
                     changes: [
                         'key' => $key->value,
-                        'before' => $before === null ? null : $key->cast($before->value),
+                        'before' => $before === null ? null : $key->toStorage($before->value),
                         'after' => $value,
                         'reason' => $reason,
                     ],

@@ -210,6 +210,13 @@ describe('words', () => {
     expect(wardLabel(ward, 'en', copy)).toBe('Ward 4, Koshara Nagarpalika');
   });
 
+  it('writes the ward number in the script the reader is reading', () => {
+    // It said "वडा 4" in the middle of a Nepali sentence until it did.
+    const copy = { wardNumber: 'वडा {number}' };
+
+    expect(wardLabel(ward, 'ne', copy)).toBe('वडा ४, कोशरा नगरपालिका');
+  });
+
   it('fills a template', () => {
     expect(fill('at least {min} characters', { min: 10 })).toBe('at least 10 characters');
     expect(fill('nothing to fill', { min: 10 })).toBe('nothing to fill');

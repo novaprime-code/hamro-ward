@@ -259,6 +259,14 @@
   "report.review.sending": "Sending…",
   "report.review.title": "Check and send",
   "report.review.ward": "Ward",
+  "report.scope.addWard": "Add to My wards",
+  "report.scope.blockedTitle": "You cannot report about this ward yet",
+  "report.scope.body": "{place} accepts reports only about wards saved to your account.",
+  "report.scope.changed": "The rule for this municipality changed while you were writing. Your text is still here.",
+  "report.scope.cooldown": "A newly saved ward can be reported about {hours} hours after you save it.",
+  "report.scope.inCooldown": "Available from {when}.",
+  "report.scope.notSaved": "This ward is not in My wards, so you cannot report about it here yet.",
+  "report.scope.title": "This municipality limits who can report",
   "report.stepCount": "Step {current} of {total}",
   "report.title": "Report an issue",
   "report.verify.intro": "Reports stay accountable because every one comes from a verified address. Check your inbox for the link.",
@@ -354,6 +362,8 @@
   "ward.phone": "Phone",
   "ward.reportIssue": "Report an issue",
   "ward.reportIssueHelp": "Something broken or unsafe in this ward? Tell the ward office.",
+  "ward.reportPaused": "New reports are paused here for now. Existing reports are still visible.",
+  "ward.reportSavedWardsOnly": "This municipality accepts reports only about wards saved to your account.",
   "ward.representatives": "Your representatives",
   "ward.term": "2022–2027 term"
 }

@@ -2,6 +2,131 @@
 
 Project documentation and architecture changes. Newest first.
 
+## 2026-12-16 — Phase Y: a municipality can narrow who may report
+
+`HW-E30-F02-T03` and `T04` — the reporting scope setting, and the three places
+a citizen or an operator meets it. Until now every municipality took reports
+about any ward from anyone with a verified account. A municipality under a
+brigading campaign had one lever, the kill switch, which stops everybody.
+
+**Decision numbers start at `D-066`.**
+
+The third clause of `T03`'s title — three ward additions in 30 days — was
+already in `SaveUserWard` from Phase Q, so this batch is the other two.
+
+### Two settings, on the shape `SettingKey` already had
+
+`issues.reporting_scope` is `any_ward` or `saved_wards_only`;
+`issues.saved_ward_cooldown_hours` is 0–720, read only while the first is
+narrowed. Both are platform defaults with a per-municipality override, both
+go through `ChangeSetting` with a reason, and both are audited in the database
+where they apply — `docs/12` §12.4, unchanged.
+
+`SettingKey` was a boolean allowlist with one member. It now carries each
+setting's whole shape: its default, its validation rule, how a stored value
+casts back, and how a cast value is written down. Adding the next setting is
+one enum case.
+
+### The gate
+
+`ReportingScopeGate` answers one question — may this account report about this
+ward, under this municipality's rule, now — and `SubmitIssue` asks it between
+the ward lookup and the rate limits. A refusal is a 403 of its own type,
+`reporting-scope-restricted`, carrying `reason` and, for a cooldown,
+`available_from`.
+
+### Three screens
+
+* **The report form.** Step 1 says the municipality has narrowed reporting,
+  greys a saved ward still inside its cooldown with the date and time it
+  becomes available, and blocks a ward that is not saved at all with a link to
+  My wards. Continue is dead while the chosen ward is blocked.
+* **The ward page.** A line above the report button, fetched after the page is
+  served.
+* **`/settings` and `/settings/{tenant}`.** The platform defaults and one
+  municipality's overrides, each row saying what is in force and whether it
+  was set here or inherited. A change states its exact effect in words and
+  takes a reason; a moderator reads the screen and sees no controls.
+
+### Decided
+
+* **`D-066` — the rule travels to the browser, the verdict never does.**
+  `GET …/issues/new` is unauthenticated, so it sends the municipality's scope
+  and cooldown and nothing about the person asking. A per-citizen verdict
+  there would answer "has this account saved this ward?" for anyone who cared
+  to ask it. The browser combines the rule with the saved-ward list it already
+  holds; the gate in `SubmitIssue` is what actually decides.
+* **`D-067` — the form greys only the municipality whose rule it holds.** Step
+  1 lists saved wards across municipalities, and §4.4 forbids opening each one
+  to ask. Applying the rule in hand to a neighbour's wards would grey a ward
+  that is perfectly reportable, so a ward elsewhere stays selectable until it
+  is picked, at which point its own rule arrives. Mirroring the scope onto
+  central would remove the asymmetry and is the way out if it ever bites.
+* **`D-068` — the scope is checked before the rate limits.** Both refuse with
+  a 403 and both are about who may report, but they are different answers: a
+  limit says "not so many", a scope says "not this ward, and here is what to
+  do about it". Checking the scope first means a citizen in the wrong ward is
+  told to save it rather than told to wait.
+* **`D-069` — the cooldown runs from the earliest save of that ward.** A ward
+  saved, removed and saved again starts afresh, because the row is gone; a
+  ward saved twice over — a second relationship, say — does not, because the
+  earliest row decides. The alternative rewards churn.
+* **`D-070` — the ward page asks after it is served.** The page is cached and
+  must not vary by reader. The municipality's rule varies by nobody, so a
+  small client component fetches it and the page stays cacheable. It says
+  nothing until it knows, rather than guessing and correcting itself.
+* **`D-071` — the settings screen names where a value came from, not only
+  what it is.** "Saved wards only" tells an operator nothing about whether
+  this municipality chose it or inherited it, which is exactly what they need
+  before changing it. Every row carries Platform / Set here / Inherited, and
+  an overridden row also shows the default it departed from.
+
+### Fixed on the way
+
+* **`TRUSTED_PROXIES` had never been read, in any deployment.**
+  `bootstrap/app.php` passed `env('TRUSTED_PROXIES', <private ranges>)` to
+  `trustProxies()`, and that closure runs from
+  `afterResolving(HttpKernel::class)` — before Laravel bootstraps and loads the
+  `.env` file. `env()` always returned null, so the hardcoded private ranges
+  always won: a stack that had deliberately narrowed the list still trusted all
+  three, and one whose proxy sits outside them could not be believed. Nothing
+  said so; the application worked, and only the addresses it recorded, counted
+  and matched the admin host against were wrong. The value is now applied in
+  `SecurityServiceProvider::boot()`, which runs after the configuration is
+  loaded, and `tests/Feature/Support/TrustedProxyHeadersTest.php` pins it by
+  the behaviour a forwarded host gets. Found by not being able to sign in to
+  the staff dashboard, which is what the admin host is for.
+* **A ward number was written in Latin digits inside a Nepali sentence.**
+  `wardLabel` interpolated the raw number, so the report form's saved-ward
+  rows read "वडा 2" while every other screen read "वडा २". From Phase W; found
+  in a browser.
+
+### Not in this batch
+
+* **Mirroring the scope to central**, which `D-067` describes and nothing yet
+  needs.
+* **Account deletion** (`HW-E30-F03-T03`): still blocked on
+  `HW-E30-F02-T01`.
+* **Photographs** (`HW-E12-F01`), still undecided between R2 and MinIO.
+* **`HW-E14-F03`** and **`HW-E30-F03-T04`**: prose, `oper`-owned.
+
+### Verified
+
+* 565 API tests, 3560 assertions. `pint` clean, `phpstan` clean.
+* 178 web tests; `tsc`, `next lint` and `next build` clean. `/[locale]/report`
+  is 8.48 kB (129 kB first load); the two settings pages are server shells
+  over the shared staff bundle.
+* The trusted-proxy test fails four ways against the old behaviour, which is
+  how it was checked to be a pin rather than a restatement.
+* **Driven in a browser against a seeded municipality**: the platform defaults
+  screen, a moderator's read-only view, the municipality switch, the
+  confirmation refusing a reason under ten characters, the override landing
+  and the badge turning from Inherited to Set here; then, as a citizen, the
+  ward-page line, step 1's notice, a ward saved today greyed with its date, a
+  ward saved thirty days ago selectable, an unsaved ward blocked with the link
+  to My wards, Continue dead in both cases, and a report that goes all the way
+  to a tracking code once a ward is allowed.
+
 ## 2026-12-15 — Phase X: a citizen can see what they have reported
 
 `HW-E30-F03-T01` and `T02` — the endpoints behind My reports, and the two

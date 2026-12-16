@@ -1,6 +1,6 @@
 # Current state
 
-**As of:** 2026-12-15
+**As of:** 2026-12-16
 **Purpose:** what actually exists and runs today, so work can resume without
 rereading the history. Updated whenever the answer to "what is deployed?"
 changes.
@@ -24,9 +24,11 @@ host draw them. So the whole path now runs through people: a citizen reports
 a problem, a moderator publishes it, and it appears at its own tracking code
 and in its ward's list, with no `curl` anywhere in the chain — and the citizen
 who filed it can see it in their own account, in every municipality they have
-reported in, including while it is still waiting. There is still no real data,
-no staff dashboard, no photographs on a report, and no production
-environment.
+reported in, including while it is still waiting. A municipality that needs
+to can now narrow who may report: an operator sets its reporting scope to
+saved wards only, with a cooldown, and the form, the ward page and the
+submission endpoint all honour it. There is still no real data, no staff
+dashboard, no photographs on a report, and no production environment.
 
 ---
 
@@ -280,6 +282,18 @@ the detail endpoint opens the municipality the code names and checks
 `reporter_user_id` there. A citizen sees their report while it waits, and the
 reason if it was refused, but never the moderator's note.
 
+**The reporting scope** (`HW-E30-F02-T03`/`T04`, Phase Y) — a municipality can
+take reports only about wards the reporter has saved, after a cooldown.
+`issues.reporting_scope` and `issues.saved_ward_cooldown_hours` are platform
+defaults with per-municipality overrides, changed through `/settings` and
+`/settings/{tenant}` on the admin host with a reason that is audited.
+`ReportingScopeGate` decides in `SubmitIssue`, before the rate limits, and
+refuses with `reporting-scope-restricted` carrying its reason and, for a
+cooldown, the time it lifts. `GET …/issues/new` sends the municipality's rule
+and never a verdict about the person asking (`D-066`), so the form can grey a
+ward and say when it opens without that endpoint becoming a way to ask whether
+a named account has saved a named ward.
+
 ---
 
 ## 4. The demonstration data
@@ -315,8 +329,7 @@ Demo path: `/ne` → `/ne/palika/koshi/sunsari/koshara` → wards 1 to 4 in orde
 Moderation guidelines and moderator onboarding (`HW-E14-F03`, the documents
 that are all that remains of `HW-E14`); photographs on a report
 (`HW-E12-F01-T01`, waiting on the storage decision), which is now the only
-unbuilt part of `09` §5.5 other than the greyed cooldown wards
-(`HW-E30-F02-T04`); the map and the filters on a ward's report list, both
+unbuilt part of `09` §5.5; the map and the filters on a ward's report list, both
 v0.3; the rest of the account area — account deletion and the data export
 (`HW-E30-F03-T03`, waiting on `HW-E30-F02-T01`) and Settings
 (`HW-E30-F01`) — the staff dashboard
@@ -357,6 +370,13 @@ real geography import has been run — the importer exists, the data does not.
   (`beta-banner`, `site-header`, `site-footer` both flat and under `layout/`),
   plus a possibly-orphaned `api-status.tsx`. The flat copies use the old token
   vocabulary, where `text-muted` now means a background colour.
+* **An API refusal reaches a Nepali page in English.** Every problem document
+  writes its `detail` in English, and the screens show it: a citizen over the
+  daily report limit reads "You have sent 3 reports about this ward today" on
+  an otherwise Nepali form. The scope refusals added in Phase Y are translated
+  in the browser from their `reason` code, which is the pattern to follow, but
+  the older refusals are not. Fixing it properly means every problem document
+  carrying a code the client can translate.
 * **`SeedDemoData` does not recover a tenant stuck in `maintenance`** with no
   database; the row has to be deleted by hand before a re-seed.
 * **Provisioner credentials sit on the `app` container**, which both serves
@@ -372,27 +392,22 @@ The demonstration data is the test data until the owner decides otherwise
 (`D-030`), so work continues on v0.2 against it. `HW-E14` now needs only its
 two operations documents (`HW-E14-F03`), which are the owner's to write; the
 code of the epic is done. The citizen's half of reporting now runs end to end
-as well, and a citizen can follow what they filed, so what is left around it
-is the rest of the account area and the two decisions the product is waiting
-on:
+as well, a citizen can follow what they filed, and a municipality can narrow
+who may report. Two things are in front of the next feature:
 
-1. **The reporting scope setting** (`HW-E30-F02-T03`) — newly unblocked: the
-   settings table, the key allowlist and the staff endpoint it needed now
-   exist, and `can_report` in `/api/v1/me` was written expecting this clause.
-   `HW-E30-F02-T04` — the greyed cooldown wards in the report flow — waits on
-   it, and is the last unbuilt piece of `09` §5.5.
-2. **Object storage** (`HW-E12-F01`) — the R2-versus-MinIO decision. It is now
+1. **Object storage** (`HW-E12-F01`) — the R2-versus-MinIO decision. It is now
    the only thing standing between the report flow and all of §5.5: the form's
    step 3 and the issue page both say "photographs are not available yet"
    because the submission endpoint accepts none.
-3. **Bring `09_UX_UI_SPEC.md` up to date** with the palettes, the shadcn
+2. **Bring `09_UX_UI_SPEC.md` up to date** with the palettes, the shadcn
    component set and the screens as built.
 
-The rest of the account area — settings (`HW-E30-F01`) and account deletion
-with its data export (`HW-E30-F03-T03`) — waits on `HW-E30-F02-T01`, the
-per-account settings table. Deletion is the larger of the two: it has to
-unlink the reporter in every municipality that holds one of their reports,
-which is the first thing to need the outbox in the other direction.
+`HW-E30-F02` is finished. The rest of the account area — settings
+(`HW-E30-F01`) and account deletion with its data export
+(`HW-E30-F03-T03`) — waits on `HW-E30-F02-T01`, the per-account settings
+table. Deletion is the larger of the two: it has to unlink the reporter in
+every municipality that holds one of their reports, which is the first thing
+to need the outbox in the other direction.
 
 Choosing a pilot municipality (`D-006`) and loading real data
 (`HW-E06-F01`, `HW-E06-F02-T02`) wait for the owner's decision.
@@ -432,7 +447,13 @@ is never printed as words · `D-057` an unknown tracking code answers 200 and
 `D-062` a refusal shows the reason, never the moderator's note ·
 `D-063` every failure on the detail endpoint is the same 404 ·
 `D-064` Nepali relative times do not trust `Intl` ·
-`D-065` submitting a report drains that municipality's outbox.
+`D-065` submitting a report drains that municipality's outbox ·
+`D-066` the rule travels to the browser, the verdict never does ·
+`D-067` the form greys only the municipality whose rule it holds ·
+`D-068` the scope is checked before the rate limits ·
+`D-069` the cooldown runs from the earliest save of that ward ·
+`D-070` the ward page asks after it is served ·
+`D-071` the settings screen names where a value came from.
 
 Full text and reasoning in `DECISIONS.md` up to `D-016`; from `D-017` on, under
 "Decided" in `CHANGELOG.md`.

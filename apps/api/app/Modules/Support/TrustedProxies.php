@@ -5,16 +5,15 @@ declare(strict_types=1);
 namespace App\Modules\Support;
 
 /**
- * Turns the TRUSTED_PROXIES setting into the shape Laravel's trustProxies()
- * expects: either the literal '*' or a list of addresses and CIDR ranges.
+ * Turns the TRUSTED_PROXIES setting into the shape TrustProxies::at() expects:
+ * either the literal '*' or a list of addresses and CIDR ranges.
  *
- * A class rather than three lines inline in bootstrap/app.php for two reasons.
- * Nothing in bootstrap/app.php is reachable from a test, and this is a decision
- * about which callers may rename themselves — the kind that should be pinned by
- * a test rather than reviewed by eye. The other is that bootstrap/app.php runs
- * before the configuration repository is guaranteed to exist, so the value has
- * to come from env() there; keeping the parsing here means the awkward part is
- * one function call and not a block of logic in a file nobody can exercise.
+ * A class rather than three lines inline in its caller because this is a
+ * decision about which callers may rename themselves — the kind that should be
+ * pinned by a test rather than reviewed by eye.
+ *
+ * SecurityServiceProvider::boot() is where the parsed value is put in force,
+ * and its comment there says why that is not bootstrap/app.php.
  *
  * @see config/security.php for what the setting means and why the default is
  *      the private ranges rather than '*'.

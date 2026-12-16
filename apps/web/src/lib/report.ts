@@ -13,6 +13,8 @@
  * is worse than no counter.
  */
 
+import { formatNumber, type Locale } from '@/i18n/config';
+import type { SavedWard } from '@/lib/account-wards';
 import { fortifyRequest, type FortifyResponse } from '@/lib/fortify';
 
 export type CategoryKey = string;
@@ -32,12 +34,26 @@ export type Limits = {
   location_text_max: number;
 };
 
+/**
+ * The municipality's reporting rule (FR-ACC-09, 12 §12.4).
+ *
+ * The rule, not this citizen's standing under it: the endpoint that sends it
+ * has no session. Whether a given ward is reportable is worked out here, from
+ * this plus the saved wards the account screens already hold.
+ */
+export type Reporting = {
+  scope: 'any_ward' | 'saved_wards_only';
+  requires_saved_ward: boolean;
+  saved_ward_cooldown_hours: number;
+};
+
 /** What the form is told before it draws anything. */
 export type ReportForm = {
   ward: { number: number | null; name: { ne: string | null; en: string | null }; slug_path: string | null };
   local_level: { slug_path: string; name: { ne: string | null; en: string | null }; type: string | null };
   submissions_paused: boolean;
   review_hours: number;
+  reporting: Reporting;
   categories: Category[];
   limits: Limits;
 };
@@ -125,6 +141,83 @@ export function furthestStep(draft: Draft, limits: Limits): Step {
   }
 
   return furthest;
+}
+
+/* -------------------------------------------------------------------------
+ | Who may report where
+ * ---------------------------------------------------------------------- */
+
+/**
+ * Why a ward cannot be reported about, or null when it can.
+ *
+ * Two reasons, matching the server's two (`ward_not_saved`,
+ * `ward_in_cooldown`), because they ask different things of the citizen: save
+ * the ward, or wait. A single "blocked" would collapse an action into a
+ * shrug.
+ */
+export type WardBlock =
+  | { code: 'not-saved' }
+  | { code: 'in-cooldown'; availableFrom: Date };
+
+/**
+ * Whether this municipality's rule allows a report about this ward, decided
+ * from what the browser already holds: the rule from the form endpoint and
+ * the saved wards from the account.
+ *
+ * This is a copy of a rule the server also applies, which is normally worth
+ * avoiding — but here the alternative is a citizen writing a whole report and
+ * being refused at the end, which §12.4 rule 5 exists to prevent. The server
+ * stays the one that decides; this only decides what to draw.
+ *
+ * The earliest save of the ward is the one that counts, as on the server: a
+ * second relationship added today must not restart a cooldown the first one
+ * already served.
+ */
+export function wardBlock(
+  ward: { slugPath: string; wardNumber: number },
+  saved: SavedWard[],
+  reporting: Reporting | null,
+  now: Date = new Date(),
+): WardBlock | null {
+  if (reporting === null || !reporting.requires_saved_ward) {
+    return null;
+  }
+
+  const rows = saved.filter(
+    (row) => row.slug_path === ward.slugPath && row.ward_number === ward.wardNumber,
+  );
+
+  if (rows.length === 0) {
+    return { code: 'not-saved' };
+  }
+
+  const earliest = rows.reduce((oldest, row) =>
+    Date.parse(row.saved_at) < Date.parse(oldest.saved_at) ? row : oldest,
+  );
+
+  const availableFrom = new Date(
+    Date.parse(earliest.saved_at) + reporting.saved_ward_cooldown_hours * 3_600_000,
+  );
+
+  return availableFrom.getTime() <= now.getTime() ? null : { code: 'in-cooldown', availableFrom };
+}
+
+/**
+ * "2026-12-18, 14:30", in the reader's digits — the "[date, time]" §5.5 asks
+ * the cooldown notice to carry.
+ *
+ * Numeric and not a month name, for the same reason the rest of the site
+ * shows relative dates: there is no Bikram Sambat calendar in this project
+ * yet (D-054), and a Gregorian month spelled out in English on a Nepali page
+ * reads worse than digits that are right in both.
+ */
+export function whenAvailable(at: Date, locale: Locale): string {
+  const pad = (value: number): string => String(value).padStart(2, '0');
+  const stamp =
+    `${at.getFullYear()}-${pad(at.getMonth() + 1)}-${pad(at.getDate())}, ` +
+    `${pad(at.getHours())}:${pad(at.getMinutes())}`;
+
+  return formatNumber(stamp, locale);
 }
 
 /* -------------------------------------------------------------------------
@@ -245,6 +338,7 @@ export type Outcome =
   | { kind: 'not-verified' }
   | { kind: 'signed-out' }
   | { kind: 'throttled'; retryAfterSeconds: number; message: string }
+  | { kind: 'out-of-scope'; reason: 'not-saved' | 'in-cooldown'; availableFrom: string | null; message: string }
   | { kind: 'invalid'; errors: Record<string, string>; message: string }
   | { kind: 'refused'; message: string };
 
@@ -265,6 +359,8 @@ export function interpretSubmission(status: number, body: unknown, fallback: str
     message?: unknown;
     errors?: Record<string, string[]>;
     retry_after?: unknown;
+    reason?: unknown;
+    available_from?: unknown;
   };
 
   if (status === 201 && payload.data !== undefined) {
@@ -289,6 +385,21 @@ export function interpretSubmission(status: number, body: unknown, fallback: str
 
   if (type.endsWith('email-not-verified')) {
     return { kind: 'not-verified' };
+  }
+
+  /*
+   * The reporting scope (§12.4 rule 2). The flow should have caught this at
+   * step 1, so reaching it here means the rule changed under the citizen
+   * while they were writing — which is exactly when the screen must not say
+   * "something went wrong".
+   */
+  if (type.endsWith('reporting-scope-restricted')) {
+    return {
+      kind: 'out-of-scope',
+      reason: payload.reason === 'ward_in_cooldown' ? 'in-cooldown' : 'not-saved',
+      availableFrom: typeof payload.available_from === 'string' ? payload.available_from : null,
+      message: detail,
+    };
   }
 
   if (status === 429) {
@@ -348,7 +459,14 @@ export function problemMessage(problem: Problem, copy: Record<string, string>): 
  * saved ward, and without the relationship for one that was picked.
  */
 export function wardLabel(ward: WardChoice, locale: 'ne' | 'en', copy: Record<string, string>): string {
-  const place = fill(copy.wardNumber ?? 'Ward {number}', { number: ward.wardNumber });
+  /*
+   * formatNumber, not the bare number: everywhere else on the site a ward
+   * number in Nepali is written in Devanagari, and this label read "वडा 2"
+   * in the middle of a Nepali sentence until it did too.
+   */
+  const place = fill(copy.wardNumber ?? 'Ward {number}', {
+    number: formatNumber(ward.wardNumber, locale),
+  });
   const where = `${place}, ${named(ward.localLevelName, locale)}`;
 
   if (ward.relationship === undefined) {

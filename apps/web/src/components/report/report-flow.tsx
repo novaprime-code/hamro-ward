@@ -33,6 +33,8 @@ import {
   STEPS,
   stepComplete,
   submitBody,
+  type WardBlock,
+  wardBlock,
   type WardChoice,
 } from '@/lib/report';
 
@@ -178,7 +180,24 @@ export function ReportFlow({
   }, [prefilled, gate.name, chooseWard]);
 
   const limits = form?.limits ?? null;
-  const furthest = limits === null ? 'ward' : furthestStep(draft, limits);
+
+  /*
+   * Whether this municipality's reporting scope allows a report about the
+   * chosen ward (12 §12.4). Decided here, from the rule the form sent and
+   * the saved wards the account already gave us, so step 1 can say no before
+   * anything is written — §12.4 rule 5. The server decides for real; this
+   * only decides what the screen draws, and the submission path handles the
+   * case where the two disagree because the rule changed mid-draft.
+   */
+  const blocked: WardBlock | null = useMemo(
+    () =>
+      draft.ward === null || gate.name !== 'ready'
+        ? null
+        : wardBlock(draft.ward, gate.saved, form?.reporting ?? null),
+    [draft.ward, gate, form],
+  );
+
+  const furthest = limits === null || blocked !== null ? 'ward' : furthestStep(draft, limits);
 
   async function submit(turnstileToken: string | null) {
     const ward = draft.ward;
@@ -209,6 +228,17 @@ export function ReportFlow({
           break;
         case 'signed-out':
           setGate({ name: 'signed-out' });
+          break;
+        case 'out-of-scope':
+          /*
+           * The flow blocks this at step 1, so arriving here means the rule
+           * changed while the citizen was writing. Send them back to the
+           * step that now refuses — with the draft intact, because losing
+           * somebody's words to a setting somebody else changed would be the
+           * worst possible way to enforce it.
+           */
+          setError(copy['scope.changed']);
+          setStep('ward');
           break;
         case 'invalid':
           setFieldErrors(outcome.errors);
@@ -340,6 +370,8 @@ export function ReportFlow({
               saved={gate.saved}
               draft={draft}
               limits={limits}
+              reporting={form?.reporting ?? null}
+              blocked={blocked}
               onChoose={chooseWard}
               onLocation={(location) => setDraft((current) => ({ ...current, location }))}
             />
