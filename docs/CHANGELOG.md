@@ -2,6 +2,85 @@
 
 Project documentation and architecture changes. Newest first.
 
+## 2026-12-16 — Phase Z: the UX spec describes what was built
+
+No code. `docs/09_UX_UI_SPEC.md` rewritten against the application, which it
+had drifted away from badly enough that `14_CURRENT_STATE.md` §7 called it the
+largest documentation gap in the project. It specified a single ink-and-brass
+palette that was replaced by five switchable ones in Phase B, and about a
+third of the screens as they were sketched rather than as they shipped. The
+risk was not untidiness: the next screen gets built from whichever document
+someone opens.
+
+**Decision numbers start at `D-072`.**
+
+### What was wrong
+
+* **§3.1 named six hex values that are in no stylesheet.** The site ships five
+  palettes — `himal`, `sal`, `aaba`, `raat`, `kagaj` — chosen with `HW_THEME`
+  and applied as `data-theme`, with `tokens.css` the only file holding a
+  colour. Dark mode, listed as v1.0, arrived early as `raat`.
+* **§3.2 described `next/font` from Google and a 120 KB font budget.** The
+  fonts are vendored and loaded with `next/font/local`, because the Google
+  loader failed intermittently in CI; a Nepali page pulls about 370 KB of
+  variable-weight Devanagari, an English one 69 KB. Anek's width axis, which
+  the type scale asks for, is not in the vendored file at all.
+* **§3.4 specified Bikram Sambat dates.** `D-054` chose relative dates until
+  there is a BS calendar table, which the project does not have.
+* **§4's route tree was wrong in five places**: no municipality page, a bare
+  `/person/{slug}`, a ward grid for a single pilot, a `/beta` page and an
+  account Settings screen, neither of which exists.
+* **§5.1 and §5.4 described screens that were built differently on purpose** —
+  a searchable municipality picker rather than ward tiles, and an evidence
+  *page* rather than a bottom sheet, because "show me where this came from" is
+  a thing a reader wants to be able to pass on.
+* **§5.5 described five steps and three photographs.** Four steps shipped, and
+  photographs are blocked on the storage decision.
+* **§7's inventory listed components that do not exist** and omitted most of
+  those that do, including the whole staff set.
+* **§9's "How" column claimed four checks that CI does not run**: axe,
+  Lighthouse CI, a JS budget assertion and a font budget check.
+
+### Decided
+
+* **`D-072` — the UX spec describes what is built, and the code wins a tie.**
+  It had been read as a design brief that the application was slowly failing
+  to match, which is how a third of it came to be fiction. It is now written
+  in the present tense for what exists and marked with a version or a blocking
+  task for what does not, with a note at the head saying that a disagreement
+  with the code is a bug in the document. The intent that has not been built
+  is kept, not deleted — Bikram Sambat dates, the "Why this order?" sheet, the
+  Corrections and Flags tabs — because a specification that only describes the
+  present cannot be built from.
+
+### Not resolved, on purpose
+
+* **`09` §6 and `12` §12.3 still disagree about showing the reporter to a
+  moderator.** `09` asked for a display name, a relationship to the ward and
+  an email reveal; `12` says identity is not shown by default, and `D-044`
+  followed `12`. §6 now states the conflict in place and says the code is what
+  ships, rather than quietly deleting either position: it is a privacy
+  decision for the owner, and resolving it by editing the document I happened
+  to have open is exactly the failure mode the conflict was recorded against.
+
+### Fixed on the way
+
+* Nothing in code. Two facts were established by search and are now in
+  `14_CURRENT_STATE.md` §7: the four suspected orphan components in
+  `apps/web/src/components/` have **zero importers**, and the JS budget §9
+  states is in fact met today — 129 kB first load on `/[locale]/report`, the
+  heaviest public route, against 150 kB.
+
+### Verified
+
+* Every claim about colour, type, shape, routes, component names, badge
+  variants, step counts and CI steps was read out of the code or a build, not
+  from memory: `tokens.css`, `fonts.ts`, `globals.css`, the route list, the
+  component tree, `next build`'s route table and `.github/workflows/`.
+* The screens were also driven in a browser during Phase Y, which is where
+  the descriptions of the report flow and the settings screen come from.
+* Documentation only: no test, lint or build was affected.
+
 ## 2026-12-16 — Phase Y: a municipality can narrow who may report
 
 `HW-E30-F02-T03` and `T04` — the reporting scope setting, and the three places
