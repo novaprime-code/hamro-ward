@@ -363,12 +363,6 @@ real geography import has been run — the importer exists, the data does not.
   followed `12` and the screen shows no reporter, because the API sends none.
   `09` now states the conflict in place rather than contradicting the code, but
   the principle is still unresolved and it is a privacy decision for the owner.
-* **Four orphaned components** in `apps/web/src/components/`: flat copies of
-  `beta-banner`, `site-header` and `site-footer` beside the live ones under
-  `layout/`, plus `api-status.tsx`. All four have **zero importers**, confirmed
-  by search. They use the old token vocabulary, where `text-muted` now means a
-  background colour, so they are misleading as well as dead. Deleting them is a
-  small separate change.
 * **No accessibility or performance check runs in CI.** `09` §9 used to list an
   axe step, Lighthouse CI and budget assertions on JS and fonts; none of them
   exist. CI runs lint, types, tests, build and a dependency audit. The JS
@@ -460,7 +454,8 @@ is never printed as words · `D-057` an unknown tracking code answers 200 and
 `D-069` the cooldown runs from the earliest save of that ward ·
 `D-070` the ward page asks after it is served ·
 `D-071` the settings screen names where a value came from ·
-`D-072` the UX spec describes what is built, and the code wins a tie.
+`D-072` the UX spec describes what is built, and the code wins a tie ·
+`D-073` a component that belongs to the layout lives in `layout/`.
 
 Full text and reasoning in `DECISIONS.md` up to `D-016`; from `D-017` on, under
 "Decided" in `CHANGELOG.md`.

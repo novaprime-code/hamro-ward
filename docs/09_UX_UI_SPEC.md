@@ -635,12 +635,11 @@ one.
 | `StaffShell` | the nav, the municipality switcher, and the session-ended state |
 | `ModerationQueue`, `ModerationReview`, `AuditLog`, `SettingsPanel`, `MunicipalityChoice`, `StaffSignIn` | the staff screens of §6 |
 
-**Debt:** `components/` still holds flat copies of `beta-banner`,
-`site-header`, `site-footer` and an `api-status.tsx`, all with **zero
-importers** — the live ones are under `layout/`. They use the old token
-vocabulary, where `text-muted` meant a background colour, so they are not
-merely duplicates but misleading ones. Deleting them is a small, separate
-change.
+`components/` holds exactly one component that is not in a subdirectory,
+`not-found-body.tsx`. Flat copies of `beta-banner`, `site-header` and
+`site-footer`, and an `api-status.tsx`, used to sit beside it; they had no
+importers and were written against the rejected palette, so they were deleted
+(`D-073`). A component that belongs to the layout goes in `layout/`.
 
 **Provenance badge icons and labels** (Nepali labels are drafts for review):
 

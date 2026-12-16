@@ -4,13 +4,18 @@ Project documentation and architecture changes. Newest first.
 
 ## 2026-12-16 — Phase Z: the UX spec describes what was built
 
-No code. `docs/09_UX_UI_SPEC.md` rewritten against the application, which it
+`docs/09_UX_UI_SPEC.md` rewritten against the application, which it
 had drifted away from badly enough that `14_CURRENT_STATE.md` §7 called it the
 largest documentation gap in the project. It specified a single ink-and-brass
 palette that was replaced by five switchable ones in Phase B, and about a
 third of the screens as they were sketched rather than as they shipped. The
 risk was not untidiness: the next screen gets built from whichever document
 someone opens.
+
+The rewrite also found four dead components, and they are deleted here — the
+one code change in the batch, and the reason it is in this batch rather than
+the next is that the search which proved them dead was the search that wrote
+§7.
 
 **Decision numbers start at `D-072`.**
 
@@ -53,6 +58,15 @@ someone opens.
   Corrections and Flags tabs — because a specification that only describes the
   present cannot be built from.
 
+* **`D-073` — a component that belongs to the layout lives in `layout/`.**
+  `apps/web/src/components/` held flat copies of `beta-banner`, `site-header`
+  and `site-footer` beside the live ones under `layout/`, plus an
+  `api-status.tsx` whose own docblock said to remove it once real ward data
+  rendered. All four are deleted. The rule that replaces them is a location,
+  not a convention to remember: the only component left directly in
+  `components/` is `not-found-body.tsx`, so a second copy of a layout
+  component now has nowhere to hide.
+
 ### Not resolved, on purpose
 
 * **`09` §6 and `12` §12.3 still disagree about showing the reporter to a
@@ -65,11 +79,21 @@ someone opens.
 
 ### Fixed on the way
 
-* Nothing in code. Two facts were established by search and are now in
-  `14_CURRENT_STATE.md` §7: the four suspected orphan components in
-  `apps/web/src/components/` have **zero importers**, and the JS budget §9
-  states is in fact met today — 129 kB first load on `/[locale]/report`, the
-  heaviest public route, against 150 kB.
+* **Four dead components deleted** — `api-status.tsx`, `beta-banner.tsx`,
+  `site-header.tsx` and `site-footer.tsx`, directly in
+  `apps/web/src/components/`. Zero importers, confirmed by searching the whole
+  repository for the names and the paths, not only for the imports. They were
+  also broken: they style themselves with `border-rule`, `text-brass-ink`,
+  `text-slate`, `var(--color-brass)`, `var(--color-state-verified)` and
+  `var(--color-danger)`, and **no stylesheet defines any of those** — they are
+  the rejected ink-and-brass palette, which Phase B replaced. Wiring one up
+  would have rendered it unstyled. The live `beta-banner`, `site-header` and
+  `site-footer` under `layout/` are untouched and are the ones the layout
+  imports; `api-status.tsx` had no live counterpart, being a development aid
+  whose docblock said to remove it once `HW-E08-F01-T02` landed, which it has.
+* The JS budget §9 states is in fact met today — 129 kB first load on
+  `/[locale]/report`, the heaviest public route, against 150 kB. Established
+  by search and now in `14_CURRENT_STATE.md` §7.
 
 ### Verified
 
@@ -79,7 +103,9 @@ someone opens.
   component tree, `next build`'s route table and `.github/workflows/`.
 * The screens were also driven in a browser during Phase Y, which is where
   the descriptions of the report flow and the settings screen come from.
-* Documentation only: no test, lint or build was affected.
+* The deletion was checked rather than assumed: `tsc --noEmit`, `next lint`,
+  the test suite and `next build` were all run after it, and the build's route
+  table is unchanged, which is what a genuinely unreferenced file looks like.
 
 ## 2026-12-16 — Phase Y: a municipality can narrow who may report
 
