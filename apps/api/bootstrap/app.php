@@ -6,7 +6,6 @@ use App\Modules\Staff\Http\Middleware\AuthenticateForHost;
 use App\Modules\Staff\Http\Middleware\ConfigureAuthForHost;
 use App\Modules\Staff\Http\Middleware\EnsureAdminHost;
 use App\Modules\Support\Http\Problem;
-use App\Modules\Support\TrustedProxies;
 use Illuminate\Auth\AuthenticationException;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
@@ -44,28 +43,23 @@ return Application::configure(basePath: dirname(__DIR__))
         $middleware->append(EnsureAdminHost::class);
 
         /*
-         * Which callers may set X-Forwarded-*, and therefore decide what
-         * $request->ip() returns (config/security.php).
+         * Which headers a trusted caller may set. WHICH callers are trusted
+         * is not decided here: see SecurityServiceProvider, which reads
+         * security.trusted_proxies once the configuration exists.
          *
-         * This was trustProxies(at: '*'). That is harmless exactly as long as
-         * nothing in the application reads the client address — and rate
-         * limiting reads it, the audit log will read it, and issue reports
-         * will record it against a citizen's submission (docs/12 §12). Under
-         * '*', every one of those values is chosen by whoever is being
-         * identified by it.
+         * It cannot be decided here, and that was a real bug. This closure
+         * runs from afterResolving(HttpKernel::class) — before Laravel
+         * bootstraps and loads the .env file — so the env('TRUSTED_PROXIES')
+         * that used to stand here always returned null and the hardcoded
+         * default always won, whatever the operator had configured.
          *
-         * env() rather than config(): this closure runs while the HTTP kernel
-         * is being built, and the configuration repository is not something to
-         * depend on at that point. The setting is documented in
-         * config/security.php with the rest of the edge configuration, and the
-         * default is repeated there.
-         *
-         * AWS_ELB is left out of the header set. There is no load balancer
-         * anywhere in this deployment, and a header that cannot legitimately
-         * arrive is only something to forge.
+         * The header mask is a constant, so setting it at this point is
+         * safe. X-Forwarded-For decides what $request->ip() returns, which
+         * rate limiting, the audit log and a citizen's report all record;
+         * X-Forwarded-Host decides whether a request is on the admin host,
+         * and therefore which guard can sign in.
          */
         $middleware->trustProxies(
-            at: TrustedProxies::from(env('TRUSTED_PROXIES', '10.0.0.0/8,172.16.0.0/12,192.168.0.0/16')),
             headers: Request::HEADER_X_FORWARDED_FOR
                 | Request::HEADER_X_FORWARDED_HOST
                 | Request::HEADER_X_FORWARDED_PORT

@@ -5,13 +5,18 @@ declare(strict_types=1);
 namespace App\Modules\Support\Providers;
 
 use App\Modules\Support\InternalClients;
+use App\Modules\Support\TrustedProxies;
 use Illuminate\Cache\RateLimiting\Limit;
+use Illuminate\Http\Middleware\TrustProxies;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\ServiceProvider;
 
 /**
- * Named rate limiters for the API (config/security.php).
+ * The edge: which callers are trusted to speak for someone else, and how
+ * often anyone may ask (config/security.php).
+ *
+ * Named rate limiters for the API.
  *
  * One limiter, two ceilings. Which one a request gets depends on whether it
  * came from the application's own web tier or from somewhere else:
@@ -35,6 +40,8 @@ final class SecurityServiceProvider extends ServiceProvider
 {
     public function boot(): void
     {
+        $this->trustTheConfiguredProxies();
+
         RateLimiter::for('public-read', function (Request $request): Limit {
             $address = $request->ip();
 
@@ -52,5 +59,30 @@ final class SecurityServiceProvider extends ServiceProvider
              */
             return Limit::perMinute($perMinute)->by($address ?? 'unknown:'.$request->fingerprint());
         });
+    }
+
+    /**
+     * Who may set X-Forwarded-* — read from the configuration, here, rather
+     * than in bootstrap/app.php.
+     *
+     * bootstrap/app.php used to pass this to trustProxies() as
+     * env('TRUSTED_PROXIES', <private ranges>). That closure runs from
+     * afterResolving(HttpKernel::class), which happens BEFORE Laravel
+     * bootstraps and loads the .env file, so env() always returned null and
+     * the hardcoded default always won. The setting documented in
+     * config/security.php and shipped in .env.example did nothing at all: a
+     * stack that narrowed it still trusted every private range, and one that
+     * needed a proxy outside those ranges could not name it.
+     *
+     * A provider's boot() runs after the configuration is loaded and before
+     * any middleware handles a request, and TrustProxies::at() is the
+     * framework's own setter for exactly this, so the value the operator set
+     * is the value in force. The header mask stays in bootstrap/app.php: it
+     * is a constant, and a constant is safe to set while the kernel is being
+     * built.
+     */
+    private function trustTheConfiguredProxies(): void
+    {
+        TrustProxies::at(TrustedProxies::from(config()->string('security.trusted_proxies')));
     }
 }

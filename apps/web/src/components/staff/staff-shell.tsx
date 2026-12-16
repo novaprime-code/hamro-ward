@@ -147,6 +147,18 @@ export function StaffShell({
               Audit log
             </Link>
           )}
+          {/*
+            Settings are readable by any role — "reporting is paused here"
+            explains an empty queue — and changeable only by an operator
+            admin, which the screen itself says rather than the nav hiding
+            the link and leaving a moderator to wonder.
+          */}
+          <Link
+            href={tenantKey === null ? '/settings' : `/settings/${tenantKey}`}
+            className="underline-offset-4 hover:underline"
+          >
+            Settings
+          </Link>
           <span className="ml-auto text-muted-foreground">{me.name}</span>
         </nav>
         <div className="flex flex-wrap items-baseline gap-3">

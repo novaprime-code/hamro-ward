@@ -30,7 +30,20 @@ use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
  *     check them (IssueSubmissionController). A frontend holding its own copy
  *     of the fourteen would offer a category this municipality had
  *     deactivated, and the citizen would find out at step 4.
- *  3. **Within what bounds?** The lengths §5.5 asks live counters to show.
+ *  3. **Whose problems are these?** The reporting scope and its cooldown
+ *     (FR-ACC-09, §12.4). A municipality that accepts reports only about
+ *     saved wards has to say so in step 1, before a citizen picks a ward they
+ *     will not be allowed to report about — rule 5 of §12.4 is explicit that
+ *     the restriction is shown before anybody starts writing.
+ *
+ *     The rule is sent, not the verdict: whether THIS citizen may report
+ *     about THIS ward is a question about their saved wards, which the client
+ *     already holds from `/api/v1/me/wards` with the date each was saved. The
+ *     endpoint is unauthenticated, and answering a per-account question on it
+ *     would mean either a per-citizen answer on a route with no session or a
+ *     way to probe whether a given account has saved a given ward.
+ *
+ *  4. **Within what bounds?** The lengths §5.5 asks live counters to show.
  *     They are the database's CHECK constraints and the request rules; a third
  *     copy in TypeScript is a third thing to forget to change, and the one
  *     that would disagree is the one the citizen sees.
@@ -74,6 +87,7 @@ final class IssueFormController
         }
 
         $paused = $settings->submissionsPaused();
+        $scope = $settings->reportingScope();
 
         /** @var AdminUnit $central */
         $central = $request->attributes->get('localLevel');
@@ -100,6 +114,17 @@ final class IssueFormController
                     'type' => $central->local_level_type?->value,
                 ],
                 'submissions_paused' => $paused,
+                /*
+                 * The municipality's rule, not this citizen's standing under
+                 * it. `saved_ward_cooldown_hours` is sent whatever the scope
+                 * is, so a client need not re-ask when the scope changes
+                 * under it, and it is meaningless under `any_ward` anyway.
+                 */
+                'reporting' => [
+                    'scope' => $scope->value,
+                    'requires_saved_ward' => $scope->requiresSavedWard(),
+                    'saved_ward_cooldown_hours' => $settings->savedWardCooldownHours(),
+                ],
                 // What the receipt is allowed to promise (09 §5.5), from the
                 // same config the receipt copy reads.
                 'review_hours' => $settings->reviewHours(),

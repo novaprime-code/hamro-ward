@@ -195,14 +195,18 @@ const CENTRAL_ROUTES = [
     'api.v1.staff.recusals.mine.store',
     'api.v1.staff.recusals.store',
     /*
-     * Settings are reached by tenant key, not by a public slug path, so
-     * neither route runs ResolveTenant — pausing a municipality must not
+     * Settings are reached by tenant key, not by a public slug path, so none
+     * of these routes runs ResolveTenant — pausing a municipality must not
      * depend on it being published and reachable. ChangeSetting opens the
      * tenant itself to write the row, which SubmissionKillSwitchTest proves
-     * lands in that municipality's database and in no other.
+     * lands in that municipality's database and in no other, and the tenant
+     * read opens it itself for the same reason (ReportingScopeTest asserts
+     * that one municipality's override is invisible from the other's).
      */
+    'api.v1.staff.settings.index',
     'api.v1.staff.settings.platform',
     'api.v1.staff.settings.tenant',
+    'api.v1.staff.settings.tenant.index',
 ];
 
 /**

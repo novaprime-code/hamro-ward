@@ -21,6 +21,11 @@ use App\Modules\Tenancy\TenantManager;
  *
  * `value()` resolves the override; `paused()` is the kill switch, which does
  * NOT resolve it — see below.
+ *
+ * Every read goes through SettingKey::cast, so a caller gets the type the
+ * setting is defined to hold — a bool, an int, a ReportingScope — and never
+ * the raw jsonb. The typed faces onto this live in each module (IssueSettings),
+ * which is where `mixed` stops.
  */
 final class Settings
 {
@@ -29,7 +34,7 @@ final class Settings
     /**
      * Platform value only: the default a municipality overrides.
      */
-    public function platform(SettingKey $key): bool
+    public function platform(SettingKey $key): mixed
     {
         $row = PlatformSetting::query()->whereKey($key->value)->first();
 
@@ -41,7 +46,7 @@ final class Settings
      * when it has set none — or when no tenant is open at all, which is the
      * normal state on a central request.
      */
-    public function tenantOverride(SettingKey $key): ?bool
+    public function tenantOverride(SettingKey $key): mixed
     {
         if (! $key->isTenantOverridable() || ! $this->tenancy->initialized()) {
             return null;
@@ -56,7 +61,7 @@ final class Settings
      * The effective value of a setting: the open municipality's override if
      * it has one, otherwise the platform default (§12.4).
      */
-    public function value(SettingKey $key): bool
+    public function value(SettingKey $key): mixed
     {
         return $this->tenantOverride($key) ?? $this->platform($key);
     }
@@ -75,6 +80,6 @@ final class Settings
      */
     public function paused(SettingKey $key): bool
     {
-        return $this->platform($key) || $this->tenantOverride($key) === true;
+        return $this->platform($key) === true || $this->tenantOverride($key) === true;
     }
 }

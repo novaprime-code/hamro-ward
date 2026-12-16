@@ -256,8 +256,15 @@ Route::middleware(['auth:sanctum', 'auth.host'])->prefix('staff')->group(functio
      * municipality does not depend on it being published and reachable.
      * ChangeSetting opens the tenant itself to write the row.
      */
+    Route::get('/settings', [SettingsController::class, 'indexPlatform'])
+        ->name('api.v1.staff.settings.index');
+
     Route::put('/settings/{key}', [SettingsController::class, 'platform'])
         ->name('api.v1.staff.settings.platform');
+
+    Route::get('/tenants/{tenant_key}/settings', [SettingsController::class, 'indexTenant'])
+        ->where('tenant_key', '[0-9a-f]{8}')
+        ->name('api.v1.staff.settings.tenant.index');
 
     Route::put('/tenants/{tenant_key}/settings/{key}', [SettingsController::class, 'tenant'])
         ->where('tenant_key', '[0-9a-f]{8}')

@@ -3,6 +3,7 @@ import { notFound } from 'next/navigation';
 
 import { CoverageLine } from '@/components/civic/coverage-line';
 import { IssueList } from '@/components/civic/issue-list';
+import { ReportAvailability } from '@/components/civic/report-availability';
 import { SeatList } from '@/components/civic/seat-list';
 import { ShareButton } from '@/components/civic/share-button';
 import { StateNotice } from '@/components/civic/state-notice';
@@ -254,12 +255,23 @@ export default async function WardPage({ params }: { params: Promise<PageParams>
         public page depend on who is reading it. The flow itself does the
         gating, and says why.
 
+        What IS said here is what is true of the municipality — paused, or
+        saved wards only (12 §12.4 rule 5) — which depends on nobody. It is
+        fetched in the browser because this page is cached and a setting
+        change revalidates nothing.
+
         The ward is handed over in the query string so step 1 arrives
         prefilled.
       */}
       <section className="space-y-2 rounded-control border border-border bg-muted p-4">
         <h2 className="font-display text-[19px] font-semibold">{t('ward.reportIssue')}</h2>
         <p className="text-[15px] text-muted-foreground">{t('ward.reportIssueHelp')}</p>
+        <ReportAvailability
+          slugPath={place.slug_path}
+          wardNumber={data.ward_number}
+          paused={t('ward.reportPaused')}
+          savedWardsOnly={t('ward.reportSavedWardsOnly')}
+        />
         <Link
           className="inline-flex h-12 items-center justify-center rounded-control bg-primary px-4 font-medium text-primary-foreground"
           href={`/${locale}/report?at=${place.slug_path}&ward=${data.ward_number}`}

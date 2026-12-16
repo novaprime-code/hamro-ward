@@ -20,6 +20,8 @@ use App\Modules\Issues\Settings\IssueSettings;
 use App\Modules\Issues\Support\IssuePublicId;
 use App\Modules\Issues\Support\IssueRateLimits;
 use App\Modules\Issues\Support\ReporterRelationshipSnapshot;
+use App\Modules\Issues\Support\ReportingScopeDecision;
+use App\Modules\Issues\Support\ReportingScopeGate;
 use App\Modules\Moderation\Actions\EnqueueModerationItem;
 use App\Modules\Moderation\Enums\ModerationSubject;
 use App\Modules\Publishing\Jobs\DispatchTenantOutbox;
@@ -41,10 +43,11 @@ use LogicException;
  *
  * The order of the checks is deliberate and is the order of their cost to the
  * person: the kill switch and the account's own state are free and refuse
- * before anything is read; the ward lookup is next; the limits last, because
- * a limit refusal spends the citizen's patience on a report they had already
- * written, and refusing it earlier for a reason that was true all along would
- * be worse.
+ * before anything is read; the ward lookup is next; the reporting scope after
+ * that, because it is the last refusal a citizen can do something about; the
+ * limits last, because a limit refusal spends the citizen's patience on a
+ * report they had already written, and refusing it earlier for a reason that
+ * was true all along would be worse.
  *
  * ONE TRANSACTION, in the tenant database, writes five things:
  *   the report, pending;
@@ -71,6 +74,7 @@ final class SubmitIssue
         private readonly IssueSettings $settings,
         private readonly IssueRateLimits $limits,
         private readonly ReporterRelationshipSnapshot $relationship,
+        private readonly ReportingScopeGate $scope,
         private readonly EnqueueModerationItem $enqueue,
         private readonly RecordOutboxEvent $outbox,
         private readonly RecordAuditEvent $audit,
@@ -109,6 +113,8 @@ final class SubmitIssue
             throw SubmissionRefused::emailNotVerified();
         }
 
+        $this->assertWithinReportingScope($user, $ward->id);
+
         $this->limits->assertWithinLimits($user, $ward->id, $fingerprint);
 
         $relationship = $this->relationship->for($user, $tenant, $ward);
@@ -140,6 +146,50 @@ final class SubmitIssue
         DispatchTenantOutbox::dispatch($tenant->id);
 
         return $issue;
+    }
+
+    /**
+     * The municipality's reporting scope (FR-ACC-09, D-012, docs/12 §12.4).
+     *
+     * Checked HERE rather than in the controller, with the other reasons a
+     * report may not exist, so that a second entry point cannot skip it — and
+     * read from the municipality's own settings rather than from anything
+     * central has cached, because this is the answer that decides.
+     *
+     * A scope change never touches reports already filed (§12.4 rule 4):
+     * nothing in this method reads or writes an existing report, and
+     * narrowing the scope narrows only what may be added from now on.
+     *
+     * @throws SubmissionRefused
+     */
+    private function assertWithinReportingScope(User $user, string $wardId): void
+    {
+        $decision = $this->scope->decide(
+            $user,
+            $wardId,
+            $this->settings->reportingScope(),
+            $this->settings->savedWardCooldownHours(),
+        );
+
+        if ($decision->allowed) {
+            return;
+        }
+
+        $availableFrom = $decision->availableFrom?->toIso8601String();
+
+        /*
+         * The two sentences differ in what they ask of the citizen: save the
+         * ward, or wait. The date is in the body as well as in the sentence,
+         * so a screen can render it in the reader's own language rather than
+         * parsing an English one back out of prose.
+         */
+        throw SubmissionRefused::reportingScopeRestricted(
+            reason: (string) $decision->reason,
+            availableFrom: $availableFrom,
+            detail: $decision->reason === ReportingScopeDecision::NOT_SAVED
+                ? 'This municipality accepts reports only about wards saved to your account. Add this ward to My wards and try again.'
+                : "This ward was added to your account too recently. Reports about it can be sent from {$availableFrom}.",
+        );
     }
 
     /**
