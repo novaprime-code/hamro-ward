@@ -22,6 +22,7 @@ use App\Modules\Issues\Support\IssueRateLimits;
 use App\Modules\Issues\Support\ReporterRelationshipSnapshot;
 use App\Modules\Moderation\Actions\EnqueueModerationItem;
 use App\Modules\Moderation\Enums\ModerationSubject;
+use App\Modules\Publishing\Jobs\DispatchTenantOutbox;
 use App\Modules\Tenancy\Actions\RecordOutboxEvent;
 use App\Modules\Tenancy\Models\Tenant;
 use Illuminate\Database\QueryException;
@@ -121,6 +122,22 @@ final class SubmitIssue
          * that rolled back must not cost the citizen an hour.
          */
         $this->limits->record($user, $fingerprint);
+
+        /*
+         * Drain this municipality's outbox now, after the commit and never
+         * before (the importer does the same, for the same reason: a drain
+         * queued inside the transaction could run before the events it is
+         * meant to read exist).
+         *
+         * Why not leave it to the scheduler, which runs every minute anyway:
+         * the receipt this submission produces offers "See my reports"
+         * (docs/09 §5.5), and that list is built from the central index the
+         * drain writes. Waiting for the next tick would mean a citizen taps
+         * the button the product just gave them and does not find the report
+         * they just filed. The job is unique per municipality, so a burst of
+         * reports queues one drain, not one each.
+         */
+        DispatchTenantOutbox::dispatch($tenant->id);
 
         return $issue;
     }

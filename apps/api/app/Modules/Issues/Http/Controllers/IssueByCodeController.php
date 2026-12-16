@@ -4,20 +4,16 @@ declare(strict_types=1);
 
 namespace App\Modules\Issues\Http\Controllers;
 
-use App\Modules\Geography\Enums\AdminLevel;
-use App\Modules\Geography\Models\AdminUnit;
 use App\Modules\Geography\Models\TenantAdminUnit;
 use App\Modules\Geography\Support\LocalLevelPath;
 use App\Modules\Issues\Http\Resources\PublicIssueResource;
 use App\Modules\Issues\Queries\ApprovedIssues;
 use App\Modules\Issues\Support\IssuePublicId;
-use App\Modules\Tenancy\Models\Tenant;
-use App\Modules\Tenancy\Support\TenantSchema;
+use App\Modules\Issues\Support\TrackingCodeTenant;
 use App\Modules\Tenancy\TenantManager;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
-use Symfony\Component\HttpKernel\Exception\ServiceUnavailableHttpException;
 
 /**
  * One approved report, found by its tracking code alone (`HW-E11-F02-T03`;
@@ -36,71 +32,29 @@ use Symfony\Component\HttpKernel\Exception\ServiceUnavailableHttpException;
  * project is built for (docs/09 §17), to tell the caller something the first
  * answer already knew.
  *
- * The refusals mirror ResolveTenant deliberately, because a code is just
- * another way of naming a municipality:
- *
- *  - a malformed code, an unknown prefix, an unpublished municipality, or no
- *    approved report with that code → 404, all of them indistinguishable. A
- *    "this code exists but is not approved yet" would tell anyone holding a
- *    code that a report was made and is still being looked at.
- *  - a municipality in maintenance, or on a schema this code was not written
- *    against → 503 with Retry-After, because it genuinely does exist.
+ * The refusals are TrackingCodeTenant's, which mirror ResolveTenant: a
+ * malformed code, an unknown prefix or an unpublished municipality is a 404,
+ * and so is a code with no approved report behind it — all indistinguishable,
+ * because "this code exists but is not approved yet" would tell anyone holding
+ * a code that a report was made and is still being looked at.
  */
 final class IssueByCodeController
 {
     public function __construct(private readonly TenantManager $tenancy) {}
 
-    /**
-     * The newest tenant migration this deployment ships, read from disk once
-     * per process — the same memoisation ResolveTenant does, for the same
-     * reason: the set of migration files only changes with a new image.
-     */
-    private static function expectedSchema(): ?string
-    {
-        static $expected = false;
-
-        if ($expected === false) {
-            $expected = TenantSchema::expectedVersion();
-        }
-
-        return $expected;
-    }
-
     public function __invoke(Request $request, ApprovedIssues $approved): JsonResponse
     {
         $publicId = IssuePublicId::normalise((string) $request->route('public_id'));
-        $prefix = $publicId === null ? null : IssuePublicId::tenantPrefix($publicId);
 
-        if ($publicId === null || $prefix === null) {
+        if ($publicId === null) {
             throw new NotFoundHttpException('That is not a tracking code.');
         }
 
-        $tenant = Tenant::query()
-            ->whereRaw('left(tenant_key, 4) = ?', [$prefix])
-            ->first();
-
-        if ($tenant === null) {
-            throw new NotFoundHttpException('No report with that code.');
-        }
-
-        // Published, current, and a local level — the same three questions
-        // ResolveTenant asks of a path, asked here of a tenant row.
-        $localLevel = AdminUnit::query()
-            ->publiclyVisible()
-            ->where('level', AdminLevel::LocalLevel->value)
-            ->whereKey($tenant->admin_unit_id)
-            ->first();
-
-        if ($localLevel === null) {
-            throw new NotFoundHttpException('No report with that code.');
-        }
-
-        if (! $tenant->isActive() || $tenant->schema_version !== self::expectedSchema()) {
-            throw new ServiceUnavailableHttpException(
-                300,
-                'This municipality is temporarily unavailable while its data is being updated.',
-            );
-        }
+        [$tenant, $localLevel] = TrackingCodeTenant::for(
+            $publicId,
+            mustBePublished: true,
+            notFound: 'No report with that code.',
+        );
 
         $slugPath = LocalLevelPath::of($localLevel);
 

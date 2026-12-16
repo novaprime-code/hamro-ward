@@ -2,6 +2,138 @@
 
 Project documentation and architecture changes. Newest first.
 
+## 2026-12-15 — Phase X: a citizen can see what they have reported
+
+`HW-E30-F03-T01` and `T02` — the endpoints behind My reports, and the two
+screens that draw them. A report filed in Phase W could be followed only by
+its tracking code, written on a receipt a person had to keep. It can now be
+found by the account that filed it.
+
+**Decision numbers start at `D-059`.**
+
+### The index central keeps (`docs/12` §14)
+
+One account can report in several municipalities, and looping over tenant
+databases inside a request handler is prohibited outright (`docs/12` §4.4). So
+central holds `user_issue_index`: one row per report that names a reporter,
+written by the outbox drain, carrying the code, the ward, the title, the
+language and the two states.
+
+It is a **cache**, not a truth. The municipality's own `issues` row is the
+record; nothing here authorises anything; losing the whole table costs a
+reindex and nothing else. `hw:issues:reindex [--tenant=]` rebuilds it from the
+tenant databases, chunked, and reports what it read per municipality.
+
+`DispatchTenantOutbox` now applies three event types to it —
+`issue.submitted`, `moderation.decided` and `issue.lifecycle.changed` —
+applying the event and recording it in the same central transaction, as the
+rest of the drain already did.
+
+### Two endpoints, two sources
+
+* `GET /api/v1/me/issues` reads central and opens no municipality at all. One
+  query, 25 to a page, newest activity first.
+* `GET /api/v1/me/issues/{code}` opens the one municipality the code names and
+  checks `reporter_user_id` **there**, in the database that maintains it.
+
+Both are `private, no-store`. A list of what one person has reported is as
+identifying as a list of where they live.
+
+### The screens
+
+`/{locale}/account/reports` groups a person's reports under the municipality
+they were filed in, each row carrying its state in an icon and a word.
+`/{locale}/account/reports/{code}` shows one in full: what was written, the
+place if one was given, the timeline, the code itself, and — if it was refused
+— why. Both are `noindex`, and both are in the account menu, which now lists
+My reports above My wards. The receipt's "See my reports" button is back.
+
+### Decided
+
+* **`D-059` — the list is central's to answer, the detail is the
+  municipality's.** Central can say *which* reports are a person's in one
+  query; it must not be what decides whether they may read one. A stale index
+  row — written before a retention purge unlinked a reporter, say — would
+  otherwise hand a report to somebody the municipality no longer links to it.
+  So the ownership check runs in the tenant database, against the column the
+  tenant maintains, as a strict comparison of two ids and nothing cleverer.
+* **`D-060` — the index copies the title in, against the grain of `D-014`.**
+  Postgres cannot join across databases, and a list of codes is not a list of
+  reports: without the title the screen would have to open every municipality
+  a person has reported in to draw one page. The duplication is the price of
+  §4.4, it is stated in the migration, and the reindex command is what makes a
+  wrong copy a chore rather than an incident.
+* **`D-061` — your own report does not need its municipality to be publicly
+  listed.** The public tracking code requires a published municipality; this
+  endpoint does not, and neither does it require the ward to still be
+  published. A restructure that unlists a municipality would otherwise take
+  reporters' own words away from them, which is a worse answer than showing
+  somebody what they themselves wrote.
+* **`D-062` — a refusal shows the reason, never the moderator's note.** The
+  note is written for the next moderator (`D-044` keeps the reporter out of
+  that screen; this keeps that screen out of the reporter's). The resource
+  reads the latest `reject` or `archive` decision — a confirmation carries no
+  reason — and sends the reason code alone. The screen always says *something*,
+  falling back to "no reason was recorded" rather than an empty panel.
+* **`D-063` — every failure on the detail endpoint is the same 404.** An
+  unknown code, a well-formed code nobody used, and a report somebody else
+  filed are indistinguishable. Telling them apart would make this endpoint a
+  way of asking "did anyone report this, and was it them?" of any code.
+* **`D-064` — Nepali relative times do not trust `Intl`.** `i18n/config.ts`
+  already declines to trust it for Devanagari numerals; `relativeTime` now
+  checks `supportedLocalesOf` and falls back to a small Nepali table when the
+  engine has no `ne` data. Node has it, browsers do not always.
+* **`D-065` — submitting a report drains that municipality's outbox.** After
+  the commit, not inside it, and the job is unique per municipality, so a busy
+  minute queues one drain and not a hundred. Waiting for the scheduler would
+  mean a receipt whose "See my reports" button leads to a list without the
+  report just filed.
+
+### Fixed on the way
+
+* **`issue.lifecycle.changed` had no case in the drain at all**, since Phase U
+  introduced it. It stayed pending for ever, logged a warning on every pass,
+  and never counted towards the revalidation signal — so a report marked
+  resolved left its ward page saying otherwise until something else happened
+  to drain. It has one now, and the comment says what it is for.
+* **Nepali relative times rendered in English on the account screens.** This
+  machine's Chromium answers `[]` to
+  `Intl.RelativeTimeFormat.supportedLocalesOf(['ne'])`; Node has the data,
+  which is why the server-rendered pages and the existing test were fine and
+  only the client-rendered screens showed it. Found in a browser, not by a
+  test — the test could not have failed.
+* **The receipt's "See my reports" button led to a list without the report**
+  until `SubmitIssue` was made to dispatch the drain. Also found in a browser.
+* **`IssueByCodeController` was two things.** The code-to-municipality
+  resolution — the prefix lookup, the schema check, the 404 and 503 rules —
+  moved to `IssuePublicId`'s neighbour `TrackingCodeTenant`, which both the
+  public read and this one now call with one flag between them.
+
+### Not in this batch
+
+* **Account deletion** (`HW-E30-F03-T03`): re-authentication, withdrawing
+  pending reports, unlinking the reporter in every municipality through the
+  outbox, and the JSON export. It depends on `HW-E30-F02-T01`.
+* **The privacy notice and About copy** (`HW-E30-F03-T04`): prose, `oper`-owned.
+* **Photographs**, still: the detail screen says so in the same words the
+  report form and the public issue page use.
+* **`HW-E14-F03`**, the moderation guidelines: prose, `oper`-owned.
+
+### Verified
+
+* 536 API tests, 3480 assertions. `pint` clean, `phpstan` clean.
+* 154 web tests; `tsc`, `next lint` and `next build` clean. The list page is
+  3.14 kB (123 kB first load), the detail page 5.28 kB.
+* A query-count test pins the list at a fixed cost for six rows and three, so
+  an N+1 reintroduced in the resource fails rather than slows.
+* **Driven in a browser against a seeded municipality**, which is how both
+  browser-only bugs above were found: the list grouped under two
+  municipalities, the pending, refused and resolved detail screens in both
+  languages, the moderator's note absent from the refused one, an unknown
+  code, the empty state, the signed-out state and its `?next=` link, "See the
+  public page" resolving to the published report, and a real submission whose
+  receipt button leads to a list that holds it.
+
 ## 2026-12-15 — Phase W: a citizen can report a problem, and anyone can read it
 
 `HW-E11-F02` is complete — the report flow (`T01`), the receipt and the paused
@@ -154,6 +286,7 @@ a message rather than back through this tab.
   two pages, and a page past the end. And the sign-in round trip: the gate's
   link carries the ward, signing in lands back on step 1 with it still
   chosen, and `?next=https://evil.example` goes nowhere.
+
 ## 2026-12-14 — Phase V: the screens a moderator works in
 
 ### The moderation screens (`HW-E14-F02`)

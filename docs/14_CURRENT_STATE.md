@@ -1,6 +1,6 @@
 # Current state
 
-**As of:** 2026-12-14
+**As of:** 2026-12-15
 **Purpose:** what actually exists and runs today, so work can resume without
 rereading the history. Updated whenever the answer to "what is deployed?"
 changes.
@@ -22,9 +22,11 @@ confirmation — the staff API serves that queue, its decisions, a report's
 timeline and the municipality's audit trail, and three screens on the admin
 host draw them. So the whole path now runs through people: a citizen reports
 a problem, a moderator publishes it, and it appears at its own tracking code
-and in its ward's list, with no `curl` anywhere in the chain. There is still
-no real data, no staff dashboard, no photographs on a report, and no
-production environment.
+and in its ward's list, with no `curl` anywhere in the chain — and the citizen
+who filed it can see it in their own account, in every municipality they have
+reported in, including while it is still waiting. There is still no real data,
+no staff dashboard, no photographs on a report, and no production
+environment.
 
 ---
 
@@ -267,6 +269,17 @@ text as written, the place if one was given, the public status timeline and a
 its path, because the code's first four characters name one. A ward page shows
 its three newest reports; `…/{n}/issues` pages through the rest.
 
+**My reports** (`HW-E30-F03-T01`/`T02`, Phase X) — `GET /api/v1/me/issues` and
+`…/{code}`, and the two screens at `/{locale}/account/reports`. The list reads
+a central index, `user_issue_index` (`docs/12` §14), which the outbox drain
+maintains from `issue.submitted`, `moderation.decided` and
+`issue.lifecycle.changed`: one query however many municipalities a person has
+reported in, since looping over tenant databases in a request handler is
+prohibited (§4.4). The index is a cache — `hw:issues:reindex` rebuilds it — so
+the detail endpoint opens the municipality the code names and checks
+`reporter_user_id` there. A citizen sees their report while it waits, and the
+reason if it was refused, but never the moderator's note.
+
 ---
 
 ## 4. The demonstration data
@@ -304,8 +317,9 @@ that are all that remains of `HW-E14`); photographs on a report
 (`HW-E12-F01-T01`, waiting on the storage decision), which is now the only
 unbuilt part of `09` §5.5 other than the greyed cooldown wards
 (`HW-E30-F02-T04`); the map and the filters on a ward's report list, both
-v0.3; the rest of the account area — My reports and Settings
-(`HW-E30-F03`, `HW-E30-F01` settings) — the staff dashboard
+v0.3; the rest of the account area — account deletion and the data export
+(`HW-E30-F03-T03`, waiting on `HW-E30-F02-T01`) and Settings
+(`HW-E30-F01`) — the staff dashboard
 (`HW-E13-F03`), promises, the election module, the AI assistant, Cloudflare
 cache purge alongside revalidation, and a command to publish a place. Also: no
 real geography import has been run — the importer exists, the data does not.
@@ -358,26 +372,27 @@ The demonstration data is the test data until the owner decides otherwise
 (`D-030`), so work continues on v0.2 against it. `HW-E14` now needs only its
 two operations documents (`HW-E14-F03`), which are the owner's to write; the
 code of the epic is done. The citizen's half of reporting now runs end to end
-as well, so what is left around it is the account area and the two decisions
-the product is waiting on:
+as well, and a citizen can follow what they filed, so what is left around it
+is the rest of the account area and the two decisions the product is waiting
+on:
 
-1. **My reports** (`HW-E30-F03-T01`, then `T02`) — a citizen can file a report
-   and read it by its code, but cannot list their own. The `issue.submitted`
-   outbox event is already being written and completed with nothing to do,
-   waiting for exactly this. It is also the one place the product currently promises
-   something it does not have: the receipt's "See My reports" button was
-   removed in Phase W rather than ship a link to a 404.
-2. **The reporting scope setting** (`HW-E30-F02-T03`) — newly unblocked: the
+1. **The reporting scope setting** (`HW-E30-F02-T03`) — newly unblocked: the
    settings table, the key allowlist and the staff endpoint it needed now
    exist, and `can_report` in `/api/v1/me` was written expecting this clause.
    `HW-E30-F02-T04` — the greyed cooldown wards in the report flow — waits on
    it, and is the last unbuilt piece of `09` §5.5.
-3. **Object storage** (`HW-E12-F01`) — the R2-versus-MinIO decision. It is now
+2. **Object storage** (`HW-E12-F01`) — the R2-versus-MinIO decision. It is now
    the only thing standing between the report flow and all of §5.5: the form's
    step 3 and the issue page both say "photographs are not available yet"
    because the submission endpoint accepts none.
-4. **Bring `09_UX_UI_SPEC.md` up to date** with the palettes, the shadcn
+3. **Bring `09_UX_UI_SPEC.md` up to date** with the palettes, the shadcn
    component set and the screens as built.
+
+The rest of the account area — settings (`HW-E30-F01`) and account deletion
+with its data export (`HW-E30-F03-T03`) — waits on `HW-E30-F02-T01`, the
+per-account settings table. Deletion is the larger of the two: it has to
+unlink the reporter in every municipality that holds one of their reports,
+which is the first thing to need the outbox in the other direction.
 
 Choosing a pilot municipality (`D-006`) and loading real data
 (`HW-E06-F01`, `HW-E06-F02-T02`) wait for the owner's decision.
@@ -410,7 +425,14 @@ isolation suite names it · `D-053` a report is dated from when it was
 reported, not approved · `D-054` relative dates until there is a Bikram Sambat
 calendar · `D-055` only `resolved` is drawn as settled · `D-056` a coordinate
 is never printed as words · `D-057` an unknown tracking code answers 200 and
-`noindex` · `D-058` the full ward report list is its own page.
+`noindex` · `D-058` the full ward report list is its own page ·
+`D-059` the list is central's to answer, the detail the municipality's ·
+`D-060` the index copies the title in, against the grain of `D-014` ·
+`D-061` your own report does not need its municipality to be listed ·
+`D-062` a refusal shows the reason, never the moderator's note ·
+`D-063` every failure on the detail endpoint is the same 404 ·
+`D-064` Nepali relative times do not trust `Intl` ·
+`D-065` submitting a report drains that municipality's outbox.
 
 Full text and reasoning in `DECISIONS.md` up to `D-016`; from `D-017` on, under
 "Decided" in `CHANGELOG.md`.

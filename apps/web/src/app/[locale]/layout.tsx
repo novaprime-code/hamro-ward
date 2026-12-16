@@ -119,6 +119,7 @@ export default async function LocaleLayout({
             signIn: t('account.signIn.title'),
             account: t('account.menu.title'),
             myWards: t('account.wards.title'),
+            myReports: t('account.reports.title'),
             signOut: t('account.signIn.signOut'),
             verifyPending: t('account.verify.pending'),
           }}
