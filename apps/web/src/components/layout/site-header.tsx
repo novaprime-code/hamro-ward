@@ -2,6 +2,7 @@ import { Search } from 'lucide-react';
 import Link from 'next/link';
 
 import { AccountArea } from '@/components/layout/account-area';
+import { BetaBanner } from '@/components/layout/beta-banner';
 import { buttonVariants } from '@/components/ui/button';
 import type { Locale } from '@/i18n/config';
 
@@ -10,12 +11,22 @@ export function SiteHeader({
   siteName,
   switchLabel,
   searchLabel,
+  banner,
   accountLabels,
 }: {
   locale: Locale;
   siteName: string;
   switchLabel: string;
   searchLabel: string;
+  /**
+   * The beta notice, rendered inside this header rather than above it.
+   *
+   * It used to be a sibling of <header>, <main> and <footer> in the layout,
+   * which left it in no landmark at all: a screen reader moving by landmark
+   * skipped the one line on the page that says the data may be wrong. It
+   * belongs to the banner either way, so it lives in the banner.
+   */
+  banner: string;
   accountLabels: {
     signIn: string;
     account: string;
@@ -29,6 +40,8 @@ export function SiteHeader({
 
   return (
     <header className="border-b border-border bg-card">
+      <BetaBanner message={banner} />
+
       <div className="mx-auto flex w-full max-w-[var(--content-width)] items-center justify-between gap-3 px-4 py-2">
         <Link href={`/${locale}`} className="whitespace-nowrap font-display text-xl font-bold">
           {siteName}

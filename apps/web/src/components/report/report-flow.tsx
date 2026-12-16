@@ -456,7 +456,12 @@ function Gatehouse({ title, body, children }: { title: string; body: string; chi
     <Card className="mx-auto w-full max-w-md">
       <CardContent className="space-y-4 pt-6">
         <Alert>
-          <AlertTitle>{title}</AlertTitle>
+          {/* The gate replaces the whole form, h1 and all — a citizen who is
+              signed out, or whose municipality has paused reports, sees only
+              this. Without the heading the screen announced nothing. */}
+          <AlertTitle asChild>
+            <h1>{title}</h1>
+          </AlertTitle>
           <AlertDescription>{body}</AlertDescription>
         </Alert>
         <div className="flex flex-wrap gap-2">{children}</div>

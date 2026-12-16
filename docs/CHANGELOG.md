@@ -2,6 +2,105 @@
 
 Project documentation and architecture changes. Newest first.
 
+## 2026-12-16 — Phase AA: the accessibility gate, and what it found
+
+`docs/09` §9 claimed for months that CI ran axe. It did not, and nothing
+checked accessibility at all. The gate now exists, it is not advisory, and the
+three defects it found on its first run are fixed, so it lands green.
+
+**Decision numbers start at `D-074`.**
+
+### What was added
+
+* **`apps/web/scripts/a11y.mjs`** — starts a production build, loads 16 pages
+  once each in headless Chromium at a 390 px viewport, runs axe's WCAG 2.1 A
+  and AA rules plus its best-practice set, then swaps `data-theme` on `<html>`
+  and re-runs the contrast rule for each of the other four palettes. 96 checks,
+  about 50 seconds. Wired into `ci-web.yml` as **Accessibility (axe)**, after
+  the build it needs.
+* **`src/styles/__tests__/contrast.test.ts`** — the same question asked of the
+  source instead of the screen: every text pair in every palette, computed from
+  `tokens.css` with no browser. It covers pairs no reachable page renders, and
+  it also pins that all five palettes define the same token set, since there is
+  no inheritance between them and an omitted token renders as nothing.
+
+### Decided
+
+* **`D-074` — contrast is checked twice, deliberately.** The browser pass sees
+  what is actually on a page, in a real cascade, and so catches composition
+  faults; it can only reach the pages that render without an API, which is what
+  the web CI job has. The unit test sees every value in the file, exhaustively
+  and in milliseconds, and fails when the bad value is written rather than when
+  someone switches `HW_THEME` in production. Neither subsumes the other.
+* **`D-075` — a card or alert that is the whole of a page carries the page's
+  `h1`.** `CardTitle` and `AlertTitle` take `asChild`, so the screens that are
+  one card promote their title and the cards inside a list do not. The
+  alternative, hard-coding a heading level into the registry component, is
+  wrong in one of the two places wherever it is set.
+* **`D-076` — a page whose content depends on the query string is marked
+  dynamic, explicitly.** Not left to inference, and not worked around by
+  reordering awaits.
+
+### Fixed on the way
+
+Three defects, all found by the gate on its first run, none of them caught by
+any existing test:
+
+* **The `sal` palette's primary button failed WCAG AA, on every page that has
+  one, which is every page.** `#fff9ef` on `#b4762a` is 3.60:1 against a
+  required 4.5:1. The label could not go lighter — even pure white reaches only
+  3.72:1 on that brass — so the fill moved: same hue and saturation, darkened
+  to `#9b6624`, 4.64:1. **This is a visible change to one of the five
+  palettes**, and the owner should say if the new brass is wrong; what is not
+  an option is the old one. An exhaustive sweep of all five palettes found this
+  to be the only failing pair of the 55.
+* **The beta notice sat outside every landmark.** It was a sibling of
+  `<header>`, `<main>` and `<footer>`, so a screen reader moving by landmark
+  skipped the one line on the page that says the data may be wrong. It is now
+  the first child of the header, which is where it belonged.
+* **No account screen had a level-one heading**, nor the report gate, nor the
+  staff sign-in. The headings were there, styled and visible, and announced as
+  ordinary text, because `CardTitle` renders a `div`. Seven screens.
+
+And one that the gate did not find but the work did:
+
+* **`/[locale]/report` returned HTTP 500 in production.** Reproduced against a
+  running API on a production build, so it was not a missing-API artefact: the
+  route was inferred static from the locale layout's `generateStaticParams`,
+  then hit `await searchParams` racing a cached fetch in the same `Promise.all`
+  and threw `DYNAMIC_SERVER_USAGE` instead of bailing out to a dynamic render.
+  `next dev` renders everything dynamically and so cannot show it; every test
+  passed; the browser verification in Phase W was done in dev. **The report
+  form has been broken in production since it merged.** Fixed with an explicit
+  `export const dynamic = 'force-dynamic'`, which says the true thing about a
+  page that reads `?at=` and `?ward=`. The page list in the gate asserts each
+  page's status for exactly this reason.
+
+### Not in this batch
+
+* Lighthouse CI, and budget assertions on JS and fonts — the other three checks
+  §9 used to claim. The JS budget is met today and the font budget is not; both
+  are measured by hand off `next build`.
+* The pages the gate cannot reach: ward, municipality, person, evidence, issue,
+  and everything behind a staff session. Reaching them means running the API in
+  the web job or maintaining a stub of it, and neither is worth doing before
+  the ones it can reach are green and staying green.
+
+### Verified
+
+* `pnpm --filter web test:a11y`: **96 checks over 16 pages × 5 palettes, no
+  violations**, exit 0.
+* The gate was proved able to fail, not only to pass: reverting the `sal` brass
+  and rebuilding turns 10 of the 16 pages red with the measured ratio named,
+  exit 1. Restored and green again afterwards.
+* The contrast unit test was proved to be a pin rather than a restatement: on
+  the old brass it fails with `a primary button's label: 3.60:1 (#fff9ef on
+  #b4762a), needs 4.5:1`.
+* `next lint`, `tsc --noEmit`, **186 tests** and `next build` all clean.
+* The report fix was checked for behaviour, not only for a 200: the HTML served
+  for `?at=bagmati/kathmandu/himtara&ward=3` differs from the bare URL's, so
+  the query string genuinely reaches the server render.
+
 ## 2026-12-16 — Phase Z: the UX spec describes what was built
 
 `docs/09_UX_UI_SPEC.md` rewritten against the application, which it

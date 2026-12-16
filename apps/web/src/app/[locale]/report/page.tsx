@@ -21,6 +21,23 @@ import { reportCopy } from '@/lib/report-copy';
  * `?at=province/district/local-level&ward=4` prefills step 1, which is how a
  * ward page hands over (§5.5: "Prefilled if coming from a ward page").
  */
+/*
+ * Dynamic, because the page reads `?at=` and `?ward=` to prefill step 1.
+ *
+ * Without this Next inferred the route from the locale layout's
+ * generateStaticParams and tried to prerender it, then hit `await
+ * searchParams` racing a cached fetch in the same Promise.all and threw
+ * DYNAMIC_SERVER_USAGE instead of bailing out to a dynamic render. The page
+ * returned 500 in production while working perfectly under `next dev`, which
+ * renders everything dynamically and so cannot show the fault.
+ *
+ * Marking it here rather than reordering the awaits says the true thing: a
+ * page whose content depends on the query string is not static. The
+ * municipality list is unaffected — `fetchLocalLevels` is a cached fetch with
+ * its own revalidate window, shared across requests whatever this route does.
+ */
+export const dynamic = 'force-dynamic';
+
 export async function generateMetadata({ params }: { params: Promise<{ locale: string }> }) {
   const { locale } = await params;
 

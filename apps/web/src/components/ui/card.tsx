@@ -43,9 +43,24 @@ function CardHeader({ className, ...props }: React.ComponentProps<'div'>) {
   return <div data-slot="card-header" className={cn('flex flex-col gap-1 p-4', className)} {...props} />;
 }
 
-function CardTitle({ className, ...props }: React.ComponentProps<'div'>) {
+/**
+ * A card's title, optionally rendered as something else.
+ *
+ * `asChild` exists because a card that IS the page — an account form, the
+ * staff sign-in — needs its title to be the page's <h1>, and a card inside a
+ * list of cards must not be. A div for both leaves a page with no level-one
+ * heading, which is what axe found on every account screen: the heading was
+ * there, styled and visible, and announced as ordinary text.
+ */
+function CardTitle({
+  className,
+  asChild = false,
+  ...props
+}: React.ComponentProps<'div'> & { asChild?: boolean }) {
+  const Component = asChild ? Slot : 'div';
+
   return (
-    <div
+    <Component
       data-slot="card-title"
       className={cn('font-display text-[17px] font-semibold leading-snug', className)}
       {...props}

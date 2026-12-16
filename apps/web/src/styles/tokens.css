@@ -51,7 +51,14 @@
   --text-muted: #6b5847;
   --line: #e3d7c6;
 
-  --accent: #b4762a;
+  /* Darkened from #b4762a, which put the primary button's own label at
+     3.60:1 against it — below the 4.5:1 this project sets as the bar
+     (NFR-ACC-01, docs/09 §9). The label cannot go lighter: it is #fff9ef, and
+     even pure white reaches only 3.72:1 on the old brass, so the fill had to
+     move. Same hue (33 deg) and saturation, lightness down to 4.64:1. The
+     only palette of the five that failed, and it failed on every page with a
+     primary button, which is every page. */
+  --accent: #9b6624;
   --accent-ink: #875719;
   --on-accent: #fff9ef;
   --accent-wash: #f7ebd8;

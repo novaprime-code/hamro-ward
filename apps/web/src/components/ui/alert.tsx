@@ -1,4 +1,5 @@
 import * as React from 'react';
+import { Slot } from '@radix-ui/react-slot';
 import { cva } from 'class-variance-authority';
 import type { VariantProps } from 'class-variance-authority';
 
@@ -33,8 +34,15 @@ function Alert({
   return <div data-slot="alert" className={cn(alertVariants({ variant }), className)} {...props} />;
 }
 
-function AlertTitle({ className, ...props }: React.ComponentProps<'div'>) {
-  return <div data-slot="alert-title" className={cn('font-semibold', className)} {...props} />;
+/** As CardTitle: an alert that is the whole of a page carries its heading. */
+function AlertTitle({
+  className,
+  asChild = false,
+  ...props
+}: React.ComponentProps<'div'> & { asChild?: boolean }) {
+  const Component = asChild ? Slot : 'div';
+
+  return <Component data-slot="alert-title" className={cn('font-semibold', className)} {...props} />;
 }
 
 function AlertDescription({ className, ...props }: React.ComponentProps<'div'>) {

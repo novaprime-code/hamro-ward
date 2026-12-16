@@ -60,6 +60,16 @@ jobs:
           API_INTERNAL_URL: http://localhost:8000
           NEXT_PUBLIC_SITE_URL: http://localhost:3000
 
+      # The first of the four checks docs/09 §9 claimed CI ran and it did not.
+      # It needs the build above, so it comes after it. Chromium is fetched
+      # here rather than cached: it is about 45s, against the 10 minutes a
+      # stale cached browser costs the first person to debug it.
+      - name: Install Chromium
+        run: pnpm --filter web exec playwright install --with-deps chromium
+
+      - name: Accessibility (axe)
+        run: pnpm --filter web test:a11y
+
       - name: Dependency audit
         run: pnpm audit --audit-level high
         continue-on-error: true

@@ -353,7 +353,9 @@ function Panel({ step, children }: { step: Step['name']; children: ReactNode }) 
   return (
     <Card className="mx-auto w-full max-w-md">
       <CardHeader>
-        <CardTitle className="text-[22px]">{title}</CardTitle>
+        <CardTitle asChild className="text-[22px]">
+          <h1>{title}</h1>
+        </CardTitle>
         {description === '' ? null : <CardDescription>{description}</CardDescription>}
       </CardHeader>
       <CardContent className="pt-2">{children}</CardContent>

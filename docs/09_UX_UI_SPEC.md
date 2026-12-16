@@ -68,7 +68,7 @@ is a block in that file plus a name in `src/lib/theme.ts`.
 | Palette | What it is | Accent |
 |---|---|---|
 | `himal` | cool slate with deep teal — the default | `#0f6e70` |
-| `sal` | walnut and amber, like a wooden notice board | `#b4762a` |
+| `sal` | walnut and amber, like a wooden notice board | `#9b6624` |
 | `aaba` | plum, quiet and unusual | `#6b3a5b` |
 | `raat` | night, for phones after dark | `#67d6b5` |
 | `kagaj` | newsprint black and white, one violet | `#5b21b6` |
@@ -678,18 +678,19 @@ importers and were written against the rejected palette, so they were deleted
 
 ## 9. Accessibility and performance acceptance
 
-**The "How" column used to describe checks that do not exist.** CI runs
-`next lint`, `tsc`, the vitest suite, `next build` and `pnpm audit`, and
-nothing else: there is no axe step, no Lighthouse CI, and no budget assertion
-on JS or fonts. The table below separates what is enforced from what is a
-standing intention, because a target nobody measures is not a target.
+**The "How" column used to describe checks that do not exist.** It listed four
+— axe, Lighthouse CI, and budget assertions on JS and fonts — and CI ran none
+of them. The first of the four now exists (`D-074`); the other three still do
+not. The table separates what is enforced from what is a standing intention,
+because a target nobody measures is not a target.
 
 | Check | Target | Enforced by | Standing |
 |---|---|---|---|
-| Contrast | Text ≥ 4.5:1, large text and icons ≥ 3:1 | — | Written at the head of `tokens.css`, checked by eye when a palette is added. An axe step is the obvious first thing to add |
+| Contrast | Text ≥ 4.5:1, large text and icons ≥ 3:1 | **Twice, and on purpose.** `pnpm --filter web test:a11y` runs axe over 16 pages × 5 palettes in headless Chromium; `src/styles/__tests__/contrast.test.ts` computes every text pair in `tokens.css` with no browser at all | The browser pass covers only the pages that render without an API, which is what the web CI job has (§9.1) |
 | Colour is never the only signal | Every state has an icon and words | Partly by construction: `StatusBadge` is typed over the state union, so a new state cannot ship without an icon | NFR-ACC-01 |
 | Keyboard | All flows operable; visible focus | One global `:focus-visible` outline covers every component, including shadcn's | Manual |
 | Tap targets | ≥ 44 × 44 px | A global rule on `button`, `a[role="button"]`, `input[type="submit"]` | Manual for custom hit areas |
+| Landmarks and heading order | All content in a landmark; one `h1` a page | The axe step, which found both broken (`D-075`) | — |
 | Screen reader | TalkBack pass on the ward page and the report flow | — | Manual, each release. Not yet run |
 | Zoom | 200% without horizontal scroll | — | Manual |
 | Reduced motion | No animation or smooth scrolling | One global `prefers-reduced-motion` rule | — |
@@ -698,12 +699,46 @@ standing intention, because a target nobody measures is not a target.
 | Fonts | — | — | **Not met, and the old ≤ 120 KB figure was never real.** A Nepali page pulls ~370 KB of variable-weight Devanagari, an English one ~69 KB. Static weights or a tighter subset are the levers, if a measurement ever says it matters (§3.2) |
 | Devanagari rendering | Conjunct test string renders in pages and OG images | — | Checked by eye in a browser; no snapshot test |
 
-**Where the real checking happens today:** every batch is driven in a browser
+### 9.1 What the accessibility gate covers, and what it does not
+
+`apps/web/scripts/a11y.mjs` starts a production build, loads each page once in
+headless Chromium at a 390 px viewport, runs axe's WCAG 2.1 A and AA rules plus
+its best-practice set against the default palette, then swaps `data-theme` on
+`<html>` and re-runs the contrast rule for each of the other four. Swapping the
+attribute rather than restarting the server is only possible because the
+palette is a runtime attribute (§3.1); it is the difference between 5 server
+starts and none.
+
+It reads with `prefers-reduced-motion` on. The first run of the script reported
+37 contrast failures against colours that are in no palette: buttons carry
+`transition-colors`, so axe was sampling the animation. The site already
+collapses transitions under reduced motion, so asking for it makes the reading
+settled, through the site's own code rather than injected CSS.
+
+**The page list doubles as a smoke test.** Each entry asserts its HTTP status,
+so a page that starts failing fails the gate. That is not incidental: the
+report page returned 500 in production for a week — passing every test, and
+working perfectly under `next dev`, which renders everything dynamically and
+therefore cannot show the fault (`D-076`). This list is what would have caught
+it.
+
+**It must not be read as "the site is accessible."** The web CI job has no API,
+so the gate visits only the pages that render without one: the home page,
+search, the report gate, the prose pages, the account screens signed out, the
+404 and the staff sign-in. The ward, municipality, person, evidence and issue
+pages are not visited, and neither is anything behind a staff session. Nor can
+axe judge whether alternative text is any good, whether a reading order makes
+sense, or whether a Nepali sentence reads naturally. It catches the mechanical
+half.
+
+**Where the rest of the checking happens:** every batch is driven in a browser
 against the seeded municipalities before it ships. That is how the two bugs no
 test could have caught were found — Nepali relative times rendering in English
 because this engine has no `ne` data for `Intl` (`D-064`), and a ward number
 written in Latin digits inside a Nepali sentence. Neither would have failed in
-CI, and neither would have been found by reading the code.
+CI, and neither would have been found by reading the code. §10's usability
+rounds are still the thing that finds what neither a browser nor a reader of
+the code can.
 
 ---
 

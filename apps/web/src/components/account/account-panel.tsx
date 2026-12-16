@@ -36,7 +36,11 @@ export function AccountPanel({
   return (
     <Card className="mx-auto w-full max-w-md">
       <CardHeader>
-        <CardTitle className="font-display text-[22px]">{title}</CardTitle>
+        {/* The page's own heading: every account screen is this one card, so
+            its title is the h1 and nothing else on the page competes. */}
+        <CardTitle asChild className="font-display text-[22px]">
+          <h1>{title}</h1>
+        </CardTitle>
         {description === undefined || description === '' ? null : (
           <CardDescription>{description}</CardDescription>
         )}

@@ -1,7 +1,6 @@
 import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
 
-import { BetaBanner } from '@/components/layout/beta-banner';
 import { SiteFooter } from '@/components/layout/site-footer';
 import { SiteHeader } from '@/components/layout/site-header';
 import { isLocale } from '@/i18n/config';
@@ -110,11 +109,11 @@ export default async function LocaleLayout({
   return (
     <html lang={locale} data-theme={theme} className={fontVariables}>
       <body className="flex min-h-dvh flex-col bg-background text-foreground">
-        <BetaBanner message={t('beta.banner')} />
         <SiteHeader
           locale={locale}
           siteName={t('site.name')}
           switchLabel={t('locale.switch')}
+          banner={t('beta.banner')}
           accountLabels={{
             signIn: t('account.signIn.title'),
             account: t('account.menu.title'),
