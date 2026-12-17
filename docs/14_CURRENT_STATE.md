@@ -363,12 +363,20 @@ real geography import has been run — the importer exists, the data does not.
   followed `12` and the screen shows no reporter, because the API sends none.
   `09` now states the conflict in place rather than contradicting the code, but
   the principle is still unresolved and it is a privacy decision for the owner.
-* **No accessibility or performance check runs in CI.** `09` §9 used to list an
-  axe step, Lighthouse CI and budget assertions on JS and fonts; none of them
-  exist. CI runs lint, types, tests, build and a dependency audit. The JS
-  budget happens to be met (129 kB on the heaviest public route against a
-  150 kB target); the font budget is not, and never was — a Nepali page pulls
-  about 370 KB of variable-weight Devanagari against a stated 120 KB.
+* **Three of the four checks `09` §9 claims still do not run.** The axe step
+  now does (`D-074`), over 16 pages and all five palettes, plus a unit test
+  that computes every text pair in `tokens.css`. Lighthouse CI and the budget
+  assertions on JS and fonts do not. The JS budget happens to be met (129 kB on
+  the heaviest public route against a 150 kB target); the font budget is not,
+  and never was — a Nepali page pulls about 370 KB of variable-weight
+  Devanagari against a stated 120 KB.
+* **The accessibility gate reaches only the pages that render without an API**,
+  because the web CI job has none: the home page, search, the report gate, the
+  prose pages, the account screens signed out, the 404 and the staff sign-in.
+  Ward, municipality, person, evidence and issue pages, and everything behind a
+  staff session, are unchecked. Reaching them needs the API in the web job or a
+  stub of it, and `09` §9.1 says so in place so nobody reads the green tick as
+  "the site is accessible".
 * **An API refusal reaches a Nepali page in English.** Every problem document
   writes its `detail` in English, and the screens show it: a citizen over the
   daily report limit reads "You have sent 3 reports about this ward today" on
@@ -392,15 +400,18 @@ The demonstration data is the test data until the owner decides otherwise
 two operations documents (`HW-E14-F03`), which are the owner's to write; the
 code of the epic is done. The citizen's half of reporting now runs end to end
 as well, a citizen can follow what they filed, and a municipality can narrow
-who may report. `09_UX_UI_SPEC.md` now describes the screens as built. Two
-things are in front of the next feature:
+who may report. `09_UX_UI_SPEC.md` now describes the screens as built, and CI
+has its first accessibility gate. Two things are in front of the next
+feature:
 
 1. **Object storage** (`HW-E12-F01`) — the R2-versus-MinIO decision. It is now
    the only thing standing between the report flow and all of §5.5: the form's
    step 3 and the issue page both say "photographs are not available yet"
    because the submission endpoint accepts none.
-2. **An axe step in `ci-web.yml`**, the cheapest of the checks §9 claims and
-   does not have.
+2. **The report form has been broken in production since it merged**, and the
+   fix is in this batch but not yet on `main` (`D-076`). Until it lands, a
+   citizen reaching `/{locale}/report` on a production build gets a 500. It is
+   the one thing in front of everything else.
 
 `HW-E30-F02` is finished. The rest of the account area — settings
 (`HW-E30-F01`) and account deletion with its data export
@@ -455,7 +466,10 @@ is never printed as words · `D-057` an unknown tracking code answers 200 and
 `D-070` the ward page asks after it is served ·
 `D-071` the settings screen names where a value came from ·
 `D-072` the UX spec describes what is built, and the code wins a tie ·
-`D-073` a component that belongs to the layout lives in `layout/`.
+`D-073` a component that belongs to the layout lives in `layout/` ·
+`D-074` contrast is checked twice, in a browser and over the source ·
+`D-075` a card that is the whole of a page carries the page's `h1` ·
+`D-076` a page whose content depends on the query string is marked dynamic.
 
 Full text and reasoning in `DECISIONS.md` up to `D-016`; from `D-017` on, under
 "Decided" in `CHANGELOG.md`.
