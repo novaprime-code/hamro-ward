@@ -5,6 +5,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { StaffShell } from '@/components/staff/staff-shell';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
+import { Card } from '@/components/ui/card';
 import { Skeleton } from '@/components/ui/skeleton';
 import { type AuditRow, fetchAudit, refusalMessage } from '@/lib/moderation';
 
@@ -102,25 +103,27 @@ function AuditBody({ tenantKey }: { tenantKey: string }) {
           {/* A table on a desktop, stacked rows on a phone (09 §6). */}
           <ul className="space-y-2" aria-label="Audit events">
             {rows.map((row) => (
-              <li key={row.id} className="rounded-control border border-border bg-card p-3 text-sm">
-                <div className="flex flex-wrap items-baseline justify-between gap-2">
-                  <code className="font-mono font-medium">{row.action}</code>
-                  <span className="text-muted-foreground">
-                    {row.occurred_at === null ? 'unknown time' : new Date(row.occurred_at).toLocaleString('en-GB')}
-                  </span>
-                </div>
-                <p className="text-muted-foreground">
-                  {row.actor_type}
-                  {row.actor_id === null ? '' : ` ${row.actor_id.slice(0, 8)}`}
-                  {row.subject_type === null ? '' : ` → ${row.subject_type}`}
-                  {row.subject_id === null ? '' : ` ${row.subject_id.slice(0, 8)}`}
-                </p>
-                {row.changes === null || Object.keys(row.changes).length === 0 ? null : (
-                  <pre className="mt-1 overflow-x-auto rounded-control bg-muted p-2 font-mono text-xs">
-                    {JSON.stringify(row.changes, null, 2)}
-                  </pre>
-                )}
-              </li>
+              <Card asChild key={row.id} className="p-3 text-sm">
+                <li>
+                  <div className="flex flex-wrap items-baseline justify-between gap-2">
+                    <code className="font-mono font-medium">{row.action}</code>
+                    <span className="text-muted-foreground">
+                      {row.occurred_at === null ? 'unknown time' : new Date(row.occurred_at).toLocaleString('en-GB')}
+                    </span>
+                  </div>
+                  <p className="text-muted-foreground">
+                    {row.actor_type}
+                    {row.actor_id === null ? '' : ` ${row.actor_id.slice(0, 8)}`}
+                    {row.subject_type === null ? '' : ` → ${row.subject_type}`}
+                    {row.subject_id === null ? '' : ` ${row.subject_id.slice(0, 8)}`}
+                  </p>
+                  {row.changes === null || Object.keys(row.changes).length === 0 ? null : (
+                    <pre className="mt-1 overflow-x-auto rounded-control bg-muted p-2 font-mono text-xs">
+                      {JSON.stringify(row.changes, null, 2)}
+                    </pre>
+                  )}
+                </li>
+              </Card>
             ))}
           </ul>
 

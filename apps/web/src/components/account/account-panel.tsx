@@ -45,7 +45,7 @@ export function AccountPanel({
           <CardDescription>{description}</CardDescription>
         )}
       </CardHeader>
-      <CardContent className="pt-2">{children}</CardContent>
+      <CardContent>{children}</CardContent>
     </Card>
   );
 }

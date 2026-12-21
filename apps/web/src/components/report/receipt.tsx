@@ -37,7 +37,7 @@ export function Receipt({
 
   return (
     <Card className="mx-auto w-full max-w-md">
-      <CardContent className="space-y-4 pt-6">
+      <CardContent className="space-y-4">
         <Alert>
           <AlertTitle>{copy['receipt.title']}</AlertTitle>
           <AlertDescription>

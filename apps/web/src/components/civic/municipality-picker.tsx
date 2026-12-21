@@ -103,9 +103,7 @@ export function MunicipalityPicker({
               <li key={level.slug_path}>
                 <Card asChild className="transition-colors hover:border-primary/40 hover:bg-muted focus-visible:bg-muted">
                   <Link href={`/${locale}/palika/${level.slug_path}`}>
-                    {/* p-4, not CardContent's default pt-0: that default assumes a
-                        CardHeader above it, and this row has none. */}
-                    <CardContent className="flex items-center gap-3 p-4">
+                    <CardContent className="flex items-center gap-3">
                       <span className="min-w-0 flex-1">
                         <span className="block font-display text-[19px] font-semibold leading-snug">
                           {name}

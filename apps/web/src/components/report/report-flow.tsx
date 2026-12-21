@@ -361,7 +361,7 @@ export function ReportFlow({
       )}
 
       <Card>
-        <CardContent className="space-y-4 pt-6">
+        <CardContent className="space-y-4">
           {step === 'ward' ? (
             <WardStep
               copy={copy}
@@ -454,7 +454,7 @@ export function ReportFlow({
 function Gatehouse({ title, body, children }: { title: string; body: string; children: React.ReactNode }) {
   return (
     <Card className="mx-auto w-full max-w-md">
-      <CardContent className="space-y-4 pt-6">
+      <CardContent className="space-y-4">
         <Alert>
           {/* The gate replaces the whole form, h1 and all — a citizen who is
               signed out, or whose municipality has paused reports, sees only

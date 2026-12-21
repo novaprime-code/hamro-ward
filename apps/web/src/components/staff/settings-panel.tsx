@@ -177,7 +177,7 @@ function SettingRow({
 
   return (
     <Card>
-      <CardContent className="space-y-3 pt-6">
+      <CardContent className="space-y-3">
         <div className="flex flex-wrap items-baseline justify-between gap-2">
           <h2 className="font-display text-[17px] font-semibold">{shape?.label ?? row.key}</h2>
           <div className="flex items-center gap-2">
@@ -323,7 +323,7 @@ function Confirm({
 
   return (
     <Card>
-      <CardContent className="space-y-3 pt-6">
+      <CardContent className="space-y-3">
         <h2 className="font-display text-[17px] font-semibold">Confirm this change</h2>
 
         <Alert>

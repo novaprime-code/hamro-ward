@@ -286,7 +286,7 @@ function SavedWardRow({
 
   return (
     <Card>
-      <CardContent className="space-y-2 p-4">
+      <CardContent className="space-y-2">
         <div className="flex items-start justify-between gap-3">
           <div>
             <p className="font-display text-[17px] font-semibold">{heading}</p>
