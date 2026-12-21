@@ -2,6 +2,57 @@
 
 Project documentation and architecture changes. Newest first.
 
+## 2026-12-21 — Phase AB: one card, one set of colours
+
+Two faults with one cause: a component that did not finish a job, so every
+call site finished it differently.
+
+**Decision numbers start at `D-077`.**
+
+### Fixed
+
+* **A card without a header had no top padding, and nine screens each
+  invented their own.** `CardContent` shipped from the registry as
+  `p-4 pt-0`, which assumes a `CardHeader` above it; eight of our nine cards
+  have none. The missing 16 px was patched back as `pt-6` on the report
+  receipt, the report gate and the staff settings rows, as `py-4` on a report
+  row, as `p-4` on a municipality row, and as `pt-2` under the two cards that
+  *do* have a header — where it widened the header-to-body gap to 24 px
+  instead. Five answers to one question, which is what the uneven spacing
+  was. `CardContent` and `CardFooter` now drop their top padding only when
+  something precedes them, and every one of those overrides is gone: 16 px on
+  all four sides when the card is alone, no doubled gap when it is not.
+  Measured in Chromium, not eyeballed.
+* **Nine staff surfaces hand-rolled the card instead of using it.** The queue
+  tiles, the filter bar, each queue row, the five review sections and each
+  audit row carried `rounded-control border border-border bg-card` written
+  out in full. The colours were already tokens, so no palette was broken —
+  but the card surface was defined in ten places, and a change to it would
+  have landed in one. They are `Card` now, which costs them 2 px of corner
+  radius and is the whole visible difference.
+
+### Added
+
+* **`src/styles/__tests__/color-tokens.test.ts`** — `globals.css` has said
+  for months that `tokens.css` is the only file in the application holding a
+  colour, and nothing checked it. The test reads every `.ts`, `.tsx` and
+  `.css` file under `src` and fails on a Tailwind palette utility
+  (`bg-slate-100`, `text-red-600`) or a literal (`#1f2937`, `rgb(`, `oklch(`).
+  Three files are allowed to hold colours and two lines are allowed one each,
+  every exception carrying its reason in the file.
+
+### Decided
+
+* **`D-077` — a card pays for its own padding.** The call site says what is
+  in the card, never how far it sits from the edge. Where a header already
+  paid for the gap the body does not pay again, which is a question the card
+  can answer from its own position and no call site should be asked.
+* **`D-078` — "no colour outside `tokens.css`" is a test, not a comment.**
+  A single hardcoded colour does not break four palettes; it breaks the
+  fifth, quietly, on one element, in production. The two exceptions are not
+  UI: a QR code's quiet zone is read by a camera and must stay light in
+  `raat`, and the downscaler's matte is pixel data written into a JPEG.
+
 ## 2026-12-16 — Phase AA: the accessibility gate, and what it found
 
 `docs/09` §9 claimed for months that CI ran axe. It did not, and nothing

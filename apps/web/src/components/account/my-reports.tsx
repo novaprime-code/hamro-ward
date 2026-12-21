@@ -190,7 +190,7 @@ function ReportRow({
         href={`/${locale}/account/reports/${report.public_id}`}
         className="block transition-colors hover:bg-muted/50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
       >
-        <CardContent className="space-y-2 py-4">
+        <CardContent className="space-y-2">
           <div className="flex flex-wrap items-start justify-between gap-2">
             {/*
               The reporter's own words, in the language they wrote them in —

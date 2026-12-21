@@ -251,6 +251,15 @@ export function StaffSignIn() {
               alt="QR code for your authenticator app"
               width={192}
               height={192}
+              /*
+                bg-white, not bg-card: the one literal colour in any component,
+                and deliberate. A QR code is read by a camera looking for dark
+                modules on a light quiet zone, so in `raat` a themed background
+                would hand the scanner a dark-on-dark code. The palette does
+                not apply to something that is not being looked at by a person.
+                styles/__tests__/color-tokens.test.ts allows this one line and
+                nothing else.
+              */
               className="mx-auto rounded-control border border-border bg-white p-2"
             />
           )}
@@ -358,7 +367,7 @@ function Panel({ step, children }: { step: Step['name']; children: ReactNode }) 
         </CardTitle>
         {description === '' ? null : <CardDescription>{description}</CardDescription>}
       </CardHeader>
-      <CardContent className="pt-2">{children}</CardContent>
+      <CardContent>{children}</CardContent>
     </Card>
   );
 }

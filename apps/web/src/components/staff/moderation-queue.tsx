@@ -7,6 +7,7 @@ import { StaffShell } from '@/components/staff/staff-shell';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
+import { Card } from '@/components/ui/card';
 import { Skeleton } from '@/components/ui/skeleton';
 import {
   fetchQueue,
@@ -144,10 +145,10 @@ function Summary({ summary }: { summary: QueueSummary }) {
         { label: 'Past target', value: summary.overdue },
         { label: 'Awaiting confirmation', value: summary.awaiting_confirmation },
       ].map((figure) => (
-        <div key={figure.label} className="rounded-control border border-border bg-card p-3">
+        <Card key={figure.label} className="p-3">
           <dt className="text-muted-foreground">{figure.label}</dt>
           <dd className="font-display text-[22px] font-bold">{figure.value}</dd>
-        </div>
+        </Card>
       ))}
     </dl>
   );
@@ -157,7 +158,7 @@ function Filters({ filters, onChange }: { filters: QueueFilters; onChange: (chan
   const [ward, setWard] = useState('');
 
   return (
-    <div className="flex flex-wrap items-end gap-3 rounded-control border border-border bg-card p-3 text-sm">
+    <Card className="flex flex-wrap items-end gap-3 p-3 text-sm">
       <label className="flex flex-col gap-1">
         <span className="text-muted-foreground">State</span>
         <select
@@ -213,39 +214,38 @@ function Filters({ filters, onChange }: { filters: QueueFilters; onChange: (chan
         />
         <span>Past target only</span>
       </label>
-    </div>
+    </Card>
   );
 }
 
 function Row({ row, tenantKey }: { row: QueueRow; tenantKey: string }) {
   return (
-    <Link
-      href={`/moderation/${tenantKey}/items/${row.id}`}
-      className="block space-y-1.5 rounded-control border border-border bg-card p-3 hover:border-primary/60"
-    >
-      <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
-        <span className="font-medium">{row.title ?? (row.subject_type === 'issue' ? 'Reported issue' : row.subject_type)}</span>
-        <span className={`ml-auto text-sm ${row.overdue ? 'font-medium text-destructive' : 'text-muted-foreground'}`}>
-          {row.overdue ? <AlertIcon /> : null}
-          {waitingLabel(row)}
-        </span>
-      </div>
+    <Card asChild className="space-y-1.5 p-3 hover:border-primary/60">
+      <Link href={`/moderation/${tenantKey}/items/${row.id}`}>
+        <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
+          <span className="font-medium">{row.title ?? (row.subject_type === 'issue' ? 'Reported issue' : row.subject_type)}</span>
+          <span className={`ml-auto text-sm ${row.overdue ? 'font-medium text-destructive' : 'text-muted-foreground'}`}>
+            {row.overdue ? <AlertIcon /> : null}
+            {waitingLabel(row)}
+          </span>
+        </div>
 
-      <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-muted-foreground">
-        {row.ward_number === null ? null : <span>Ward {row.ward_number}</span>}
-        {row.category === null ? null : <span>{row.category}</span>}
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-muted-foreground">
+          {row.ward_number === null ? null : <span>Ward {row.ward_number}</span>}
+          {row.category === null ? null : <span>{row.category}</span>}
 
-        <Badge variant={row.state === 'pending' ? 'unverified' : 'neutral'}>{stateLabel(row.state)}</Badge>
+          <Badge variant={row.state === 'pending' ? 'unverified' : 'neutral'}>{stateLabel(row.state)}</Badge>
 
-        {row.is_restricted ? (
-          <Badge variant="neutral" title="Needs a second approval">
-            <LockIcon /> Restricted
-          </Badge>
-        ) : null}
+          {row.is_restricted ? (
+            <Badge variant="neutral" title="Needs a second approval">
+              <LockIcon /> Restricted
+            </Badge>
+          ) : null}
 
-        {row.assigned_to === null ? null : <Badge variant="neutral">Assigned</Badge>}
-      </div>
-    </Link>
+          {row.assigned_to === null ? null : <Badge variant="neutral">Assigned</Badge>}
+        </div>
+      </Link>
+    </Card>
   );
 }
 

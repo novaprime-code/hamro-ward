@@ -74,12 +74,29 @@ function CardDescription({ className, ...props }: React.ComponentProps<'div'>) {
   );
 }
 
+/**
+ * A card's body.
+ *
+ * The padding drops its top edge only when something precedes it — a header,
+ * a plate — because that something has already paid for the gap. The registry
+ * ships this as a flat `pt-0`, which assumes every card has a header; most of
+ * ours do not, and each of those call sites had patched the missing top
+ * padding back in its own way (`pt-6` here, `py-4` there, `p-4` elsewhere).
+ * Those three answers to one question were the uneven spacing. Now the card
+ * answers it, and no call site has to.
+ */
 function CardContent({ className, ...props }: React.ComponentProps<'div'>) {
-  return <div data-slot="card-content" className={cn('p-4 pt-0', className)} {...props} />;
+  return (
+    <div
+      data-slot="card-content"
+      className={cn('p-4 [&:not(:first-child)]:pt-0', className)}
+      {...props}
+    />
+  );
 }
 
 function CardFooter({ className, ...props }: React.ComponentProps<'div'>) {
-  return <div data-slot="card-footer" className={cn('flex items-center p-4 pt-0', className)} {...props} />;
+  return <div data-slot="card-footer" className={cn('flex items-center p-4 [&:not(:first-child)]:pt-0', className)} {...props} />;
 }
 
 export { Card, CardHeader, CardTitle, CardDescription, CardContent, CardFooter };

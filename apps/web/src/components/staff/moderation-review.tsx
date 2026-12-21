@@ -7,6 +7,7 @@ import { StaffShell } from '@/components/staff/staff-shell';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
+import { Card } from '@/components/ui/card';
 import { Separator } from '@/components/ui/separator';
 import { Skeleton } from '@/components/ui/skeleton';
 import {
@@ -156,52 +157,54 @@ function Subject({ item }: { item: ItemDetail }) {
   const subject = item.subject;
 
   return (
-    <article className="space-y-4 rounded-control border border-border bg-card p-4">
-      <div className="flex flex-wrap items-center gap-2">
-        <Badge variant={item.state === 'pending' ? 'unverified' : 'neutral'}>{stateLabel(item.state)}</Badge>
-        {item.is_restricted ? <Badge variant="neutral">Restricted</Badge> : null}
-        <span className={`text-sm ${item.overdue ? 'font-medium text-destructive' : 'text-muted-foreground'}`}>
-          {waitingLabel(item)}
-        </span>
-      </div>
+    <Card asChild className="space-y-4 p-4">
+      <article>
+        <div className="flex flex-wrap items-center gap-2">
+          <Badge variant={item.state === 'pending' ? 'unverified' : 'neutral'}>{stateLabel(item.state)}</Badge>
+          {item.is_restricted ? <Badge variant="neutral">Restricted</Badge> : null}
+          <span className={`text-sm ${item.overdue ? 'font-medium text-destructive' : 'text-muted-foreground'}`}>
+            {waitingLabel(item)}
+          </span>
+        </div>
 
-      {subject === null ? (
-        <p className="text-sm text-muted-foreground">
-          This item is about a <code className="font-mono">{item.subject_type}</code>, which this screen cannot show
-          yet.
-        </p>
-      ) : (
-        <>
-          <div>
-            <h2 className="font-display text-[20px] font-bold">{subject.title}</h2>
-            <p className="text-sm text-muted-foreground">
-              <code className="font-mono">{subject.public_id}</code> ·{' '}
-              {subject.category.label.ne ?? subject.category.label.en ?? subject.category.key}
-              {subject.ward?.number === null || subject.ward === null ? null : ` · Ward ${subject.ward.number}`}
-            </p>
-          </div>
+        {subject === null ? (
+          <p className="text-sm text-muted-foreground">
+            This item is about a <code className="font-mono">{item.subject_type}</code>, which this screen cannot show
+            yet.
+          </p>
+        ) : (
+          <>
+            <div>
+              <h2 className="font-display text-[20px] font-bold">{subject.title}</h2>
+              <p className="text-sm text-muted-foreground">
+                <code className="font-mono">{subject.public_id}</code> ·{' '}
+                {subject.category.label.ne ?? subject.category.label.en ?? subject.category.key}
+                {subject.ward?.number === null || subject.ward === null ? null : ` · Ward ${subject.ward.number}`}
+              </p>
+            </div>
 
-          <p className="whitespace-pre-wrap">{subject.description}</p>
+            <p className="whitespace-pre-wrap">{subject.description}</p>
 
-          <dl className="grid gap-x-6 gap-y-1 text-sm sm:grid-cols-2">
-            <Field label="Submitted" value={new Date(subject.submitted_at).toLocaleString('en-GB')} />
-            <Field label="Language" value={subject.language} />
-            <Field label="Lifecycle" value={subject.lifecycle_status.replace('_', ' ')} />
-            <Field
-              label="Location"
-              value={subject.location.text ?? (subject.location.precision === 'none' ? 'Not given' : subject.location.precision)}
-            />
-          </dl>
+            <dl className="grid gap-x-6 gap-y-1 text-sm sm:grid-cols-2">
+              <Field label="Submitted" value={new Date(subject.submitted_at).toLocaleString('en-GB')} />
+              <Field label="Language" value={subject.language} />
+              <Field label="Lifecycle" value={subject.lifecycle_status.replace('_', ' ')} />
+              <Field
+                label="Location"
+                value={subject.location.text ?? (subject.location.precision === 'none' ? 'Not given' : subject.location.precision)}
+              />
+            </dl>
 
-          {/*
-            Photographs are part of a report (09 §6) but no report can carry one
-            yet: object storage is HW-E12-F01, still undecided between R2 and
-            MinIO. Saying so is better than an empty frame that looks broken.
-          */}
-          <p className="text-sm text-muted-foreground">Photographs arrive with HW-E12; no report carries one yet.</p>
-        </>
-      )}
-    </article>
+            {/*
+              Photographs are part of a report (09 §6) but no report can carry one
+              yet: object storage is HW-E12-F01, still undecided between R2 and
+              MinIO. Saying so is better than an empty frame that looks broken.
+            */}
+            <p className="text-sm text-muted-foreground">Photographs arrive with HW-E12; no report carries one yet.</p>
+          </>
+        )}
+      </article>
+    </Card>
   );
 }
 
@@ -248,21 +251,23 @@ function Assignment({
   };
 
   return (
-    <section className="space-y-2 rounded-control border border-border bg-card p-4">
-      <h2 className="font-semibold">Assignment</h2>
-      <p className="text-sm text-muted-foreground">
-        {item.assigned_to === null ? 'Nobody has taken this.' : mine ? 'You have taken this.' : 'Another moderator has taken this.'}
-      </p>
-      {error === null ? null : <p className="text-sm text-destructive">{error}</p>}
-      <Button
-        type="button"
-        variant="outline"
-        disabled={busy}
-        onClick={() => void act(item.assigned_to === null ? 'take' : 'release')}
-      >
-        {item.assigned_to === null ? 'Take this item' : mine ? 'Put it back' : 'Release it'}
-      </Button>
-    </section>
+    <Card asChild className="space-y-2 p-4">
+      <section>
+        <h2 className="font-semibold">Assignment</h2>
+        <p className="text-sm text-muted-foreground">
+          {item.assigned_to === null ? 'Nobody has taken this.' : mine ? 'You have taken this.' : 'Another moderator has taken this.'}
+        </p>
+        {error === null ? null : <p className="text-sm text-destructive">{error}</p>}
+        <Button
+          type="button"
+          variant="outline"
+          disabled={busy}
+          onClick={() => void act(item.assigned_to === null ? 'take' : 'release')}
+        >
+          {item.assigned_to === null ? 'Take this item' : mine ? 'Put it back' : 'Release it'}
+        </Button>
+      </section>
+    </Card>
   );
 }
 
@@ -334,12 +339,14 @@ function DecisionPanel({
 
   if (!mayDecide) {
     return (
-      <section className="rounded-control border border-border bg-card p-4">
-        <h2 className="font-semibold">Decision</h2>
-        <p className="text-sm text-muted-foreground">
-          Your role here does not include moderation, so this item is read-only for you.
-        </p>
-      </section>
+      <Card asChild className="p-4">
+        <section>
+          <h2 className="font-semibold">Decision</h2>
+          <p className="text-sm text-muted-foreground">
+            Your role here does not include moderation, so this item is read-only for you.
+          </p>
+        </section>
+      </Card>
     );
   }
 
@@ -373,107 +380,109 @@ function DecisionPanel({
   };
 
   return (
-    <section className="space-y-3 rounded-control border border-border bg-card p-4">
-      <h2 className="font-semibold">Decision</h2>
+    <Card asChild className="space-y-3 p-4">
+      <section>
+        <h2 className="font-semibold">Decision</h2>
 
-      {item.authority.awaiting_confirmation && item.authority.proposed !== null ? (
-        <Alert>
-          <AlertTitle>Second approval needed</AlertTitle>
-          <AlertDescription>
-            A moderator has proposed: <strong>{decisionLabel(item.authority.proposed)}</strong>.
-          </AlertDescription>
-        </Alert>
-      ) : null}
+        {item.authority.awaiting_confirmation && item.authority.proposed !== null ? (
+          <Alert>
+            <AlertTitle>Second approval needed</AlertTitle>
+            <AlertDescription>
+              A moderator has proposed: <strong>{decisionLabel(item.authority.proposed)}</strong>.
+            </AlertDescription>
+          </Alert>
+        ) : null}
 
-      {blocked === null ? null : (
-        <Alert variant={item.authority.recused ? 'destructive' : 'default'}>
-          <AlertTitle>{item.authority.recused ? 'You cannot act on this item' : 'Before you decide'}</AlertTitle>
-          <AlertDescription>{blocked}</AlertDescription>
-        </Alert>
-      )}
+        {blocked === null ? null : (
+          <Alert variant={item.authority.recused ? 'destructive' : 'default'}>
+            <AlertTitle>{item.authority.recused ? 'You cannot act on this item' : 'Before you decide'}</AlertTitle>
+            <AlertDescription>{blocked}</AlertDescription>
+          </Alert>
+        )}
 
-      {available.length === 0 ? (
-        <p className="text-sm text-muted-foreground">There is nothing for you to decide here.</p>
-      ) : (
-        <>
-          <div className="flex flex-wrap gap-2">
-            {available.map((option) => (
-              <Button
-                key={option}
-                type="button"
-                variant={decision === option ? 'default' : 'outline'}
-                onClick={() => choose(option)}
-              >
-                {decisionLabel(option)}
-                {option === 'approve' || option === 'reject' || option === 'needs_review' ? (
-                  <kbd className="ml-1.5 hidden text-xs opacity-60 sm:inline">
-                    {option === 'approve' ? 'A' : option === 'reject' ? 'R' : 'N'}
-                  </kbd>
-                ) : null}
-              </Button>
-            ))}
-          </div>
+        {available.length === 0 ? (
+          <p className="text-sm text-muted-foreground">There is nothing for you to decide here.</p>
+        ) : (
+          <>
+            <div className="flex flex-wrap gap-2">
+              {available.map((option) => (
+                <Button
+                  key={option}
+                  type="button"
+                  variant={decision === option ? 'default' : 'outline'}
+                  onClick={() => choose(option)}
+                >
+                  {decisionLabel(option)}
+                  {option === 'approve' || option === 'reject' || option === 'needs_review' ? (
+                    <kbd className="ml-1.5 hidden text-xs opacity-60 sm:inline">
+                      {option === 'approve' ? 'A' : option === 'reject' ? 'R' : 'N'}
+                    </kbd>
+                  ) : null}
+                </Button>
+              ))}
+            </div>
 
-          {decision === 'request_second_approval' ? (
-            <label className="flex flex-col gap-1 text-sm">
-              <span className="text-muted-foreground">What are you proposing?</span>
-              <select
-                className="rounded-control border border-border bg-background px-2 py-1"
-                value={proposes ?? 'approve'}
-                onChange={(event) => {
-                  setProposes(event.target.value as DecisionType);
-                  setReason(null);
-                }}
-              >
-                {PROPOSABLE.map((option) => (
-                  <option key={option} value={option}>
-                    {decisionLabel(option)}
-                  </option>
-                ))}
-              </select>
-            </label>
-          ) : null}
+            {decision === 'request_second_approval' ? (
+              <label className="flex flex-col gap-1 text-sm">
+                <span className="text-muted-foreground">What are you proposing?</span>
+                <select
+                  className="rounded-control border border-border bg-background px-2 py-1"
+                  value={proposes ?? 'approve'}
+                  onChange={(event) => {
+                    setProposes(event.target.value as DecisionType);
+                    setReason(null);
+                  }}
+                >
+                  {PROPOSABLE.map((option) => (
+                    <option key={option} value={option}>
+                      {decisionLabel(option)}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            ) : null}
 
-          {reasonRequired ? (
-            <label className="flex flex-col gap-1 text-sm">
-              <span className="text-muted-foreground">Reason (required)</span>
-              <select
-                className="rounded-control border border-border bg-background px-2 py-1"
-                value={reason ?? ''}
-                onChange={(event) => setReason((event.target.value || null) as ReasonCode | null)}
-              >
-                <option value="">Choose a reason…</option>
-                {REASON_CODES.map((code) => (
-                  <option key={code} value={code}>
-                    {reasonLabel(code)}
-                  </option>
-                ))}
-              </select>
-            </label>
-          ) : null}
+            {reasonRequired ? (
+              <label className="flex flex-col gap-1 text-sm">
+                <span className="text-muted-foreground">Reason (required)</span>
+                <select
+                  className="rounded-control border border-border bg-background px-2 py-1"
+                  value={reason ?? ''}
+                  onChange={(event) => setReason((event.target.value || null) as ReasonCode | null)}
+                >
+                  <option value="">Choose a reason…</option>
+                  {REASON_CODES.map((code) => (
+                    <option key={code} value={code}>
+                      {reasonLabel(code)}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            ) : null}
 
-          {decision === null ? null : (
-            <label className="flex flex-col gap-1 text-sm">
-              <span className="text-muted-foreground">
-                Note {noteRequired ? '(required)' : '(optional)'} — kept in the decision log, never shown publicly
-              </span>
-              <textarea
-                className="min-h-20 rounded-control border border-border bg-background px-2 py-1"
-                maxLength={2000}
-                value={note}
-                onChange={(event) => setNote(event.target.value)}
-              />
-            </label>
-          )}
+            {decision === null ? null : (
+              <label className="flex flex-col gap-1 text-sm">
+                <span className="text-muted-foreground">
+                  Note {noteRequired ? '(required)' : '(optional)'} — kept in the decision log, never shown publicly
+                </span>
+                <textarea
+                  className="min-h-20 rounded-control border border-border bg-background px-2 py-1"
+                  maxLength={2000}
+                  value={note}
+                  onChange={(event) => setNote(event.target.value)}
+                />
+              </label>
+            )}
 
-          {error === null ? null : <p className="text-sm text-destructive">{error}</p>}
+            {error === null ? null : <p className="text-sm text-destructive">{error}</p>}
 
-          <Button type="button" disabled={!ready} onClick={() => void submit()}>
-            {busy ? 'Recording…' : decision === null ? 'Choose a decision' : `Record: ${decisionLabel(decision)}`}
-          </Button>
-        </>
-      )}
-    </section>
+            <Button type="button" disabled={!ready} onClick={() => void submit()}>
+              {busy ? 'Recording…' : decision === null ? 'Choose a decision' : `Record: ${decisionLabel(decision)}`}
+            </Button>
+          </>
+        )}
+      </section>
+    </Card>
   );
 }
 
@@ -484,25 +493,27 @@ function History({ item, staffId }: { item: ItemDetail; staffId: string }) {
   }
 
   return (
-    <section className="space-y-2 rounded-control border border-border bg-card p-4">
-      <h2 className="font-semibold">Decisions so far</h2>
-      <ol className="space-y-3 text-sm">
-        {[...item.decisions].reverse().map((entry, index) => (
-          <li key={entry.id}>
-            {index === 0 ? null : <Separator className="mb-3" />}
-            <p>
-              <strong>{decisionLabel(entry.decision)}</strong>
-              {entry.proposes === null ? null : <> — {decisionLabel(entry.proposes)}</>}
-              {entry.actor_staff_id === staffId ? ' · by you' : ''}
-            </p>
-            <p className="text-muted-foreground">
-              {new Date(entry.created_at).toLocaleString('en-GB')}
-              {entry.reason_code === null ? null : ` · ${reasonLabel(entry.reason_code)}`}
-            </p>
-            {entry.note === null || entry.note === '' ? null : <p className="whitespace-pre-wrap">{entry.note}</p>}
-          </li>
-        ))}
-      </ol>
-    </section>
+    <Card asChild className="space-y-2 p-4">
+      <section>
+        <h2 className="font-semibold">Decisions so far</h2>
+        <ol className="space-y-3 text-sm">
+          {[...item.decisions].reverse().map((entry, index) => (
+            <li key={entry.id}>
+              {index === 0 ? null : <Separator className="mb-3" />}
+              <p>
+                <strong>{decisionLabel(entry.decision)}</strong>
+                {entry.proposes === null ? null : <> — {decisionLabel(entry.proposes)}</>}
+                {entry.actor_staff_id === staffId ? ' · by you' : ''}
+              </p>
+              <p className="text-muted-foreground">
+                {new Date(entry.created_at).toLocaleString('en-GB')}
+                {entry.reason_code === null ? null : ` · ${reasonLabel(entry.reason_code)}`}
+              </p>
+              {entry.note === null || entry.note === '' ? null : <p className="whitespace-pre-wrap">{entry.note}</p>}
+            </li>
+          ))}
+        </ol>
+      </section>
+    </Card>
   );
 }
