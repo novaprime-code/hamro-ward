@@ -265,7 +265,7 @@ it('withdraws what nobody has ruled on and unlinks what has been published, in b
          * Nobody had ruled on the alpha report, so everything the citizen
          * wrote is gone. The row cannot be: its timeline is append-only and
          * the foreign key restricts, so the report is emptied in place and
-         * archived (D-077).
+         * archived (D-079).
          */
         expect(issueAsStored($alpha, $pending))->toMatchArray([
             'reporter_user_id' => null,

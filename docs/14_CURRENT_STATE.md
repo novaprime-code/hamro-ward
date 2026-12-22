@@ -294,6 +294,29 @@ and never a verdict about the person asking (`D-066`), so the form can grey a
 ward and say when it opens without that endpoint becoming a way to ask whether
 a named account has saved a named ward.
 
+**Leaving the platform** (`HW-E30-F03-T03`, Phase AC) — `GET /api/v1/me/export`
+and `DELETE /api/v1/me`, with the screen at `/{locale}/account/settings`. The
+export is the profile, the saved wards and every report, as a downloaded JSON
+file built from the same resources the screens use; it opens no municipality,
+reading central's index for the same reason the list does.
+
+The deletion asks for the password again, is rate limited, and answers 202
+with the date it completes. In one central transaction the account stops
+working, its sessions, remember token, saved wards, reset tokens and index
+entries go, and a row is written per municipality in
+`account_deletion_tenants` — the outbox in the direction `outbox_events` does
+not run. `EraseDeletedAccounts` works through the ledger every five minutes,
+stamping a row only once that municipality's transaction has committed, so a
+crash repeats the work rather than losing it and one unreachable municipality
+does not hold up the others. `hw:accounts:purge` deletes the row itself, seven
+days later and only once every municipality has reported back.
+
+What happens to a report turns on whether anyone has ruled on it, not on its
+state. Nobody has: everything the citizen wrote is erased in place and the
+report archived, because `issue_status_events` is append-only and no report
+can be deleted at all (`D-079`). Somebody has, or it is published: the
+reporter link goes and the text stays (`D-080`).
+
 ---
 
 ## 4. The demonstration data
@@ -330,9 +353,9 @@ Moderation guidelines and moderator onboarding (`HW-E14-F03`, the documents
 that are all that remains of `HW-E14`); photographs on a report
 (`HW-E12-F01-T01`, waiting on the storage decision), which is now the only
 unbuilt part of `09` §5.5; the map and the filters on a ward's report list, both
-v0.3; the rest of the account area — account deletion and the data export
-(`HW-E30-F03-T03`, waiting on `HW-E30-F02-T01`) and Settings
-(`HW-E30-F01`) — the staff dashboard
+v0.3; the privacy notice and About updated for accounts, saved wards and
+reporter links (`HW-E30-F03-T04`, the prose that is all that remains of
+`HW-E30`); the staff dashboard
 (`HW-E13-F03`), promises, the election module, the AI assistant, Cloudflare
 cache purge alongside revalidation, and a command to publish a place. Also: no
 real geography import has been run — the importer exists, the data does not.
@@ -396,29 +419,34 @@ real geography import has been run — the importer exists, the data does not.
 ## 8. What to do next
 
 The demonstration data is the test data until the owner decides otherwise
-(`D-030`), so work continues on v0.2 against it. `HW-E14` now needs only its
-two operations documents (`HW-E14-F03`), which are the owner's to write; the
-code of the epic is done. The citizen's half of reporting now runs end to end
-as well, a citizen can follow what they filed, and a municipality can narrow
-who may report. `09_UX_UI_SPEC.md` now describes the screens as built, and CI
-has its first accessibility gate. Two things are in front of the next
-feature:
+(`D-030`), so work continues on v0.2 against it.
 
-1. **Object storage** (`HW-E12-F01`) — the R2-versus-MinIO decision. It is now
-   the only thing standing between the report flow and all of §5.5: the form's
+**Two epics are now code-complete and need only prose the owner writes.**
+`HW-E14` needs its two operations documents (`HW-E14-F03`); `HW-E30` needs the
+privacy notice and About updated for accounts, saved wards and reporter links
+(`HW-E30-F03-T04`). Everything else in both is built: a citizen can register,
+save wards, file a report, follow it, take a copy of everything the platform
+holds about them, and close the account.
+
+One thing is in front of the next feature:
+
+1. **Object storage** (`HW-E12-F01`) — the R2-versus-MinIO decision. It is the
+   only thing standing between the report flow and all of §5.5: the form's
    step 3 and the issue page both say "photographs are not available yet"
    because the submission endpoint accepts none.
-2. **The report form has been broken in production since it merged**, and the
-   fix is in this batch but not yet on `main` (`D-076`). Until it lands, a
-   citizen reaching `/{locale}/report` on a production build gets a 500. It is
-   the one thing in front of everything else.
 
-`HW-E30-F02` is finished. The rest of the account area — settings
-(`HW-E30-F01`) and account deletion with its data export
-(`HW-E30-F03-T03`) — waits on `HW-E30-F02-T01`, the per-account settings
-table. Deletion is the larger of the two: it has to unlink the reporter in
-every municipality that holds one of their reports, which is the first thing
-to need the outbox in the other direction.
+`HW-E01-F06-T01`, the v0.2 security review, was waiting on
+`HW-E30-F03-T03` and is now unblocked. It is the natural next piece of work:
+the account area reached its full shape in this batch, and the review is
+meant to look at it whole.
+
+An earlier version of this section said the rest of the account area was
+blocked on "`HW-E30-F02-T01`, the per-account settings table". That was wrong
+twice over: `HW-E30-F01` is account *authentication*, which was already built,
+and `HW-E30-F02-T01` is the *saved wards* API, also built. There is no
+per-account settings table task in `HW-E30`, and nothing in the epic was
+blocked on one. `09_UX_UI_SPEC.md` §5.6 repeated the same mistake and is
+corrected with it.
 
 Choosing a pilot municipality (`D-006`) and loading real data
 (`HW-E06-F01`, `HW-E06-F02-T02`) wait for the owner's decision.
@@ -469,7 +497,13 @@ is never printed as words · `D-057` an unknown tracking code answers 200 and
 `D-073` a component that belongs to the layout lives in `layout/` ·
 `D-074` contrast is checked twice, in a browser and over the source ·
 `D-075` a card that is the whole of a page carries the page's `h1` ·
-`D-076` a page whose content depends on the query string is marked dynamic.
+`D-076` a page whose content depends on the query string is marked dynamic ·
+`D-077` a card pays for its own padding · `D-078` "no colour outside
+`tokens.css`" is a test, not a comment · `D-079` a report cannot be deleted,
+so it is erased in place · `D-080` a report somebody has ruled on keeps its
+text · `D-081` every municipality gets a deletion ledger row, not only the
+ones central says hold a report · `D-082` the account row waits for the clock
+AND for every municipality · `D-083` `/{locale}/account/settings` exists.
 
 Full text and reasoning in `DECISIONS.md` up to `D-016`; from `D-017` on, under
 "Decided" in `CHANGELOG.md`.

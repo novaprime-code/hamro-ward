@@ -49,7 +49,7 @@ use Illuminate\Support\Facades\DB;
  * at least one timeline event from the moment it was filed, so no report can
  * ever be deleted by this application. Erasing the contents in place is the
  * same outcome for the citizen and does not need the timeline weakened for
- * everybody else (D-077). What is left is a husk: a ward, a category and a
+ * everybody else (D-079). What is left is a husk: a ward, a category and a
  * date, which is not personal data and which keeps the tracking code they
  * were given resolving to something rather than to nothing.
  *
