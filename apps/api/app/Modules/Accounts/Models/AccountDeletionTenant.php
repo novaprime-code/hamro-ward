@@ -53,6 +53,40 @@ final class AccountDeletionTenant extends Model
         return $query->whereNull('completed_at')->orderBy('created_at');
     }
 
+    /**
+     * Stamps this row done.
+     *
+     * A keyed update, not save(): the key is composite, so Eloquent -- which
+     * believes in `id` -- writes `where id is null` and the update hits
+     * nothing, or everything. UserIssueIndexEntry says the same in its own
+     * docblock; this is that warning applied.
+     */
+    public function markCompleted(): void
+    {
+        self::query()
+            ->where('user_id', $this->user_id)
+            ->where('tenant_id', $this->tenant_id)
+            ->update([
+                'completed_at' => now(),
+                'attempts' => $this->attempts + 1,
+                'last_error' => null,
+                'updated_at' => now(),
+            ]);
+    }
+
+    /** Records a municipality that refused, leaving the row outstanding. */
+    public function markFailed(string $error): void
+    {
+        self::query()
+            ->where('user_id', $this->user_id)
+            ->where('tenant_id', $this->tenant_id)
+            ->update([
+                'attempts' => $this->attempts + 1,
+                'last_error' => mb_substr($error, 0, 500),
+                'updated_at' => now(),
+            ]);
+    }
+
     /** @return BelongsTo<Tenant, $this> */
     public function tenant(): BelongsTo
     {

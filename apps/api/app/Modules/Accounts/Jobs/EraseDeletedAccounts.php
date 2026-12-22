@@ -64,7 +64,7 @@ final class EraseDeletedAccounts implements ShouldBeUnique, ShouldQueue
              * hard delete for ever.
              */
             if (! $tenant instanceof Tenant) {
-                $row->forceFill(['completed_at' => now(), 'last_error' => null])->save();
+                $row->markCompleted();
 
                 continue;
             }
@@ -76,11 +76,7 @@ final class EraseDeletedAccounts implements ShouldBeUnique, ShouldQueue
                     allowInactive: true,
                 );
 
-                $row->forceFill([
-                    'completed_at' => now(),
-                    'attempts' => $row->attempts + 1,
-                    'last_error' => null,
-                ])->save();
+                $row->markCompleted();
 
                 Log::info('Account erased from a municipality', [
                     'tenant_id' => $tenant->id,
@@ -95,10 +91,7 @@ final class EraseDeletedAccounts implements ShouldBeUnique, ShouldQueue
                  * becoming somewhere a reporter's identity is written down
                  * again.
                  */
-                $row->forceFill([
-                    'attempts' => $row->attempts + 1,
-                    'last_error' => mb_substr($e->getMessage(), 0, 500),
-                ])->save();
+                $row->markFailed($e->getMessage());
 
                 Log::warning('A municipality refused an account erasure', [
                     'tenant_id' => $tenant->id,
