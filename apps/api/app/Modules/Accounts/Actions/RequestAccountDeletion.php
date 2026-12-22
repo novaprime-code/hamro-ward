@@ -69,6 +69,7 @@ final class RequestAccountDeletion
             UserIssueIndexEntry::query()->where('user_id', $user->id)->delete();
 
             $this->revokeSessions($user);
+            $this->forgetPasswordResets($user);
             $this->fanOutToEveryMunicipality($user);
 
             $this->audit->central(
@@ -99,6 +100,20 @@ final class RequestAccountDeletion
         DB::connection((string) config('tenancy.central_connection'))
             ->table((string) config('session.table', 'sessions'))
             ->where('user_id', $user->id)
+            ->delete();
+    }
+
+    /**
+     * A reset token is keyed by email, not by user id, so the hard delete in
+     * seven days would not take it: the account row would be gone and its
+     * address would still be sitting in the database. It is also the one row
+     * that could put a password back on an account that is on its way out.
+     */
+    private function forgetPasswordResets(User $user): void
+    {
+        DB::connection((string) config('tenancy.central_connection'))
+            ->table('password_reset_tokens')
+            ->where('email', $user->email)
             ->delete();
     }
 
