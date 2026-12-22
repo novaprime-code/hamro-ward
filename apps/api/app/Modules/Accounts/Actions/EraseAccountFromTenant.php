@@ -6,9 +6,10 @@ namespace App\Modules\Accounts\Actions;
 
 use App\Modules\Audit\Actions\RecordAuditEvent;
 use App\Modules\Audit\Enums\ActorType;
+use App\Modules\Issues\Enums\LocationPrecision;
 use App\Modules\Issues\Enums\ModerationState;
+use App\Modules\Issues\Enums\ReporterRelationship;
 use App\Modules\Issues\Models\Issue;
-use App\Modules\Issues\Models\IssueStatusEvent;
 use App\Modules\Moderation\Enums\ModerationSubject;
 use App\Modules\Moderation\Models\ModerationItem;
 use Illuminate\Support\Facades\DB;
@@ -27,18 +28,30 @@ use Illuminate\Support\Facades\DB;
  * is a different question from its state:
  *
  *   - **Nobody has ruled on it** — no moderation decision has been recorded,
- *     and it is not approved. Then nothing was ever published and nobody has
- *     relied on it, so the report is withdrawn in the full sense: the issue,
- *     its status events and its queue item are deleted. This is the common
- *     case and the one docs/12 §15 describes as "deleted with the issue".
+ *     and it is not approved. Nothing was ever published and nobody has
+ *     relied on it, so everything the citizen wrote is erased: the reporter
+ *     link, the title, the description, the point on the map, the address
+ *     they typed and the device fingerprint. The report is archived, and its
+ *     queue item goes, because there is no longer anything to rule on.
  *
  *   - **Someone has ruled on it, or it is published.** The reporter link is
- *     nulled and the row stays. An approved report stays exactly as it is,
- *     an anonymous community report, which is §15's own wording. One that is
- *     not approved is also moved to `archived`, because a moderator must not
- *     be asked to rule on a report whose reporter has left — and `archived`
- *     is how a report leaves the live queue without the decision trail being
- *     destroyed with it.
+ *     nulled and the content stays: an approved report stays exactly as it
+ *     is, an anonymous community report, which is docs/12 §15's own wording,
+ *     and one a moderator has ruled on keeps the text their judgement was
+ *     about. If it is not approved it is archived too, because a moderator
+ *     must not be asked to rule on a report whose reporter has left.
+ *
+ * THE ROW ITSELF CANNOT GO, and docs/12 §15 asks for something the schema
+ * forbids. §15 says a pending report is "deleted with the issue"; docs/05
+ * §FR-ISS-08 makes `issue_status_events` append-only — a trigger refuses
+ * UPDATE and DELETE, and the application role is not granted DELETE on it at
+ * all — and that table's foreign key to `issues` restricts. Every report has
+ * at least one timeline event from the moment it was filed, so no report can
+ * ever be deleted by this application. Erasing the contents in place is the
+ * same outcome for the citizen and does not need the timeline weakened for
+ * everybody else (D-077). What is left is a husk: a ward, a category and a
+ * date, which is not personal data and which keeps the tracking code they
+ * were given resolving to something rather than to nothing.
  *
  * Deleting the decisions instead and then the item would be the simpler code
  * and the wrong behaviour: `moderation_decisions` restricts deletion of its
@@ -47,6 +60,10 @@ use Illuminate\Support\Facades\DB;
  */
 final class EraseAccountFromTenant
 {
+    private const WITHDRAWN_TITLE = 'Withdrawn report';
+
+    private const WITHDRAWN_DESCRIPTION = 'Withdrawn when the reporter deleted their account.';
+
     public function __construct(private readonly RecordAuditEvent $audit) {}
 
     /**
@@ -104,14 +121,42 @@ final class EraseAccountFromTenant
         return $item === null || ! $item->decisions()->exists();
     }
 
-    /** Status events first: their foreign key to the issue restricts deletion. */
+    /**
+     * Everything the citizen wrote, gone, and the row left behind carrying
+     * nothing of theirs.
+     *
+     * The placeholders are not display text and no screen reads them: the
+     * report is archived, which is outside both the public query and the
+     * queue. They exist because `title` and `description` are NOT NULL with
+     * length checks of 5 and 10, so "empty" is not a value the table accepts.
+     *
+     * The fingerprint is replaced rather than blanked, and derived from the
+     * issue id so that it stays unique: it is indexed with `submitted_at` for
+     * the abuse limits, and one shared constant across every withdrawn report
+     * would put them all in one bucket.
+     */
     private function withdraw(Issue $issue, ?ModerationItem $item): void
     {
-        IssueStatusEvent::query()->where('issue_id', $issue->id)->delete();
+        $issue->forceFill([
+            'reporter_user_id' => null,
+            'reporter_relationship' => ReporterRelationship::Other,
+            'reporter_link_purge_after' => null,
+            'client_fingerprint' => hash('sha256', 'withdrawn:'.$issue->id),
+            'title' => self::WITHDRAWN_TITLE,
+            'description' => self::WITHDRAWN_DESCRIPTION,
+            'location_text' => null,
+            'location_public_precision' => LocationPrecision::WardOnly,
+            'moderation_state' => ModerationState::Archived,
+        ])->save();
+
+        // Geography is never mapped on the model, so the point is dropped
+        // with the explicit SQL every other writer of this column uses.
+        DB::connection('tenant')
+            ->table('issues')
+            ->where('id', $issue->id)
+            ->update(['location' => null]);
 
         $item?->delete();
-
-        $issue->delete();
     }
 
     private function unlink(Issue $issue, ?ModerationItem $item): void
