@@ -32,6 +32,7 @@ export function SiteHeader({
     account: string;
     myWards: string;
     myReports: string;
+    settings: string;
     signOut: string;
     verifyPending: string;
   };
