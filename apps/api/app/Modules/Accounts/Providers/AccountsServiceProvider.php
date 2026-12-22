@@ -8,6 +8,7 @@ use App\Modules\Accounts\Actions\Fortify\AuthenticateAccount;
 use App\Modules\Accounts\Actions\Fortify\ResetUserPassword;
 use App\Modules\Accounts\Actions\Fortify\UpdateUserPassword;
 use App\Modules\Accounts\Actions\Fortify\UpdateUserProfileInformation;
+use App\Modules\Accounts\Console\PurgeDeletedAccountsCommand;
 use App\Modules\Accounts\Console\ReindexUserIssuesCommand;
 use App\Modules\Accounts\Listeners\StampStaffSignIn;
 use Illuminate\Auth\Events\Login;
@@ -98,7 +99,7 @@ final class AccountsServiceProvider extends ServiceProvider
         Event::listen(Login::class, StampStaffSignIn::class);
 
         if ($this->app->runningInConsole()) {
-            $this->commands([ReindexUserIssuesCommand::class]);
+            $this->commands([PurgeDeletedAccountsCommand::class, ReindexUserIssuesCommand::class]);
         }
     }
 }
