@@ -294,6 +294,24 @@ function withLiveMunicipality(Closure $test, int $wards = 2, int $unpublishedWar
 }
 
 /**
+ * A municipality with however many wards a test needs.
+ *
+ * @return list<AdminUnit>
+ */
+function wardsForAccount(int $count = 1): array
+{
+    $localLevel = AdminUnit::factory()->localLevel(LocalLevelType::Municipality)->published()->create();
+
+    $wards = [];
+
+    for ($number = 1; $number <= $count; $number++) {
+        $wards[] = AdminUnit::factory()->ward($number)->childOf($localLevel)->published()->create();
+    }
+
+    return $wards;
+}
+
+/**
  * Files a report in a municipality the way SubmitIssue does — the row, its
  * first timeline step, and the outbox event — without going through the HTTP
  * endpoint, whose rate limits and Turnstile are IssueSubmissionTest's subject.
