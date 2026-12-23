@@ -3,6 +3,7 @@
 import Link from 'next/link';
 import { useCallback, useEffect, useState } from 'react';
 
+import { PendingPhotographs } from '@/components/civic/photographs';
 import { StaffShell } from '@/components/staff/staff-shell';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { Badge } from '@/components/ui/badge';
@@ -29,6 +30,7 @@ import {
   takeItem,
   waitingLabel,
 } from '@/lib/moderation';
+import { staffPhotographUrl } from '@/lib/photographs';
 
 /**
  * The review screen (HW-E14-F02-T02; 09 §6, FR-MOD-01..06).
@@ -125,7 +127,7 @@ function ReviewBody({
       )}
 
       <div className="grid gap-5 lg:grid-cols-[1fr_22rem]">
-        <Subject item={item} />
+        <Subject item={item} tenantKey={tenantKey} />
         <div className="space-y-5">
           <Assignment
             item={item}
@@ -153,7 +155,11 @@ function ReviewBody({
 }
 
 /** What was reported. Never the reporter: the API does not send one, by design. */
-function Subject({ item }: { item: ItemDetail }) {
+/*
+ * `tenantKey` is here only so the photographs can be addressed: the staff
+ * media route is scoped to a municipality, as every staff route is.
+ */
+function Subject({ item, tenantKey }: { item: ItemDetail; tenantKey: string }) {
   const subject = item.subject;
 
   return (
@@ -196,11 +202,29 @@ function Subject({ item }: { item: ItemDetail }) {
             </dl>
 
             {/*
-              Photographs are part of a report (09 §6) but no report can carry one
-              yet: object storage is HW-E12-F01, still undecided between R2 and
-              MinIO. Saying so is better than an empty frame that looks broken.
+              The photographs (09 §6; HW-E12). Served by a staff route that
+              re-checks this moderator's membership on every request, rather
+              than linked — a link would keep working after they lost it, and
+              after the report was rejected.
+
+              Every photograph, the unprocessed and the failed included: a
+              decision made from a gallery that is quietly short is a
+              decision made on the wrong report.
             */}
-            <p className="text-sm text-muted-foreground">Photographs arrive with HW-E12; no report carries one yet.</p>
+            {subject.photographs.length > 0 && (
+              <div className="space-y-2">
+                <h3 className="text-sm font-medium text-muted-foreground">Photographs</h3>
+                <PendingPhotographs
+                  photographs={subject.photographs}
+                  copy={{
+                    alt: 'A photograph sent with this report',
+                    processing: 'Processing',
+                    failed: 'Could not be read',
+                  }}
+                  urlFor={(mediaId) => staffPhotographUrl(tenantKey, mediaId, 'lg')}
+                />
+              </div>
+            )}
           </>
         )}
       </article>

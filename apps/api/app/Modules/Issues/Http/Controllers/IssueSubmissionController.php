@@ -13,6 +13,7 @@ use App\Modules\Issues\Enums\LocationPrecision;
 use App\Modules\Issues\Models\TenantIssueCategory;
 use App\Modules\Issues\Settings\IssueSettings;
 use App\Modules\Issues\Support\ClientFingerprint;
+use App\Modules\Media\Exceptions\UploadRefused;
 use App\Modules\Tenancy\Models\Tenant;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -88,6 +89,16 @@ final class IssueSubmissionController
             'location_public_precision' => ['sometimes', Rule::enum(LocationPrecision::class)],
             'location_text' => ['nullable', 'string', 'max:200'],
 
+            /*
+             * The photographs, as ids from the upload endpoint, in the order
+             * the reporter arranged them (HW-E12-F01-T03). Only the shape is
+             * checked here; whether each one exists, belongs to this account
+             * and is still unattached is AttachMedia's, inside the same
+             * transaction as the report.
+             */
+            'media_ids' => ['sometimes', 'array', 'max:'.(int) config('media.max_per_issue')],
+            'media_ids.*' => ['uuid'],
+
             'turnstile_token' => ['sometimes', 'nullable', 'string'],
         ]);
 
@@ -103,24 +114,39 @@ final class IssueSubmissionController
             ]);
         }
 
-        $issue = $submit->handle(
-            tenant: $tenant,
-            user: $user,
-            ward: $ward,
-            input: [
-                'category_key' => $validated['category_key'],
-                'title' => $validated['title'],
-                'description' => $validated['description'],
-                'language' => IssueLanguage::from($validated['language']),
-                'latitude' => isset($validated['latitude']) ? (float) $validated['latitude'] : null,
-                'longitude' => isset($validated['longitude']) ? (float) $validated['longitude'] : null,
-                'location_public_precision' => isset($validated['location_public_precision'])
-                    ? LocationPrecision::from($validated['location_public_precision'])
-                    : LocationPrecision::Approximate,
-                'location_text' => $validated['location_text'] ?? null,
-            ],
-            fingerprint: ClientFingerprint::of($request),
-        );
+        /** @var list<string> $mediaIds */
+        $mediaIds = array_values($validated['media_ids'] ?? []);
+
+        try {
+            $issue = $submit->handle(
+                tenant: $tenant,
+                user: $user,
+                ward: $ward,
+                input: [
+                    'category_key' => $validated['category_key'],
+                    'title' => $validated['title'],
+                    'description' => $validated['description'],
+                    'language' => IssueLanguage::from($validated['language']),
+                    'latitude' => isset($validated['latitude']) ? (float) $validated['latitude'] : null,
+                    'longitude' => isset($validated['longitude']) ? (float) $validated['longitude'] : null,
+                    'location_public_precision' => isset($validated['location_public_precision'])
+                        ? LocationPrecision::from($validated['location_public_precision'])
+                        : LocationPrecision::Approximate,
+                    'location_text' => $validated['location_text'] ?? null,
+                    'media_ids' => $mediaIds,
+                ],
+                fingerprint: ClientFingerprint::of($request),
+            );
+        } catch (UploadRefused $refusal) {
+            /*
+             * A photograph that cannot be attached is a fault in the form's
+             * own state, not in the report: the citizen's words are fine and
+             * the picture is the thing to fix. 422 against the field, with
+             * the action's sentence, so the form can mark the gallery rather
+             * than the whole submission.
+             */
+            throw ValidationException::withMessages(['media_ids' => $refusal->getMessage()]);
+        }
 
         return response()->json([
             'data' => [

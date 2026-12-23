@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Modules\Media\Jobs;
 
+use App\Modules\Media\Actions\PublishIssueMedia;
 use App\Modules\Media\Enums\MediaStatus;
 use App\Modules\Media\Models\Media;
 use App\Modules\Tenancy\Models\Tenant;
@@ -45,7 +46,7 @@ final class ProcessImage implements ShouldQueue
         public readonly string $mediaId,
     ) {}
 
-    public function handle(TenantManager $tenancy): void
+    public function handle(TenantManager $tenancy, PublishIssueMedia $publish): void
     {
         $tenant = Tenant::query()->find($this->tenantId);
 
@@ -53,7 +54,7 @@ final class ProcessImage implements ShouldQueue
             return;
         }
 
-        $tenancy->run($tenant, function (): void {
+        $tenancy->run($tenant, function () use ($publish): void {
             $media = Media::query()->find($this->mediaId);
 
             if ($media === null || $media->status === MediaStatus::Ready) {
@@ -65,7 +66,19 @@ final class ProcessImage implements ShouldQueue
                 $this->process($media);
             } catch (Throwable $failure) {
                 $this->fail_($media, $failure);
+
+                return;
             }
+
+            /*
+             * A photograph can finish processing after its report was
+             * approved — a moderator working a short queue can beat the
+             * worker by seconds. The approval could not publish what was not
+             * yet ready, so the photograph asks on its own way out whether
+             * the report it belongs to is already public. Nothing happens
+             * here for the ordinary case of an unattached or pending one.
+             */
+            $publish->publishIfApproved($media);
         });
     }
 

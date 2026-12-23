@@ -59,6 +59,7 @@ final class ApprovedIssues
     public function one(string $wardId, string $publicId): ?Issue
     {
         return $this->select()
+            ->with('photos')
             ->where('ward_id', $wardId)
             ->where('public_id', $publicId)
             ->first();
@@ -77,6 +78,7 @@ final class ApprovedIssues
     public function byPublicId(string $publicId): ?Issue
     {
         return $this->select()
+            ->with('photos')
             ->where('public_id', $publicId)
             ->first();
     }
@@ -92,6 +94,11 @@ final class ApprovedIssues
     /**
      * The public columns, with the location already reduced to what this
      * report's precision allows.
+     *
+     * The photographs are NOT loaded here. A ward page lists twenty reports
+     * and shows none of them, so the two single-report lookups ask for
+     * `photos` themselves and the list does not pay for a query it would
+     * throw away.
      *
      * @return Builder<Issue>
      */

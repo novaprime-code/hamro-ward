@@ -6,6 +6,7 @@ namespace App\Modules\Accounts\Http\Resources;
 
 use App\Modules\Issues\Http\Resources\PublicIssueResource;
 use App\Modules\Issues\Models\Issue;
+use App\Modules\Media\Http\Resources\PhotographResource;
 use App\Modules\Moderation\Enums\ModerationDecisionType;
 use App\Modules\Moderation\Models\ModerationDecision;
 use App\Modules\Moderation\Models\ModerationItem;
@@ -57,6 +58,21 @@ final class MyIssueDetailResource
              * again for no reader who needs it.
              */
             'location_text' => $issue->location_text,
+
+            /*
+             * Their own photographs, whatever state they are in
+             * (HW-E12-F01-T03). No URLs: these are fetched one at a time from
+             * the route under this report's own address, which re-checks on
+             * every request that the session is the reporter's.
+             *
+             * A reporter is shown a photograph that failed to process, and
+             * told so, rather than left wondering which of the three they
+             * sent did not arrive.
+             */
+            'photographs' => $issue->photos
+                ->map(fn ($photo): array => PhotographResource::inReview($photo))
+                ->values()
+                ->all(),
 
             'ward' => $ward,
             'local_level' => $localLevel,

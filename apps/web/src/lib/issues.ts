@@ -1,6 +1,7 @@
 import { formatNumber } from '@/i18n/config';
 import type { Locale } from '@/i18n/config';
 import type { Bilingual } from '@/lib/api';
+import type { PublishedPhotograph } from '@/lib/photographs';
 
 /**
  * What a published report looks like to a reader, and the few decisions that
@@ -47,6 +48,12 @@ export type TimelineEntry = {
 
 export type IssueDetail = IssueRow & {
   timeline: TimelineEntry[];
+  /*
+   * Published photographs only, and only on a detail response. A ward page
+   * lists twenty reports and shows none of them, so the list query does not
+   * pay for them (ApprovedIssues).
+   */
+  photographs: PublishedPhotograph[];
   ward: { number: number; name: Bilingual; slug_path: string };
   local_level: { slug_path: string; name: Bilingual; type: string | null };
 };

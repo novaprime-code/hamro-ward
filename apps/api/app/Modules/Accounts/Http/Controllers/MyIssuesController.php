@@ -149,7 +149,7 @@ final class MyIssuesController
              */
             $ward = TenantAdminUnit::query()->whereKey($issue->ward_id)->first();
 
-            $issue->load('statusEvents', 'category');
+            $issue->load('statusEvents', 'category', 'photos');
 
             return response()->json([
                 'data' => MyIssueDetailResource::from(

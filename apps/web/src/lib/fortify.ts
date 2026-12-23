@@ -100,6 +100,43 @@ export async function fortifyRequest(
   return { status: response.status, body: parsed, retryAfter: response.headers.get('Retry-After') };
 }
 
+/**
+ * One same-origin multipart call, for the one thing the API takes as a file.
+ *
+ * Separate from fortifyRequest rather than a branch inside it, because the
+ * two differ in the one place that matters: the Content-Type header is NOT
+ * set here. A multipart body needs a boundary, and only the browser knows
+ * the boundary it generated — writing the header by hand produces a request
+ * the server cannot parse, which is a confusing 422 rather than an error.
+ */
+export async function fortifyUpload(path: string, form: FormData): Promise<FortifyResponse> {
+  const headers: Record<string, string> = { Accept: 'application/json' };
+  const token = readXsrfToken(document.cookie);
+
+  if (token !== null) {
+    headers['X-XSRF-TOKEN'] = token;
+  }
+
+  const response = await fetch(path, {
+    method: 'POST',
+    headers,
+    credentials: 'same-origin',
+    cache: 'no-store',
+    body: form,
+  });
+
+  const text = await response.text();
+  let parsed: unknown = null;
+
+  try {
+    parsed = text === '' ? null : JSON.parse(text);
+  } catch {
+    parsed = null;
+  }
+
+  return { status: response.status, body: parsed, retryAfter: response.headers.get('Retry-After') };
+}
+
 /** Sanctum's CSRF cookie; needed once before the first write in a session. */
 export async function ensureCsrfCookie(): Promise<void> {
   await fetch('/sanctum/csrf-cookie', { credentials: 'same-origin', cache: 'no-store' });

@@ -12,6 +12,7 @@
  */
 
 import { fortifyRequest, type FortifyResponse } from '@/lib/fortify';
+import type { PendingPhotograph } from '@/lib/photographs';
 
 export type ModerationState = 'pending' | 'approved' | 'rejected' | 'needs_review' | 'flagged' | 'archived';
 
@@ -70,6 +71,13 @@ export type IssueSubject = {
   category: { key: string; label: { ne: string | null; en: string | null } };
   ward: { number: number | null; name: { ne: string | null; en: string | null } } | null;
   location: { precision: string; text: string | null };
+  /*
+   * Every photograph on the report, with no URL (HW-E12-F01-T03). A moderator
+   * reaches the bytes through the staff media route, which checks their
+   * membership on every request; a link in this body would be one that kept
+   * working after they lost it.
+   */
+  photographs: PendingPhotograph[];
   moderation_state: ModerationState;
   lifecycle_status: string;
   submitted_at: string;

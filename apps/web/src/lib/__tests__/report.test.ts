@@ -114,6 +114,31 @@ describe('submitBody', () => {
     });
   });
 
+  /*
+   * The ids of the photographs that arrived, and nothing about the ones that
+   * did not (HW-E12). Naming an id the server cannot attach refuses the whole
+   * report, which is a heavy price for a picture the person could simply drop.
+   */
+  it('names the photographs that arrived, and leaves out the ones that did not', () => {
+    const body = submitBody(
+      {
+        ...good,
+        photos: [
+          { key: 'a', name: 'a.jpg', preview: 'blob:a', status: 'ready', mediaId: 'id-a', error: null },
+          { key: 'b', name: 'b.jpg', preview: 'blob:b', status: 'uploading', mediaId: null, error: null },
+          { key: 'c', name: 'c.jpg', preview: 'blob:c', status: 'failed', mediaId: null, error: 'Too large' },
+        ],
+      },
+      null,
+    );
+
+    expect(body.media_ids).toEqual(['id-a']);
+  });
+
+  it('sends no media_ids at all when no photograph was chosen', () => {
+    expect(submitBody(good, null)).not.toHaveProperty('media_ids');
+  });
+
   it('trims, and leaves an empty place description out rather than sending ""', () => {
     const body = submitBody({ ...good, title: '  Blocked drain  ', location: { kind: 'described', text: '   ' } }, null);
 

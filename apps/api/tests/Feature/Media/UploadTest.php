@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use App\Modules\Accounts\Models\User;
+use App\Modules\Media\Actions\PublishIssueMedia;
 use App\Modules\Media\Enums\MediaStatus;
 use App\Modules\Media\Enums\MediaVisibility;
 use App\Modules\Media\Jobs\ProcessImage;
@@ -48,41 +49,6 @@ function uploadableTenant(Closure $test, ?Tenant $tenant = null): void
         publishAncestorsOf($ready);
         $test($ready);
     }, $tenant ?? tenantWithPublishedWards());
-}
-
-/** Where a municipality's uploads go. */
-function uploadUrl(Tenant $tenant): string
-{
-    return '/api/v1/uploads/'.tenantPath($tenant);
-}
-
-/** A real JPEG, carrying real GPS coordinates in its EXIF. */
-function photoWithGps(string $name = 'pothole.jpg', int $width = 1200, int $height = 800): UploadedFile
-{
-    $path = tempnam(sys_get_temp_dir(), 'hw-photo').'.jpg';
-
-    $image = imagecreatetruecolor($width, $height);
-    imagefilledrectangle($image, 0, 0, $width, $height, (int) imagecolorallocate($image, 40, 80, 60));
-    imagejpeg($image, $path, 90);
-    imagedestroy($image);
-
-    // Little-endian TIFF whose IFD0 points at a GPS IFD: a point in Kathmandu.
-    $tiff = "II\x2A\x00\x08\x00\x00\x00".pack('v', 1).pack('vvVV', 0x8825, 4, 1, 26).pack('V', 0);
-    $valuesAt = 26 + 2 + (4 * 12) + 4;
-    $gps = pack('v', 4)
-        .pack('vvVa4', 1, 2, 2, "N\x00\x00\x00")
-        .pack('vvVV', 2, 5, 3, $valuesAt)
-        .pack('vvVa4', 3, 2, 2, "E\x00\x00\x00")
-        .pack('vvVV', 4, 5, 3, $valuesAt + 24)
-        .pack('V', 0)
-        .pack('VVVVVV', 27, 1, 42, 1, 25, 1)
-        .pack('VVVVVV', 85, 1, 18, 1, 55, 1);
-
-    $app1 = "Exif\x00\x00".$tiff.$gps;
-    $jpeg = (string) file_get_contents($path);
-    file_put_contents($path, substr($jpeg, 0, 2)."\xFF\xE1".pack('n', strlen($app1) + 2).$app1.substr($jpeg, 2));
-
-    return new UploadedFile($path, $name, 'image/jpeg', null, true);
 }
 
 /** A file of the given bytes, whatever it claims to be. */
@@ -237,7 +203,7 @@ it('strips every trace of the camera, writes both sizes and deletes the original
         expect($before)->toBeArray()
             ->and($before['GPSLatitude'] ?? null)->not->toBeNull();
 
-        (new ProcessImage($tenant->id, $media->id))->handle(app(TenantManager::class));
+        (new ProcessImage($tenant->id, $media->id))->handle(app(TenantManager::class), app(PublishIssueMedia::class));
 
         /*
          * Inside the tenant, because a date cast asks the connection for its
@@ -300,13 +266,14 @@ it('can be told to process the same photograph twice', function (): void {
         $media = inTenant($tenant, fn (): Media => Media::query()->sole());
         $job = new ProcessImage($tenant->id, $media->id);
         $tenancy = app(TenantManager::class);
+        $publish = app(PublishIssueMedia::class);
 
-        $job->handle($tenancy);
+        $job->handle($tenancy, $publish);
         $first = inTenant($tenant, fn (): Media => Media::query()->sole());
 
         // The original is already gone; a second run must not take that as a
         // failure, and must not touch what the first run produced.
-        $job->handle($tenancy);
+        $job->handle($tenancy, $publish);
         $second = inTenant($tenant, fn (): Media => Media::query()->sole());
 
         expect($second->status)->toBe(MediaStatus::Ready)
@@ -333,7 +300,7 @@ it('records why processing failed, in words', function (): void {
         // The bytes vanish between upload and processing.
         Storage::disk('local')->delete((string) $media->original_key);
 
-        (new ProcessImage($tenant->id, $media->id))->handle(app(TenantManager::class));
+        (new ProcessImage($tenant->id, $media->id))->handle(app(TenantManager::class), app(PublishIssueMedia::class));
 
         $media = inTenant($tenant, fn (): Media => Media::query()->sole());
 

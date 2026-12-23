@@ -27,8 +27,9 @@ who filed it can see it in their own account, in every municipality they have
 reported in, including while it is still waiting. A municipality that needs
 to can now narrow who may report: an operator sets its reporting scope to
 saved wards only, with a cooldown, and the form, the ward page and the
-submission endpoint all honour it. There is still no real data, no staff
-dashboard, no photographs on a report, and no production environment.
+submission endpoint all honour it. A report can now carry photographs, and
+they stay unreachable until a moderator approves it. There is still no real
+data, no staff dashboard, and no production environment.
 
 ---
 
@@ -165,14 +166,25 @@ proxy. Both mails go to `FRONTEND_URL` in the account's language; the reset
 mail previously threw rather than sending. Turnstile guards sign-up and is off
 wherever no secret is configured.
 
-**Photographs** (`HW-E12-F01-T01`, `T02`, Phase S) — `POST
+**Photographs** (`HW-E12-F01`, Phases S and AC — the epic is done) — `POST
 /api/v1/uploads/{province}/{district}/{local_level}` for a signed-in citizen
 with a confirmed address, validated by magic bytes rather than by name, then
 `ProcessImage` re-encodes to WebP at two sizes and deletes the original, which
-is what removes EXIF and GPS. Everything stays on the private disk: nothing
-can approve a report yet. R2 buckets are `HW-E12-F01-T03`. On the browser side
-`lib/downscale.ts` shrinks a photograph to 2,000px and re-encodes it before
-upload, which spares the data and keeps the GPS off the wire entirely.
+is what removes EXIF and GPS. The report flow's step 3 picks up to four,
+shrinking each to 2,000px in the browser first (`lib/downscale.ts`) so the
+data is spared and the GPS never leaves the phone, and names their ids on
+submission; `AttachMedia` claims them inside the same transaction as the
+report.
+
+Everything lands on the PRIVATE disk and stays there until a moderator
+approves the report, at which point `PublishIssueMedia` copies each variant to
+the public one; a rejection or an archive deletes the public copies and keeps
+the private ones (FR-MED-03, `D-079`). Before that, the only two people who
+may look are the moderator deciding it and the citizen who sent it, each
+through a streaming route that re-checks their session on every request rather
+than a signed URL that would outlive the decision (`D-080`). Both buckets are
+plain S3 disks (`r2_private`, `r2_public`), so R2 and MinIO differ only by
+environment variable — local storage by default.
 
 **Saved wards and the account corner** (`HW-E30-F02-T01`, `T02`,
 `HW-E30-F01-T04`, Phase Q) — `/api/v1/me/wards` (list, add, remove, set the
@@ -327,10 +339,8 @@ Demo path: `/ne` → `/ne/palika/koshi/sunsari/koshara` → wards 1 to 4 in orde
 ## 5. What is not built
 
 Moderation guidelines and moderator onboarding (`HW-E14-F03`, the documents
-that are all that remains of `HW-E14`); photographs on a report
-(`HW-E12-F01-T01`, waiting on the storage decision), which is now the only
-unbuilt part of `09` §5.5; the map and the filters on a ward's report list, both
-v0.3; the rest of the account area — account deletion and the data export
+that are all that remains of `HW-E14`); the map and the filters on a ward's
+report list, both v0.3; the rest of the account area — account deletion and the data export
 (`HW-E30-F03-T03`, waiting on `HW-E30-F02-T01`) and Settings
 (`HW-E30-F01`) — the staff dashboard
 (`HW-E13-F03`), promises, the election module, the AI assistant, Cloudflare
@@ -345,7 +355,7 @@ real geography import has been run — the importer exists, the data does not.
 |---|---|
 | **D-006** | the pilot local level is still unchosen. Nothing in code depends on it, and nothing should start to |
 | **B7** | every Nepali string in the UI is a draft pending review by a native speaker |
-| **Storage** | R2 vs MinIO for staging is undecided. It now blocks something: reporting works without photographs, but `FR-ISS-01` allows three per report and `HW-E12-F01-T01` cannot start until this is settled |
+| **Storage** | R2 vs MinIO for staging is no longer a blocker, only a purchase: both are S3 disks and nothing above `config/filesystems.php` knows which (`D-079`). Staging still needs buckets created and `R2_*` filled in |
 | **Turnstile** | wired into sign-up (`config/turnstile.php`), but the keys are still empty, so the check is off wherever that stays true |
 | **Mail** | Mailpit on staging; no transactional provider chosen for production. Sign-up now depends on mail actually arriving, so this is on the path to a pilot rather than beside it |
 | **Licence** | undecided |
@@ -401,14 +411,11 @@ two operations documents (`HW-E14-F03`), which are the owner's to write; the
 code of the epic is done. The citizen's half of reporting now runs end to end
 as well, a citizen can follow what they filed, and a municipality can narrow
 who may report. `09_UX_UI_SPEC.md` now describes the screens as built, and CI
-has its first accessibility gate. Two things are in front of the next
-feature:
+has its first accessibility gate. `HW-E12` is finished too: a report carries
+photographs, and they are unreachable until it is approved. One thing is in
+front of the next feature:
 
-1. **Object storage** (`HW-E12-F01`) — the R2-versus-MinIO decision. It is now
-   the only thing standing between the report flow and all of §5.5: the form's
-   step 3 and the issue page both say "photographs are not available yet"
-   because the submission endpoint accepts none.
-2. **The report form has been broken in production since it merged**, and the
+1. **The report form has been broken in production since it merged**, and the
    fix is in this batch but not yet on `main` (`D-076`). Until it lands, a
    citizen reaching `/{locale}/report` on a production build gets a 500. It is
    the one thing in front of everything else.

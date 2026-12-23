@@ -13,6 +13,7 @@ use App\Modules\Issues\Http\Controllers\IssueFormController;
 use App\Modules\Issues\Http\Controllers\IssueSubmissionController;
 use App\Modules\Issues\Http\Controllers\StaffIssueLifecycleController;
 use App\Modules\Issues\Http\Controllers\WardIssuesController;
+use App\Modules\Media\Http\Controllers\PhotographController;
 use App\Modules\Media\Http\Controllers\UploadController;
 use App\Modules\Moderation\Http\Controllers\ModerationAssignmentController;
 use App\Modules\Moderation\Http\Controllers\ModerationDecisionController;
@@ -208,6 +209,18 @@ Route::middleware(['auth:sanctum', 'auth.host'])->group(function (): void {
         ->name('api.v1.me.issues.show');
 
     /*
+     * The reporter's own photographs, before anyone else may see them
+     * (HW-E12-F01-T03). Under the report's own address, because that is what
+     * the ownership check is against: a code of one's own cannot be used to
+     * reach a photograph attached to somebody else's report.
+     */
+    Route::get('/me/issues/{public_id}/photos/{media}/{variant}', [PhotographController::class, 'mine'])
+        ->where('public_id', '[0-9A-Za-z-]{14,20}')
+        ->whereUuid('media')
+        ->where('variant', '[a-z]{2,8}')
+        ->name('api.v1.me.issues.photo');
+
+    /*
      * Reporting a problem (HW-E11-F01-T02, FR-ISS-01). The only write in this
      * API that opens a tenant, so it is the only route that needs both the
      * session and ResolveTenant — which is why it sits here rather than with
@@ -354,6 +367,17 @@ Route::middleware(['auth:sanctum', 'auth.host'])->prefix('staff')->group(functio
             Route::post('/issues/{public_id}/status', StaffIssueLifecycleController::class)
                 ->where('public_id', '[0-9A-Za-z-]{14,20}')
                 ->name('api.v1.staff.issues.status');
+
+            /*
+             * A pending report's photographs, for the moderator deciding it
+             * (HW-E12-F01-T03). Streamed rather than linked: see
+             * PhotographController for why a signed URL is the wrong tool
+             * for something that must stop being readable on rejection.
+             */
+            Route::get('/media/{media}/{variant}', [PhotographController::class, 'staff'])
+                ->whereUuid('media')
+                ->where('variant', '[a-z]{2,8}')
+                ->name('api.v1.staff.media.show');
 
             Route::get('/audit', TenantAuditController::class)
                 ->name('api.v1.staff.audit.index');

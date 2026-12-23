@@ -402,6 +402,7 @@ export function ReportFlow({
               limits={limits}
               fieldErrors={fieldErrors}
               onChange={(change) => setDraft((current) => ({ ...current, ...change }))}
+              onPhotos={(update) => setDraft((current) => ({ ...current, photos: update(current.photos) }))}
             />
           ) : null}
 

@@ -6,6 +6,7 @@ namespace App\Modules\Moderation\Http\Resources;
 
 use App\Modules\Geography\Models\TenantAdminUnit;
 use App\Modules\Issues\Models\Issue;
+use App\Modules\Media\Http\Resources\PhotographResource;
 use App\Modules\Moderation\Enums\ModerationSubject as Subject;
 use App\Modules\Moderation\Models\ModerationItem;
 
@@ -50,7 +51,7 @@ final class ModerationSubjectResource
      */
     private static function issue(ModerationItem $item): ?array
     {
-        $issue = Issue::query()->with('category')->find($item->subject_id);
+        $issue = Issue::query()->with(['category', 'photos'])->find($item->subject_id);
 
         if ($issue === null) {
             return null;
@@ -79,6 +80,23 @@ final class ModerationSubjectResource
                 'precision' => $issue->location_public_precision->value,
                 'text' => $issue->location_text,
             ],
+            /*
+             * The photographs, with no URLs (HW-E12-F01-T03). A moderator
+             * sees them through the staff media route, which checks their
+             * membership on every request; a link in this body would be one
+             * that kept working after they lost it.
+             *
+             * Every photograph, including the ones still processing and the
+             * ones that failed. A moderator deciding a report should be told
+             * that a picture is coming, or that one could not be read, rather
+             * than deciding from a gallery that quietly has fewer items in it
+             * than the citizen sent.
+             */
+            'photographs' => $issue->photos
+                ->map(fn ($photo): array => PhotographResource::inReview($photo))
+                ->values()
+                ->all(),
+
             'moderation_state' => $issue->moderation_state->value,
             'lifecycle_status' => $issue->lifecycle_status->value,
             'submitted_at' => $issue->submitted_at->toIso8601String(),

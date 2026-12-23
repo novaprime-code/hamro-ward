@@ -94,7 +94,7 @@ const TENANT_WRITE_ROUTES = [
  * Endpoints that open a tenant they resolve THEMSELVES, with no middleware to
  * give them away (`HW-E11-F02-T03`).
  *
- * There is one, and it needs this list to exist: /api/v1/issues/{code} takes
+ * The first of them is why this list exists: /api/v1/issues/{code} takes
  * a tracking code and no path, because the code's first four characters are
  * the start of the tenant key. Having no ResolveTenant on it, the classifier
  * below would file it as central — "cannot leak a tenant's rows because it
@@ -117,6 +117,17 @@ const SELF_RESOLVING_TENANT_ROUTES = [
      * keeps each municipality's reports to their own reporter".
      */
     'api.v1.me.issues.show',
+    /*
+     * One photograph of a citizen's own report, by the same tracking code
+     * (`HW-E12-F01-T03`). Tenant-scoped for the same reason and proved the
+     * same way: it opens the municipality the code names, checks
+     * `reporter_user_id` there AND that the photograph belongs to that
+     * report, so a code of one's own cannot reach somebody else's picture.
+     * Its proof is in tests/Feature/Media/IssuePhotographTest.php, "it
+     * serves a pending photograph to its own reporter and 404s for another
+     * citizen".
+     */
+    'api.v1.me.issues.photo',
 ];
 
 /**
@@ -140,6 +151,7 @@ const SELF_RESOLVING_TENANT_ROUTES = [
  */
 const STAFF_TENANT_ROUTES = [
     'api.v1.staff.audit.index',
+    'api.v1.staff.media.show',
     'api.v1.staff.issues.status',
     'api.v1.staff.moderation.assignment.release',
     'api.v1.staff.moderation.assignment.take',

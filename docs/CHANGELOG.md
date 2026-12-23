@@ -2,6 +2,87 @@
 
 Project documentation and architecture changes. Newest first.
 
+## 2026-12-23 — Phase AC: a photograph, and who may see it
+
+`HW-E12` Media Pipeline, finished. The upload endpoint and the processing job
+landed months ago; what was missing was the thing that gives FR-MED-03 ("media
+shall remain private until its parent record is approved") something to be
+about. A photograph had no parent. It was uploaded, re-encoded, stripped of
+its EXIF, written to private storage — and then belonged to nothing, so there
+was no approval for it to wait for and no report it could appear on.
+
+**Decision numbers start at `D-079`.**
+
+### Added
+
+* **A photograph belongs to a report.** `media` gains `issue_id` and
+  `position`, a foreign key that cascades on delete, and an `Issue::photos()`
+  relation. Not a pivot table: a photograph is on one report, and an
+  unattached upload is a NULL the cleanup reads. The submission endpoint takes
+  `media_ids` and attaches them inside the same transaction that writes the
+  report, so a refused photograph refuses the report rather than quietly
+  filing it with fewer pictures than its author chose.
+* **Approval publishes; everything else withdraws.** `PublishIssueMedia`
+  copies each variant from the private disk to the public one when a moderator
+  approves, and deletes the public copies when a report is rejected, archived
+  or sent back. The private copy always stays — a rejection is not a deletion,
+  and an appeal needs the photograph to still exist. A photograph whose
+  processing finishes *after* the approval publishes itself at the end of the
+  job, which is the one ordering the moderator cannot control.
+* **The two buckets.** `r2_private` and `r2_public` in
+  `config/filesystems.php`, as ordinary S3 disks, plus the six `R2_*` and
+  `MEDIA_*` variables in `.env.example`. Local storage still by default, so a
+  clean checkout needs no cloud account.
+* **Two private streaming routes**, because the private bucket has no public
+  address: `/staff/tenants/{key}/media/{media}/{variant}` for the moderator
+  deciding the report, and `/me/issues/{code}/photos/{media}/{variant}` for the
+  citizen who sent it. Both `private, no-store`.
+* **The four placeholders are gone.** The report flow has a real picker that
+  downscales on the phone (FR-MED-04, `lib/downscale.ts` was written for this
+  and had no caller), uploads each photograph as it is chosen and shows its own
+  state; the public issue page renders the published ones; the moderation
+  review and the citizen's own report render the pending ones, failures
+  included.
+* **14 tests in `IssuePhotographTest.php`** for the two acceptance criteria
+  and the paths around them: keys under the owning municipality's prefix on
+  both disks, nothing of a pending report in the public bucket or in any
+  public response, approval publishing and archiving withdrawing, the staff
+  and reporter routes serving one person and 404ing for anyone else, and the
+  database refusing a public row by hand.
+
+### Decided
+
+* **`D-079` — the private/public split is two buckets, not two prefixes.**
+  The rule being kept is that a photograph is unreachable until its report is
+  approved. A bucket that is private as a whole keeps that rule even if an
+  object is written with the wrong visibility, a policy is edited by hand, or
+  a future code path forgets; one bucket with a public prefix makes the rule a
+  property of every write instead. Both are plain S3 disks, so R2, MinIO or
+  anything else that speaks S3 differs only by environment variable — the
+  store is configuration, not code.
+* **`D-080` — an unapproved photograph is streamed, never signed.** A
+  pre-signed URL is shorter code and the usual answer, and it is wrong here: a
+  link outlives the page it was put on, works for whoever it is forwarded to,
+  and keeps working after a rejection. Streaming through the API asks "may you
+  see this?" on every request, against the row, so a rejected report's
+  photograph stops being readable the moment it is rejected. The cost is
+  1,600-pixel WebP files passing through the application, seen by one
+  moderator and one reporter, which is not a volume worth trading that for.
+* **`D-081` — a report carries at most three photographs, and the browser
+  shrinks each one first.** Three is FR-ISS-01's number, held in
+  `media.max_per_issue` and checked in validation and again in `AttachMedia`. The downscale to 2,000 px is not a
+  nicety: on a prepaid connection in a ward-office queue, three untouched
+  phone photographs are minutes of waiting and a visible part of somebody's
+  data allowance — and re-encoding onto a canvas leaves the GPS coordinates of
+  their own street on their own phone. The server re-encodes regardless; a
+  browser is not a thing to trust about what it sends.
+* **`D-082` — a moderator and a reporter are shown the photographs that
+  failed.** Both screens list every photograph, including the ones still
+  processing and the ones that could not be read. A decision made from a
+  gallery that is quietly short is a decision made on the wrong report, and a
+  reporter who sent three should not be left guessing which one did not
+  arrive.
+
 ## 2026-12-21 — Phase AB: one card, one set of colours
 
 Two faults with one cause: a component that did not finish a job, so every

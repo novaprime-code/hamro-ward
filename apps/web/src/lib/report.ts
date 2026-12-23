@@ -16,6 +16,7 @@
 import { formatNumber, type Locale } from '@/i18n/config';
 import type { SavedWard } from '@/lib/account-wards';
 import { fortifyRequest, type FortifyResponse } from '@/lib/fortify';
+import { type DraftPhoto, readyIds } from '@/lib/photos';
 
 export type CategoryKey = string;
 
@@ -88,6 +89,13 @@ export type Draft = {
   description: string;
   language: 'ne' | 'en';
   location: LocationChoice;
+  /*
+   * Photographs already uploaded, or on their way (HW-E12). They are part of
+   * the draft rather than state inside the picker because the review step has
+   * to count them and the submission has to name their ids — and because a
+   * person who steps back to fix a title must not lose four uploads.
+   */
+  photos: DraftPhoto[];
 };
 
 export const EMPTY_DRAFT: Draft = {
@@ -97,6 +105,7 @@ export const EMPTY_DRAFT: Draft = {
   description: '',
   language: 'ne',
   location: { kind: 'none' },
+  photos: [],
 };
 
 /* -------------------------------------------------------------------------
@@ -307,6 +316,17 @@ export function submitBody(draft: Draft, turnstileToken: string | null): Record<
     body.latitude = draft.location.latitude;
     body.longitude = draft.location.longitude;
     body.location_public_precision = draft.location.precise ? 'precise' : 'approximate';
+  }
+
+  /*
+   * Only the photographs that actually arrived. One still uploading has no
+   * id to send, and one the server refused never will — naming either would
+   * refuse the whole report over a picture the person can simply drop.
+   */
+  const media = readyIds(draft.photos);
+
+  if (media.length > 0) {
+    body.media_ids = media;
   }
 
   if (turnstileToken !== null && turnstileToken !== '') {
