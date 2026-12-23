@@ -32,3 +32,12 @@ Schedule::command('hw:index:rebuild')->hourly()->withoutOverlapping();
 */
 Schedule::job(new EraseDeletedAccounts)->everyFiveMinutes()->withoutOverlapping();
 Schedule::command('hw:accounts:purge')->dailyAt('03:17')->withoutOverlapping();
+
+/*
+| The 90 days of docs/12 §15 — the other half of the same sentence as the
+| account purge above, and a sweep over every municipality rather than a
+| person's own ledger. Daily, just after the account purge: an account erased
+| this morning has already had its links nulled by its own drain, so this
+| finds only the reports whose reporters asked for nothing.
+*/
+Schedule::command('hw:accounts:purge-reporter-links')->dailyAt('03:47')->withoutOverlapping();

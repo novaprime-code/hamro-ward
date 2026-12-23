@@ -462,7 +462,7 @@ request, made when a ward is chosen.
 |---|---|---|
 | 1 | **Which ward?** Saved wards first, each labelled with its relationship ("स्थायी ठेगाना · वडा १, हिमतारा महानगरपालिका"), then **Another ward**: a municipality select and a ward select. Then location: "Use my location" or "Describe the place" | Prefilled from a ward page. A municipality that is not open shows "Reporting isn't open in this municipality yet" and its row is not selectable. Location permission only on tap. Three public precisions: ward only, approximate (rounded in SQL to three decimal places, about 100 m) and exact, which the reporter has to choose |
 | 2 | **What kind of problem?** A grid of icon + text, one tap | 14 categories, "Other" last. **Choosing one advances by itself** — a Continue button after a single tap is a tap for nothing |
-| 3 | **Tell us about it.** Title, description, and the language this report is written in | Live "N characters left" counters, not "N/120". Guidance: "Describe the problem, not a person." Photographs say "not available yet; up to three can be added later" |
+| 3 | **Tell us about it.** Title, description, and the language this report is written in | Live "N characters left" counters, not "N/120". Guidance: "Describe the problem, not a person." Up to three photographs, each shrunk in the browser before it is sent, uploading as it is chosen and showing its own state |
 | 4 | **Check and send.** Every answer with a **Change** link beside it, the note "Your name is never shown publicly", Turnstile, and **Send report** | Each Change link returns to that step and back |
 | — | **Receipt.** "Report sent. It will appear after review, usually within 24 hours." The tracking code in Latin digits, **Copy code**, **See my reports**, **Report another** | Same verb as the button |
 
@@ -502,8 +502,9 @@ rather than replaced with a generic sentence: "You have sent 3 reports about
 this ward today, which is the limit. You can send another in about 8 hours."
 Those sentences are still **English on a Nepali page**; see §8.
 
-**Not built:** photographs (`HW-E12-F01-T01`, waiting on the storage decision).
-Step 3 and the public issue page both say so in the same words.
+Photographs are accepted in step 3 (up to three, downscaled in the browser, and
+uploaded as chosen). The public issue page shows them only after approval;
+moderators and reporters see pending photographs through authenticated routes.
 
 ### 5.6 Account screens (v0.2)
 

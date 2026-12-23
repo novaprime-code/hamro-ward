@@ -6,6 +6,7 @@ namespace App\Modules\Moderation\Support;
 
 use App\Modules\Issues\Enums\ModerationState;
 use App\Modules\Issues\Models\Issue;
+use App\Modules\Media\Actions\PublishIssueMedia;
 use App\Modules\Moderation\Enums\ModerationSubject;
 use App\Modules\Moderation\Models\ModerationItem;
 use RuntimeException;
@@ -27,6 +28,8 @@ use RuntimeException;
  */
 final class SubjectState
 {
+    public function __construct(private readonly PublishIssueMedia $media) {}
+
     public function apply(ModerationItem $item, ModerationState $state): void
     {
         match ($item->subject_type) {
@@ -57,5 +60,23 @@ final class SubjectState
         }
 
         $issue->save();
+
+        /*
+         * The photographs follow the report across the same line, in the same
+         * breath (FR-MED-03). Not a listener on the save and not a queued
+         * job: a report whose text is public while its photographs are not —
+         * or worse, the other way round — is a privacy outcome, and the gap
+         * where it is true should not be a queue's length. It is outside the
+         * transaction's reach in any case, because the copies are objects in
+         * a bucket and no database can roll those back; doing it here, right
+         * after the row that authorises it, is as close as the two can get.
+         */
+        if ($state === ModerationState::Approved) {
+            $this->media->publish($issue->id);
+
+            return;
+        }
+
+        $this->media->withdraw($issue->id);
     }
 }

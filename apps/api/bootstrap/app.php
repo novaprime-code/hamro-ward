@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use App\Modules\Audit\Http\Middleware\AssignRequestId;
 use App\Modules\Staff\Http\Middleware\AuthenticateForHost;
 use App\Modules\Staff\Http\Middleware\ConfigureAuthForHost;
 use App\Modules\Staff\Http\Middleware\EnsureAdminHost;
@@ -29,6 +30,13 @@ return Application::configure(basePath: dirname(__DIR__))
          * broker and the session cookie before any session starts —
          * appended, so it runs after TrustProxies and sees the forwarded host.
          */
+        /*
+         * First, so that every audit event any later middleware or any
+         * controller writes carries the id, and so the header comes back on
+         * a refusal as well as on a success (docs/06 §19.2).
+         */
+        $middleware->prepend(AssignRequestId::class);
+
         $middleware->append(ConfigureAuthForHost::class);
 
         // Session and CSRF for /api requests from the two first-party hosts

@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Modules\Issues\Http\Resources;
 
 use App\Modules\Issues\Models\Issue;
+use App\Modules\Media\Http\Resources\PhotographResource;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
 
@@ -51,6 +52,36 @@ final class PublicIssueResource extends JsonResource
         ])->values()->all();
     }
 
+    /**
+     * The photographs a reader may see (FR-MED-03).
+     *
+     * Only the published ones, and the filter is PhotographResource's rather
+     * than a condition written out here: a report can hold a photograph that
+     * is still processing, one that failed, and — for the moments between a
+     * decision and its copies landing — one whose state has moved but whose
+     * objects have not. Every one of those returns null and drops out.
+     *
+     * An approved report with no publishable photograph gets an empty list,
+     * not a missing key. A client branching on "is this field here" would
+     * draw a gallery for a report that has none.
+     *
+     * @return list<array<string, mixed>>
+     */
+    public static function photographs(Issue $issue): array
+    {
+        $published = [];
+
+        foreach ($issue->photos as $photo) {
+            $one = PhotographResource::published($photo);
+
+            if ($one !== null) {
+                $published[] = $one;
+            }
+        }
+
+        return $published;
+    }
+
     /** @return array<string, mixed> */
     public function toArray(Request $request): array
     {
@@ -80,6 +111,14 @@ final class PublicIssueResource extends JsonResource
             'provenance' => 'community_report',
 
             'location' => $this->location(),
+
+            /*
+             * Only loaded where a caller asked for them. A ward page lists
+             * twenty reports and shows no pictures, so it does not pay for
+             * twenty media queries; the detail page eager-loads `photos` and
+             * gets them.
+             */
+            'photographs' => $issue->relationLoaded('photos') ? self::photographs($issue) : [],
 
             // The day it was reported and the day it was published. Both, in
             // full: how long a report waited for review is a fact about the

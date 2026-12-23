@@ -57,4 +57,19 @@ final class UploadRefused extends RuntimeException
     {
         return new self('A photo has to belong to a municipality.');
     }
+
+    public static function tooManyPhotographs(int $limit): self
+    {
+        return new self(sprintf('A report can carry at most %d photos.', $limit));
+    }
+
+    /**
+     * One sentence for every way an attachment can fail: unknown id, somebody
+     * else's upload, one already used by another report, one that could not
+     * be processed. See AttachMedia for why they are not told apart.
+     */
+    public static function photographNotAvailable(): self
+    {
+        return new self('One of those photos is not available to attach. Add it again and resend.');
+    }
 }

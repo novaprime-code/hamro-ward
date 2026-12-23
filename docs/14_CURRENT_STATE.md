@@ -27,8 +27,9 @@ who filed it can see it in their own account, in every municipality they have
 reported in, including while it is still waiting. A municipality that needs
 to can now narrow who may report: an operator sets its reporting scope to
 saved wards only, with a cooldown, and the form, the ward page and the
-submission endpoint all honour it. There is still no real data, no staff
-dashboard, no photographs on a report, and no production environment.
+submission endpoint all honour it. A report can now carry photographs, and
+they stay unreachable until a moderator approves it. There is still no real
+data, no staff dashboard, and no production environment.
 
 ---
 
@@ -165,14 +166,25 @@ proxy. Both mails go to `FRONTEND_URL` in the account's language; the reset
 mail previously threw rather than sending. Turnstile guards sign-up and is off
 wherever no secret is configured.
 
-**Photographs** (`HW-E12-F01-T01`, `T02`, Phase S) — `POST
+**Photographs** (`HW-E12-F01`, Phases S and AC — the epic is done) — `POST
 /api/v1/uploads/{province}/{district}/{local_level}` for a signed-in citizen
 with a confirmed address, validated by magic bytes rather than by name, then
 `ProcessImage` re-encodes to WebP at two sizes and deletes the original, which
-is what removes EXIF and GPS. Everything stays on the private disk: nothing
-can approve a report yet. R2 buckets are `HW-E12-F01-T03`. On the browser side
-`lib/downscale.ts` shrinks a photograph to 2,000px and re-encodes it before
-upload, which spares the data and keeps the GPS off the wire entirely.
+is what removes EXIF and GPS. the report flow's step 3 picks up to three,
+shrinking each to 2,000px in the browser first (`lib/downscale.ts`) so the
+data is spared and the GPS never leaves the phone, and names their ids on
+submission; `AttachMedia` claims them inside the same transaction as the
+report.
+
+Everything lands on the PRIVATE disk and stays there until a moderator
+approves the report, at which point `PublishIssueMedia` copies each variant to
+the public one; a rejection or an archive deletes the public copies and keeps
+the private ones (FR-MED-03, `D-084`). Before that, the only two people who
+may look are the moderator deciding it and the citizen who sent it, each
+through a streaming route that re-checks their session on every request rather
+than a signed URL that would outlive the decision (`D-085`). Both buckets are
+plain S3 disks (`r2_private`, `r2_public`), so R2 and MinIO differ only by
+environment variable — local storage by default.
 
 **Saved wards and the account corner** (`HW-E30-F02-T01`, `T02`,
 `HW-E30-F01-T04`, Phase Q) — `/api/v1/me/wards` (list, add, remove, set the
@@ -317,6 +329,16 @@ report archived, because `issue_status_events` is append-only and no report
 can be deleted at all (`D-079`). Somebody has, or it is published: the
 reporter link goes and the text stays (`D-080`).
 
+**The other 90 days** (Phase AD) — §15's retention sentence has a second half:
+a reporter link is removed 90 days after the problem was resolved, whether or
+not its reporter ever asks to leave. `RecordLifecycleChange` writes
+`issues.reporter_link_purge_after` on a move to `resolved` and clears it on a
+move away, so a report resolved, reopened and resolved again is measured from
+the latest resolution; `hw:accounts:purge-reporter-links` sweeps every
+municipality daily and nulls the links whose date has passed, leaving the
+report itself alone. Central's copy of those reports goes with them through
+the outbox, which already treats a report with no reporter as a delete.
+
 ---
 
 ## 4. The demonstration data
@@ -350,15 +372,17 @@ Demo path: `/ne` → `/ne/palika/koshi/sunsari/koshara` → wards 1 to 4 in orde
 ## 5. What is not built
 
 Moderation guidelines and moderator onboarding (`HW-E14-F03`, the documents
-that are all that remains of `HW-E14`); photographs on a report
-(`HW-E12-F01-T01`, waiting on the storage decision), which is now the only
-unbuilt part of `09` §5.5; the map and the filters on a ward's report list, both
-v0.3; the privacy notice and About updated for accounts, saved wards and
+that are all that remains of `HW-E14`); the map and the filters on a ward's
+report list, both v0.3; the privacy notice and About updated for accounts,
+saved wards and
 reporter links (`HW-E30-F03-T04`, the prose that is all that remains of
 `HW-E30`); the staff dashboard
 (`HW-E13-F03`), promises, the election module, the AI assistant, Cloudflare
 cache purge alongside revalidation, and a command to publish a place. Also: no
 real geography import has been run — the importer exists, the data does not.
+And the per-ward report velocity alert (`HW-E14-F05-T01`), which the v0.2
+security review raised as the one control `12` §16 documents and nothing
+implements.
 
 ---
 
@@ -368,7 +392,7 @@ real geography import has been run — the importer exists, the data does not.
 |---|---|
 | **D-006** | the pilot local level is still unchosen. Nothing in code depends on it, and nothing should start to |
 | **B7** | every Nepali string in the UI is a draft pending review by a native speaker |
-| **Storage** | R2 vs MinIO for staging is undecided. It now blocks something: reporting works without photographs, but `FR-ISS-01` allows three per report and `HW-E12-F01-T01` cannot start until this is settled |
+| **Storage** | R2 vs MinIO for staging is no longer a blocker, only a purchase: both are S3 disks and nothing above `config/filesystems.php` knows which (`D-084`). Staging still needs buckets created and `R2_*` filled in |
 | **Turnstile** | wired into sign-up (`config/turnstile.php`), but the keys are still empty, so the check is off wherever that stays true |
 | **Mail** | Mailpit on staging; no transactional provider chosen for production. Sign-up now depends on mail actually arriving, so this is on the path to a pilot rather than beside it |
 | **Licence** | undecided |
@@ -430,15 +454,23 @@ holds about them, and close the account.
 
 One thing is in front of the next feature:
 
-1. **Object storage** (`HW-E12-F01`) — the R2-versus-MinIO decision. It is the
-   only thing standing between the report flow and all of §5.5: the form's
-   step 3 and the issue page both say "photographs are not available yet"
-   because the submission endpoint accepts none.
+The report flow now runs end to end, including photographs that stay
+unreachable until approval. `09_UX_UI_SPEC.md` describes the screens as built,
+and CI has its first accessibility gate.
 
-`HW-E01-F06-T01`, the v0.2 security review, was waiting on
-`HW-E30-F03-T03` and is now unblocked. It is the natural next piece of work:
-the account area reached its full shape in this batch, and the review is
-meant to look at it whole.
+`HW-E01-F06-T01`, the v0.2 security review, **is done**: `06` §19.2 and
+`12` §16 walked row by row, with the result in
+`15_SECURITY_REVIEW_V0_2.md`. Four of the rows described controls that were
+not there and are now built — a Content-Security-Policy on the public host,
+a test that every staff route is authorized, a request id on every audit
+event, and a Dependabot configuration. One, the per-ward report velocity
+alert that `12` §16 answers brigading with, is a feature rather than a
+review fix and is ticketed as `HW-E14-F05-T01` at medium severity; it is the
+one documented control still unbuilt at v0.2, and Gate B decides on it.
+
+That makes **`HW-E01-F06-T02` the next piece of work**: QA of the report flow
+on real devices, and the Gate B go/no-go. It needs hands on phones rather
+than code, so it is the owner's rather than this session's.
 
 An earlier version of this section said the rest of the account area was
 blocked on "`HW-E30-F02-T01`, the per-account settings table". That was wrong
@@ -503,7 +535,17 @@ is never printed as words · `D-057` an unknown tracking code answers 200 and
 so it is erased in place · `D-080` a report somebody has ruled on keeps its
 text · `D-081` every municipality gets a deletion ledger row, not only the
 ones central says hold a report · `D-082` the account row waits for the clock
-AND for every municipality · `D-083` `/{locale}/account/settings` exists.
+AND for every municipality · `D-083` `/{locale}/account/settings` exists ·
+`D-084` the private/public split is two buckets, not two prefixes ·
+`D-085` an unapproved photograph is streamed, never signed ·
+`D-086` a report carries at most three photographs, and the browser shrinks
+them · `D-087` a moderator and a reporter are shown the photographs that
+exist, whatever their state · `D-088` the 90 days run from resolution, not
+from submission · `D-089` the reporter-link purge is its own command, not a
+second job inside the account purge · `D-090` `reporter_relationship` stays
+when the link goes · `D-091` the public CSP uses `'unsafe-inline'` for
+scripts, not a nonce · `D-092` an inbound `X-Request-Id` is ignored ·
+`D-093` the staff authorization test asserts refusals, not policy objects.
 
 Full text and reasoning in `DECISIONS.md` up to `D-016`; from `D-017` on, under
 "Decided" in `CHANGELOG.md`.

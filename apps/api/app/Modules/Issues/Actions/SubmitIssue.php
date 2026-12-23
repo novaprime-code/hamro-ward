@@ -22,6 +22,8 @@ use App\Modules\Issues\Support\IssueRateLimits;
 use App\Modules\Issues\Support\ReporterRelationshipSnapshot;
 use App\Modules\Issues\Support\ReportingScopeDecision;
 use App\Modules\Issues\Support\ReportingScopeGate;
+use App\Modules\Media\Actions\AttachMedia;
+use App\Modules\Media\Exceptions\UploadRefused;
 use App\Modules\Moderation\Actions\EnqueueModerationItem;
 use App\Modules\Moderation\Enums\ModerationSubject;
 use App\Modules\Publishing\Jobs\DispatchTenantOutbox;
@@ -75,6 +77,7 @@ final class SubmitIssue
         private readonly IssueRateLimits $limits,
         private readonly ReporterRelationshipSnapshot $relationship,
         private readonly ReportingScopeGate $scope,
+        private readonly AttachMedia $attachMedia,
         private readonly EnqueueModerationItem $enqueue,
         private readonly RecordOutboxEvent $outbox,
         private readonly RecordAuditEvent $audit,
@@ -90,9 +93,11 @@ final class SubmitIssue
      *     longitude?: float|null,
      *     location_public_precision?: LocationPrecision,
      *     location_text?: string|null,
+     *     media_ids?: list<string>,
      * }  $input
      *
      * @throws SubmissionRefused
+     * @throws UploadRefused
      */
     public function handle(
         Tenant $tenant,
@@ -238,6 +243,18 @@ final class SubmitIssue
                     [$longitude, $latitude, $issue->id],
                 );
         }
+
+        /*
+         * The photographs, claimed for this report (HW-E12-F01-T03). Inside
+         * the transaction, because a report that quietly lost the photograph
+         * the citizen chose is a report they will not recognise — and an
+         * attachment refused after the insert would leave the report filed
+         * and the picture orphaned.
+         *
+         * They stay private. Nothing published them here; approval does
+         * (FR-MED-03).
+         */
+        $this->attachMedia->handle($issue->id, $user->id, $input['media_ids'] ?? []);
 
         /*
          * The first timeline entry (FR-ISS-08). from_status null to `open` is

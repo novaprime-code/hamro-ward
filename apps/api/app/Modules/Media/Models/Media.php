@@ -4,11 +4,13 @@ declare(strict_types=1);
 
 namespace App\Modules\Media\Models;
 
+use App\Modules\Issues\Models\Issue;
 use App\Modules\Media\Enums\MediaStatus;
 use App\Modules\Media\Enums\MediaVisibility;
 use App\Modules\Tenancy\Models\Concerns\UsesTenantConnection;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Storage;
 
@@ -22,6 +24,8 @@ use Illuminate\Support\Facades\Storage;
  * would end up being looked for in the wrong bucket folder.
  *
  * @property string $id
+ * @property string|null $issue_id
+ * @property int $position
  * @property MediaStatus $status
  * @property MediaVisibility $visibility
  * @property string $mime
@@ -58,6 +62,7 @@ final class Media extends Model
     {
         return [
             'status' => MediaStatus::class,
+            'position' => 'integer',
             'visibility' => MediaVisibility::class,
             'variants' => 'array',
             'byte_size' => 'integer',
@@ -67,10 +72,45 @@ final class Media extends Model
         ];
     }
 
+    /**
+     * The report this photograph was taken for, or none while the upload is
+     * still waiting for a submission to claim it.
+     *
+     * @return BelongsTo<Issue, $this>
+     */
+    public function issue(): BelongsTo
+    {
+        return $this->belongsTo(Issue::class);
+    }
+
     /** `tenants/{key}/media/{id}/sm.webp` and the like. */
     public function keyFor(string $name): string
     {
         return $this->storage_prefix.'/'.$name;
+    }
+
+    /**
+     * The keys of the processed variants, and only those.
+     *
+     * These are the objects that may ever be copied to the public disk: they
+     * are re-encoded from pixels and carry no camera metadata. The original
+     * is deliberately not among them — by the time anything can be published
+     * it has been deleted, and a method that would have returned it is a
+     * method a future caller could publish it with.
+     *
+     * @return list<string>
+     */
+    public function variantKeys(): array
+    {
+        $keys = [];
+
+        foreach ($this->variants as $variant) {
+            if (isset($variant['key']) && is_string($variant['key'])) {
+                $keys[] = $variant['key'];
+            }
+        }
+
+        return $keys;
     }
 
     /**
@@ -85,22 +125,30 @@ final class Media extends Model
     {
         $keys = $this->original_key === null ? [] : [$this->original_key];
 
-        foreach ($this->variants as $variant) {
-            if (isset($variant['key']) && is_string($variant['key'])) {
-                $keys[] = $variant['key'];
-            }
-        }
-
-        return $keys;
+        return [...$keys, ...$this->variantKeys()];
     }
 
-    /** Deletes every object this row refers to, on the private disk. */
+    /**
+     * Deletes every object this row refers to, on BOTH disks.
+     *
+     * The public disk is included even for a photograph that was never
+     * published: the keys are identical on the two disks, deleting a key that
+     * is not there is not an error, and the alternative — deciding from
+     * `visibility` which disks to clean — leaves a published copy behind
+     * exactly when the row has already been flipped back to private. A
+     * cleanup that is right only when the state is right is not a cleanup.
+     */
     public function purgeFiles(): void
     {
-        $disk = Storage::disk((string) config('media.private_disk'));
+        $disks = [
+            Storage::disk((string) config('media.private_disk')),
+            Storage::disk((string) config('media.public_disk')),
+        ];
 
         foreach ($this->keys() as $key) {
-            $disk->delete($key);
+            foreach ($disks as $disk) {
+                $disk->delete($key);
+            }
         }
     }
 }

@@ -10,6 +10,7 @@ use App\Modules\Issues\Enums\LifecycleStatus;
 use App\Modules\Issues\Enums\LocationPrecision;
 use App\Modules\Issues\Enums\ModerationState;
 use App\Modules\Issues\Enums\ReporterRelationship;
+use App\Modules\Media\Models\Media;
 use App\Modules\Tenancy\Models\Concerns\UsesTenantConnection;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Model;
@@ -90,5 +91,23 @@ final class Issue extends Model
     public function statusEvents(): HasMany
     {
         return $this->hasMany(IssueStatusEvent::class)->orderBy('created_at');
+    }
+
+    /**
+     * The photographs taken for this report, in the order the reporter chose
+     * (HW-E12-F01-T03).
+     *
+     * Every one of them, whatever its state: a moderator judging the report
+     * needs to see a photograph that is still processing or has failed as
+     * much as a finished one, and the public resource filters by visibility
+     * rather than relying on this relation to have done it. A relation that
+     * quietly hid rows would make "this report has three photographs and one
+     * of them will not open" impossible to see from either side.
+     *
+     * @return HasMany<Media, $this>
+     */
+    public function photos(): HasMany
+    {
+        return $this->hasMany(Media::class)->orderBy('position')->orderBy('created_at');
     }
 }

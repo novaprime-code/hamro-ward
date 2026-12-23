@@ -2,6 +2,7 @@ import type { Locale } from '@/i18n/config';
 import { pick, type Bilingual } from '@/lib/api';
 import { fortifyRequest, type FortifyResponse } from '@/lib/fortify';
 import type { LifecycleStatus, TimelineEntry } from '@/lib/issues';
+import type { PendingPhotograph } from '@/lib/photographs';
 
 /**
  * A citizen's own reports, from the browser (HW-E30-F03; 09 §5.5, 12 §14).
@@ -58,6 +59,13 @@ export type MyReportDetail = {
   submitted_at: string;
   published_at: string | null;
   timeline: TimelineEntry[];
+  /*
+   * The reporter's own photographs, whatever state they are in — including
+   * the ones that failed, so they are not left wondering which of the three
+   * did not arrive. No URLs: the bytes come from a route under this report's
+   * own address (lib/photographs).
+   */
+  photographs: PendingPhotograph[];
   refusal: { state: ModerationState; reason: string | null; at: string | null } | null;
 };
 

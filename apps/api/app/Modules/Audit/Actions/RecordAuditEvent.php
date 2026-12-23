@@ -8,6 +8,7 @@ use App\Modules\Audit\Enums\ActorType;
 use App\Modules\Audit\Models\AuditEvent;
 use App\Modules\Audit\Models\BaseAuditEvent;
 use App\Modules\Audit\Models\TenantAuditEvent;
+use App\Modules\Audit\Support\RequestId;
 
 /**
  * Appends an event to the audit trail of the database the change was made in
@@ -24,6 +25,8 @@ use App\Modules\Audit\Models\TenantAuditEvent;
  */
 final class RecordAuditEvent
 {
+    public function __construct(private readonly RequestId $requestId) {}
+
     /**
      * @param  array<string, mixed>|null  $changes  {"before": {...}, "after": {...}}, or a summary for run-level events
      */
@@ -69,6 +72,19 @@ final class RecordAuditEvent
         ?string $requestId,
         ?string $actorId,
     ): BaseAuditEvent {
+        /*
+         * The caller's id wins where it has one — an import run passes its
+         * own run id, which is the thing worth correlating those rows by —
+         * and otherwise the request being served supplies it. Defaulting
+         * here rather than asking every caller is what makes the column
+         * actually populated: before the v0.2 security review two writes in
+         * the whole application passed one, and §19.2 had been promising
+         * request ids on the audit trail since v0.1.
+         *
+         * Still null in a queued job or a console command, where there is no
+         * request. See RequestId for why that is the right answer and not a
+         * gap.
+         */
         $event->forceFill([
             'actor_type' => $actor->value,
             'actor_id' => $actorId,
@@ -76,7 +92,7 @@ final class RecordAuditEvent
             'subject_type' => $subjectType,
             'subject_id' => $subjectId,
             'changes' => $changes,
-            'request_id' => $requestId,
+            'request_id' => $requestId ?? $this->requestId->get(),
         ])->save();
 
         return $event;

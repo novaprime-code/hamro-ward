@@ -4,7 +4,8 @@ import type { FormEvent } from 'react';
 
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
-import type { Locale } from '@/i18n/config';
+import { formatNumber, type Locale } from '@/i18n/config';
+import { uploading } from '@/lib/photos';
 import { type Draft, named, type ReportForm, type Step, wardLabel } from '@/lib/report';
 
 /**
@@ -60,6 +61,24 @@ export function ReviewStep({
     }
   };
 
+  /*
+   * The count, and whether any are still going up. A person who is about to
+   * send should know that one of their four has not arrived — sending now
+   * would file the report with three (submitBody names only the ready ones),
+   * which is a surprise worth not having.
+   */
+  const photographs = (): string => {
+    if (draft.photos.length === 0) {
+      return copy['review.photosNone'];
+    }
+
+    const count = formatNumber(draft.photos.filter((photo) => photo.status === 'ready').length, locale);
+
+    return uploading(draft.photos)
+      ? copy['review.photosUploading'].replace('{count}', count)
+      : copy['review.photosCount'].replace('{count}', count);
+  };
+
   return (
     <div className="space-y-4">
       <h2 className="font-display text-[20px] font-bold">{copy['review.title']}</h2>
@@ -70,6 +89,12 @@ export function ReviewStep({
         <Row label={copy['details.titleLabel']} value={draft.title.trim()} onEdit={() => onEdit('details')} change={copy.change} />
         <Row label={copy['details.descriptionLabel']} value={draft.description.trim()} onEdit={() => onEdit('details')} change={copy.change} />
         <Row label={copy['review.place']} value={place()} onEdit={() => onEdit('ward')} change={copy.change} />
+        <Row
+          label={copy['details.photosLabel']}
+          value={photographs()}
+          onEdit={() => onEdit('details')}
+          change={copy.change}
+        />
       </dl>
 
       <Alert>
@@ -86,7 +111,11 @@ export function ReviewStep({
           <div className="cf-turnstile" data-sitekey={turnstileSiteKey} data-language={locale} />
         )}
 
-        <Button type="submit" className="w-full" disabled={sending}>
+        {/*
+          Held while a photograph is uploading: the ids are what attach it to
+          the report, and sending first would file the report without it.
+        */}
+        <Button type="submit" className="w-full" disabled={sending || uploading(draft.photos)}>
           {sending ? copy['review.sending'] : copy['review.send']}
         </Button>
       </form>

@@ -8,6 +8,7 @@ import { AccountPanel, FormError } from '@/components/account/account-panel';
 import type { Copy } from '@/components/account/account-panel';
 import { iconFor } from '@/components/civic/category-icon';
 import { IssueTimeline } from '@/components/civic/issue-timeline';
+import { PendingPhotographs } from '@/components/civic/photographs';
 import { StatusBadge } from '@/components/civic/status-badge';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { Badge } from '@/components/ui/badge';
@@ -17,6 +18,7 @@ import type { Locale } from '@/i18n/config';
 import { interpret, waitMessage } from '@/lib/account-auth';
 import { pick } from '@/lib/api';
 import { relativeTime } from '@/lib/issues';
+import { myPhotographUrl } from '@/lib/photographs';
 import {
   getMyReport,
   moderationLabel,
@@ -270,12 +272,25 @@ export function MyReport({
           )}
 
           {/*
-           * Photographs are HW-E12-F01, blocked on the storage decision. The
-           * form says so at step 3 and the public page says so; this screen
-           * says so too rather than silently showing a report without the
-           * picture its reporter expected to attach.
+           * Their own photographs, whatever state each is in (HW-E12). The
+           * bytes come from a route under this report's own address, which
+           * re-checks on every request that the session is the reporter's —
+           * so these show here while the public page still has none.
            */}
-          <p className="text-sm text-muted-foreground">{copy['reports.one.noPhotos']}</p>
+          {report.photographs.length === 0 ? null : (
+            <div className="space-y-2">
+              <h3 className="font-display text-lg">{copy['reports.one.photographs']}</h3>
+              <PendingPhotographs
+                photographs={report.photographs}
+                copy={{
+                  alt: copy['reports.one.photographAlt'],
+                  processing: copy['reports.one.photoProcessing'],
+                  failed: copy['reports.one.photoFailed'],
+                }}
+                urlFor={(mediaId) => myPhotographUrl(report.public_id, mediaId)}
+              />
+            </div>
+          )}
         </div>
       </AccountPanel>
 

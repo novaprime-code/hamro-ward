@@ -1,0 +1,69 @@
+# Dependency updates (docs/06 §19.2, supply chain).
+#
+# §19.2 has listed Dependabot among the supply-chain controls since v0.1
+# alongside lockfiles and the two audit steps in CI. The audits were there;
+# this file was not, so nothing was opening the updates for them to audit. The
+# v0.2 security review (HW-E01-F06-T01) is what noticed.
+#
+# Weekly rather than daily, and grouped rather than one pull request per
+# package: this is a two-person project, and a Monday with thirty open update
+# branches is a Monday nobody reviews any of them.
+version: 2
+
+updates:
+  - package-ecosystem: composer
+    directory: /apps/api
+    schedule:
+      interval: weekly
+      day: monday
+      time: '04:00'
+      timezone: Asia/Kathmandu
+    open-pull-requests-limit: 5
+    groups:
+      # Laravel and its first-party packages move together; splitting them
+      # produces pull requests that cannot pass CI on their own.
+      laravel:
+        patterns:
+          - 'laravel/*'
+          - 'illuminate/*'
+      php-minor-and-patch:
+        update-types:
+          - minor
+          - patch
+
+  - package-ecosystem: npm
+    directory: /
+    schedule:
+      interval: weekly
+      day: monday
+      time: '04:00'
+      timezone: Asia/Kathmandu
+    open-pull-requests-limit: 5
+    groups:
+      next:
+        patterns:
+          - 'next'
+          - '@next/*'
+          - 'react'
+          - 'react-dom'
+          - '@types/react'
+          - '@types/react-dom'
+      js-minor-and-patch:
+        update-types:
+          - minor
+          - patch
+
+  # The workflows themselves pin action versions, and a pinned action nobody
+  # updates is the supply-chain risk this row is about.
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+      day: monday
+      time: '04:00'
+      timezone: Asia/Kathmandu
+    open-pull-requests-limit: 3
+    groups:
+      actions:
+        patterns:
+          - '*'

@@ -30,6 +30,7 @@ use App\Modules\Tenancy\Actions\SyncTenantReferenceData;
 use App\Modules\Tenancy\Models\Tenant;
 use App\Modules\Tenancy\TenantManager;
 use Illuminate\Database\QueryException;
+use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\File;
 use Illuminate\Testing\TestResponse;
@@ -291,6 +292,57 @@ function withLiveMunicipality(Closure $test, int $wards = 2, int $unpublishedWar
 
         $test($tenant, tenantPath($tenant));
     }, tenantWithPublishedWards(wards: $wards, unpublishedWards: $unpublishedWards));
+}
+
+/*
+|--------------------------------------------------------------------------
+| Photographs
+|--------------------------------------------------------------------------
+|
+| Shared because two suites need them: the upload pipeline's own tests, and
+| the tests of what happens to a photograph once a report carries it.
+*/
+
+/**
+ * Where a municipality's uploads go, on the public host by name.
+ *
+ * Absolute, for the reason sendReport() spells out: a relative URL resolves
+ * against the host of the LAST request, so after a staff call an upload
+ * would quietly be posted to the admin host and answered with a 401 about
+ * something else entirely.
+ */
+function uploadUrl(Tenant $tenant): string
+{
+    return rtrim((string) config('app.url'), '/').'/api/v1/uploads/'.tenantPath($tenant);
+}
+
+/** A real JPEG, carrying real GPS coordinates in its EXIF. */
+function photoWithGps(string $name = 'pothole.jpg', int $width = 1200, int $height = 800): UploadedFile
+{
+    $path = tempnam(sys_get_temp_dir(), 'hw-photo').'.jpg';
+
+    $image = imagecreatetruecolor($width, $height);
+    imagefilledrectangle($image, 0, 0, $width, $height, (int) imagecolorallocate($image, 40, 80, 60));
+    imagejpeg($image, $path, 90);
+    imagedestroy($image);
+
+    // Little-endian TIFF whose IFD0 points at a GPS IFD: a point in Kathmandu.
+    $tiff = "II\x2A\x00\x08\x00\x00\x00".pack('v', 1).pack('vvVV', 0x8825, 4, 1, 26).pack('V', 0);
+    $valuesAt = 26 + 2 + (4 * 12) + 4;
+    $gps = pack('v', 4)
+        .pack('vvVa4', 1, 2, 2, "N\x00\x00\x00")
+        .pack('vvVV', 2, 5, 3, $valuesAt)
+        .pack('vvVa4', 3, 2, 2, "E\x00\x00\x00")
+        .pack('vvVV', 4, 5, 3, $valuesAt + 24)
+        .pack('V', 0)
+        .pack('VVVVVV', 27, 1, 42, 1, 25, 1)
+        .pack('VVVVVV', 85, 1, 18, 1, 55, 1);
+
+    $app1 = "Exif\x00\x00".$tiff.$gps;
+    $jpeg = (string) file_get_contents($path);
+    file_put_contents($path, substr($jpeg, 0, 2)."\xFF\xE1".pack('n', strlen($app1) + 2).$app1.substr($jpeg, 2));
+
+    return new UploadedFile($path, $name, 'image/jpeg', null, true);
 }
 
 /**

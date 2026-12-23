@@ -3,6 +3,7 @@ import { notFound } from 'next/navigation';
 
 import { iconFor } from '@/components/civic/category-icon';
 import { IssueTimeline } from '@/components/civic/issue-timeline';
+import { Photographs } from '@/components/civic/photographs';
 import { ShareButton } from '@/components/civic/share-button';
 import { StateNotice } from '@/components/civic/state-notice';
 import { StatusBadge } from '@/components/civic/status-badge';
@@ -214,13 +215,15 @@ export default async function IssuePage({ params }: { params: Promise<PageParams
       )}
 
       {/*
-        Photographs are step 3 of the report flow and a bullet of §5.7, and
-        there are none: object storage is HW-E12-F01, still undecided between
-        R2 and MinIO, so the submission endpoint accepts none and no report
-        has any. Said out loud rather than left as a gap a reader would take
-        for a loading failure.
+        The photographs (§5.7; HW-E12). Nothing is drawn when a report has
+        none, which is most of them — a heading over an empty grid reads as a
+        failure to load rather than as an absence.
       */}
-      <p className="text-sm text-muted-foreground">{t('issue.photosSoon')}</p>
+      <Photographs
+        photographs={issue.photographs}
+        caption={t('issue.photographs')}
+        alt={t('issue.photographAlt')}
+      />
 
       <section className="space-y-2" aria-labelledby="issue-timeline-heading">
         <h2 id="issue-timeline-heading" className="font-display text-[21px] font-semibold">

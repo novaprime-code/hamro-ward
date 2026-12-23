@@ -1,8 +1,10 @@
 'use client';
 
+import { PhotographPicker } from '@/components/report/photograph-picker';
 import { Input } from '@/components/ui/input';
 import { formatNumber, LOCALES } from '@/i18n/config';
 import type { Locale } from '@/i18n/config';
+import type { DraftPhoto } from '@/lib/photos';
 import { type Draft, fill, type Limits, problemMessage, problems, remaining } from '@/lib/report';
 
 const LANGUAGE_NAMES: Record<Locale, string> = { ne: 'नेपाली', en: 'English' };
@@ -27,6 +29,7 @@ export function DetailsStep({
   limits,
   fieldErrors,
   onChange,
+  onPhotos,
 }: {
   copy: Record<string, string>;
   locale: Locale;
@@ -34,6 +37,8 @@ export function DetailsStep({
   limits: Limits;
   fieldErrors: Record<string, string>;
   onChange: (change: Partial<Draft>) => void;
+  /** Separate from onChange: the uploads land one at a time (see the picker). */
+  onPhotos: (update: (current: DraftPhoto[]) => DraftPhoto[]) => void;
 }) {
   const found = problems(draft, limits);
   const messageFor = (field: 'title' | 'description') => {
@@ -109,12 +114,21 @@ export function DetailsStep({
       </div>
 
       {/*
-        Photographs are step 3's third field in §5.5 and cannot be built yet:
-        the API takes none, because object storage is HW-E12-F01 and still
-        undecided between R2 and MinIO. Saying so is better than a disabled
-        button that looks broken.
+        Photographs — §5.5's third field (HW-E12). The municipality's path,
+        not the ward's: an upload belongs to the municipality that will hold
+        it, and is attached to a report only when that report is filed.
       */}
-      <p className="text-sm text-muted-foreground">{copy['details.photosSoon']}</p>
+      <PhotographPicker
+        copy={copy}
+        locale={locale}
+        slugPath={draft.ward?.slugPath ?? null}
+        photos={draft.photos}
+        onChange={onPhotos}
+      />
+
+      {fieldErrors.media_ids !== undefined && (
+        <p className="text-sm text-destructive">{fieldErrors.media_ids}</p>
+      )}
     </div>
   );
 }

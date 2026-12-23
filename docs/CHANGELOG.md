@@ -2,6 +2,230 @@
 
 Project documentation and architecture changes. Newest first.
 
+## 2026-12-23 — Phase AE: the v0.2 security review
+
+`HW-E01-F06-T01`. The two checklists this release is measured against —
+`06` §19.2 and `12` §16 — walked row by row against the code, with the result
+written down in a new `docs/15_SECURITY_REVIEW_V0_2.md`. Most of it holds, and
+the tenancy isolation work holds particularly well. Four rows described
+controls that were not there, and one of those turned out to be the public
+site having no Content-Security-Policy at all.
+
+**Decision numbers start at `D-091`.**
+
+### Added
+
+* **A Content-Security-Policy on the public host** (`F-01`, medium).
+  `publicSecurityHeaders` now answers every public request. Until now the
+  middleware applied a policy on the admin host and nothing anywhere else, so
+  the site every citizen uses had none — easy to miss, because the other four
+  security headers were being set for every response in `next.config.ts`. The
+  accessibility gate, which already walks seventeen pages, now fails if one
+  comes back without a policy.
+* **`StaffAuthorizationTest`** (`F-02`, medium). §19.2 has claimed since v0.1
+  that "a test asserts every staff route has a policy"; it did not exist.
+  Authorization itself was sound — all twenty-two staff routes refuse the
+  wrong caller — but it is enforced in three different places depending on the
+  route, so nothing stood between a new route and shipping unguarded. Every
+  staff route is now classified by the authority it needs, and the
+  classification is proved by calling the route as somebody who lacks it.
+* **A request id on every audit event** (`F-03`, low). `AssignRequestId`, a
+  `RequestId` singleton, and a default in `RecordAuditEvent`. The column has
+  been on `audit_events` since v0.1 with two writes in the whole application
+  passing anything into it, so "which request did this" could not be answered
+  for any of the others. The id comes back in `X-Request-Id`.
+* **`.github/dependabot.yml`** (`F-04`, low). §19.2 names Dependabot among the
+  supply-chain controls. Both audit steps were in CI; nothing was opening the
+  updates for them to audit.
+
+### Decisions
+
+* **`D-091` — the public CSP uses `'unsafe-inline'` for scripts, not a
+  nonce.** `06` §19.3 specified a nonce from v0.1. Asking Next.js for one
+  turns every page that uses it into a dynamically rendered page, and nineteen
+  public pages are prerendered so Cloudflare can cache them — which is what
+  makes the site usable on a phone on a slow connection outside Kathmandu.
+  What the nonce would buy back is small here: React escapes everything, there
+  is no `dangerouslySetInnerHTML` in the tree, and no public screen renders
+  HTML a citizen supplied. Every directive that costs nothing is tight, and
+  `base-uri 'none'` and `object-src 'none'` are tighter than the original.
+  `HW-E02-F07-T01` revisits it.
+* **`D-092` — an inbound `X-Request-Id` is ignored.** Echoing the caller's own
+  would be friendlier to tracing and would also let anybody write chosen text
+  into an append-only audit table and make two unrelated requests look like
+  one. Cloudflare and Caddy record ours beside theirs, which is where
+  cross-tier correlation belongs.
+* **`D-093` — the staff authorization test asserts refusals, not policy
+  objects.** Asserting that each route has a Policy class would pass for a
+  policy that returns true, and would fail for the places where the right
+  check lives in an action rather than a controller — the declaration gate is
+  one, and the action is the better place because every caller gets it. So the
+  test asks who is refused.
+
+### Also
+
+* **`F-05`, medium, ticketed not fixed.** `12` §16 answers mass political
+  brigading with a per-ward report velocity alert to moderators. Nothing
+  watches velocity, so a coordinated run against one ward arrives in the queue
+  as ordinary volume. It is a feature with a threshold that needs thinking
+  about — relative to a ward's own baseline, since a ward of 400 households
+  and one of 9,000 do not share a number — so it is `HW-E14-F05-T01` rather
+  than something bolted on during a review. The two mitigations §16 lists
+  beside it are both built.
+* `06` §19.2, §19.3 and `12` §16 corrected where they described controls that
+  were not there. A checklist that lists controls nobody built is worse than
+  an honest one, because it is read as assurance.
+* Two things `F-02`'s test found while being written: `affiliations.review`
+  refuses an unauthorized caller with the same 404 it gives an operator admin
+  when no declaration exists, so the first version of the test proved nothing
+  there; and the two tenant-settings routes have different authority from each
+  other — membership to read, operator admin to write — refusing with 404 and
+  403. Both correct, neither written down anywhere.
+
+---
+
+## 2026-12-23 — Phase AD: the ninety days
+
+A small addition to `docs/12` §15, whose retention sentence has two halves:
+"the link is removed **90 days after resolution** or on account deletion".
+Account deletion landed in Phase AC (2026-12-22); the 90 days had not. The
+column they would be measured from, `issues.reporter_link_purge_after`, has
+existed since the table was created with nothing writing it and nothing
+reading it, so the rule was documented and not enforced.
+
+**Decision numbers start at `D-088`.**
+
+### Added
+
+* **The clock is written when a report is resolved.**
+  `RecordLifecycleChange` sets `reporter_link_purge_after` to 90 days ahead on
+  a move to `resolved`, and clears it on a move away. A report that was
+  resolved, reopened and resolved again has more than one resolution; the
+  latest is the one that counts.
+* **`PurgeReporterLinks`** nulls `reporter_user_id` on every report whose date
+  has passed, inside the municipality it is run in. The report itself is
+  untouched — it is a community record of a problem in a ward and the ward
+  office acted on it; what goes is the line connecting it to a named citizen.
+  Central's copy follows through the outbox, as every other tenant-side change
+  does: `IndexUserIssue` already turns a report with no reporter into a delete.
+* **`hw:accounts:purge-reporter-links`**, daily at 03:47, walks every
+  municipality whose database is in service.
+
+### Decisions
+
+* **`D-088` — the 90 days run from resolution, not from submission.** A
+  resolved report still needs its reporter for a while: they are the person
+  who can say it was not actually fixed, and reopening is a normal thing for a
+  drain in a monsoon. After three months that is no longer true, and what is
+  left is a link between a named citizen and a complaint about their ward —
+  the kind of record that is only ever a liability to the person in it.
+* **`D-089` — its own command, not a second job inside the account purge.**
+  The two answer different questions. `hw:accounts:purge` is about one person
+  who asked to leave and runs until their ledger is clear; this is a sweep
+  over every municipality that runs for ever, on reports whose reporters have
+  asked for nothing at all. A municipality that cannot be read is reported and
+  the rest are still visited: a retention deadline is not something one
+  unreachable database should make every other municipality miss.
+* **`D-090` — `reporter_relationship` stays when the link goes.** Same reason
+  it stays on a departed account's reports: it is a snapshot of how the
+  reporter described their connection to the ward, and with no account behind
+  it, it describes nobody. It is a property of the report and moderation
+  context for one that may still be in front of somebody.
+
+### Also
+
+* The axe gate was one page short of the site's own 120-requests-a-minute
+  ceiling, and `waitUntil: 'networkidle'` turned the resulting 429 on a
+  sixteenth page's assets into a 30-second timeout rather than a readable
+  failure. Phase AC's own change to this script fixed it from the other end
+  (`load`, and the limiter off for the gate's server); this batch confirmed
+  the diagnosis on 17 pages.
+* `composer audit` went red on an advisory published this evening against
+  `spomky-labs/pki-framework` — a transitive dependency of the Fortify bump in
+  `fe1572b`. Taken to 1.6.5, lockfile only.
+
+---
+
+## 2026-12-23 — Phase AC: a photograph, and who may see it
+
+`HW-E12` Media Pipeline, finished. The upload endpoint and the processing job
+landed months ago; what was missing was the thing that gives FR-MED-03 ("media
+shall remain private until its parent record is approved") something to be
+about. A photograph had no parent. It was uploaded, re-encoded, stripped of
+its EXIF, written to private storage — and then belonged to nothing, so there
+was no approval for it to wait for and no report it could appear on.
+
+**Decision numbers start at `D-084`.**
+
+### Added
+
+* **A photograph belongs to a report.** `media` gains `issue_id` and
+  `position`, a foreign key that cascades on delete, and an `Issue::photos()`
+  relation. Not a pivot table: a photograph is on one report, and an
+  unattached upload is a NULL the cleanup reads. The submission endpoint takes
+  `media_ids` and attaches them inside the same transaction that writes the
+  report, so a refused photograph refuses the report rather than quietly
+  filing it with fewer pictures than its author chose.
+* **Approval publishes; everything else withdraws.** `PublishIssueMedia`
+  copies each variant from the private disk to the public one when a moderator
+  approves, and deletes the public copies when a report is rejected, archived
+  or sent back. The private copy always stays — a rejection is not a deletion,
+  and an appeal needs the photograph to still exist. A photograph whose
+  processing finishes *after* the approval publishes itself at the end of the
+  job, which is the one ordering the moderator cannot control.
+* **The two buckets.** `r2_private` and `r2_public` in
+  `config/filesystems.php`, as ordinary S3 disks, plus the six `R2_*` and
+  `MEDIA_*` variables in `.env.example`. Local storage still by default, so a
+  clean checkout needs no cloud account.
+* **Two private streaming routes**, because the private bucket has no public
+  address: `/staff/tenants/{key}/media/{media}/{variant}` for the moderator
+  deciding the report, and `/me/issues/{code}/photos/{media}/{variant}` for the
+  citizen who sent it. Both `private, no-store`.
+* **The four placeholders are gone.** The report flow has a real picker that
+  downscales on the phone (FR-MED-04, `lib/downscale.ts` was written for this
+  and had no caller), uploads each photograph as it is chosen and shows its own
+  state; the public issue page renders the published ones; the moderation
+  review and the citizen's own report render the pending ones, failures
+  included.
+* **14 tests in `IssuePhotographTest.php`** for the two acceptance criteria
+  and the paths around them: keys under the owning municipality's prefix on
+  both disks, nothing of a pending report in the public bucket or in any
+  public response, approval publishing and archiving withdrawing, the staff
+  and reporter routes serving one person and 404ing for anyone else, and the
+  database refusing a public row by hand.
+
+### Decided
+
+* **`D-084` — the private/public split is two buckets, not two prefixes.**
+  The rule being kept is that a photograph is unreachable until its report is
+  approved. A bucket that is private as a whole keeps that rule even if an
+  object is written with the wrong visibility, a policy is edited by hand, or
+  a future code path forgets; one bucket with a public prefix makes the rule a
+  property of every write instead. Both are plain S3 disks, so R2, MinIO or
+  anything else that speaks S3 differs only by environment variable — the
+  store is configuration, not code.
+* **`D-085` — an unapproved photograph is streamed, never signed.** A
+  pre-signed URL is shorter code and the usual answer, and it is wrong here: a
+  link outlives the page it was put on, works for whoever it is forwarded to,
+  and keeps working after a rejection. Streaming through the API asks "may you
+  see this?" on every request, against the row, so a rejected report's
+  photograph stops being readable the moment it is rejected. The cost is
+  1,600-pixel WebP files passing through the application, seen by one
+  moderator and one reporter, which is not a volume worth trading that for.
+* **`D-086` — a report carries at most three photographs, and the browser
+  shrinks each one first.** Three is FR-ISS-01's number, held in
+  `media.max_per_issue` and checked in validation and again in `AttachMedia`. The downscale to 2,000 px is not a
+  nicety: on a prepaid connection in a ward-office queue, three untouched
+  phone photographs are minutes of waiting and a visible part of somebody's
+  data allowance — and re-encoding onto a canvas leaves the GPS coordinates of
+  their own street on their own phone. The server re-encodes regardless; a
+  browser is not a thing to trust about what it sends.
+* **`D-087` — a moderator and a reporter are shown the photographs that
+  failed.** Both screens list every photograph, including the ones still
+  processing and the ones that could not be read. A decision made from a
+  gallery that is quietly short is a decision made on the wrong report, and a
+  reporter who sent three should not be left guessing which one did not
+  arrive.
 ## 2026-12-22 — Phase AC: a citizen can leave
 
 The last unbuilt code in `HW-E30`. A citizen can now take everything the
@@ -134,7 +358,6 @@ has been waiting on.
   husks in one municipality and two in the other — including the two central
   had never heard of. After `hw:accounts:purge`: the row gone, the ledger
   gone, one `account.purged` event in the trail.
-
 ## 2026-12-21 — Phase AB: one card, one set of colours
 
 Two faults with one cause: a component that did not finish a job, so every
