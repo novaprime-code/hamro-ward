@@ -2,6 +2,84 @@
 
 Project documentation and architecture changes. Newest first.
 
+## 2026-12-23 — Phase AF: a correction has somewhere to go
+
+`HW-E15-F01`, both halves. "Report an error" has been in the footer of every
+page since v0.1, and until now it was a mailto — or, when no address was
+configured, a link to the Sources page explaining that there was no address
+yet. Either way a correction ended up in an inbox that may or may not have
+been read. It now lands in a municipality's moderation queue with a due date
+on it (FR-COR-02, docs/05 §8.3).
+
+**Decision numbers start at `D-094`.**
+
+### Added
+
+* **`corrections`**, a tenant table, and
+  `POST /api/v1/corrections/{province}/{district}/{local_level}` — the only
+  write on this platform with no `auth:sanctum` in front of it. That is the
+  feature rather than an oversight: the reader who notices that a ward
+  office's phone number is wrong is usually the one who tried to ring it, and
+  a sign-in wall is how that correction never arrives. Turnstile and the
+  limits carry the weight an account would have carried, and no correction
+  reaches a reader without a moderator acting on it.
+* **The subject is resolved from the page URL by the server**, for the two
+  shapes whose record is in the municipality's own database — a report, from
+  its tracking code, and a ward, from its number. Never taken from the
+  submitter: a `subject_id` a stranger could choose would point a moderator
+  at an unrelated record. A code naming another municipality resolves to
+  nothing rather than to a lookup there, which docs/12 §4.4 forbids anyway.
+* **`/{locale}/corrections`**, reached from the footer of every page with that
+  page in the query string, and from the Sources page. The receipt is a
+  tracking code: there is nothing to look up with it, which is the point —
+  it is what a reader quotes in an email asking what happened about something
+  they cannot otherwise see.
+* **Its own rate limiter**, keyed by address. The uploads limiter keys by
+  account, which is the empty string for everybody who is not signed in: one
+  bucket shared by every signed-out reader in the country, and the first
+  person to send twenty corrections closes the form for all of them.
+
+### Decisions
+
+* **`D-094` — a correction belongs to a municipality, and the reader is asked
+  when the page does not say.** The moderation queue is per municipality
+  (FR-MOD-01), so a correction has to belong to one; there is no central
+  queue and inventing one for the five pages that belong to no municipality —
+  About, the privacy notice, Sources, search, the landing page — would be a
+  second moderation path for a handful of pages. Most pages say which
+  municipality in their own URL and the choice is already made. On the rest
+  the reader chooses, which is honest rather than convenient: a correction
+  about "the phone number on the Himal page" is Himal's to fix whichever page
+  the reader was on when they remembered to tell us.
+* **`D-095` — corrections are not stopped by the submission kill switch.**
+  That switch exists for a flood of reports about a ward (FR-ISS-10,
+  docs/12 §12.4). A municipality that has paused reports still wants to be
+  told its ward office phone number is wrong — and a reader who cannot report
+  is more likely to want to tell us something is broken, not less.
+* **`D-096` — the contact field is shown to everybody and dropped by the API
+  for anybody signed in.** docs/05 §8.3 keeps a contact only for signed-out
+  requests, because central can already reach an account holder and a second
+  copy of their address in a municipality's database is a contact detail held
+  for nothing. Enforcing that in the action rather than in the form means
+  the form does not have to ask the server who the reader is before it can
+  decide what to draw, and the rule lives in the one place that writes rows.
+* **`D-097` — no outbox event.** Central does not index corrections: there is
+  no "my corrections" screen and nothing public is built from them, so an
+  event central would only file away is an event worth not writing.
+
+### Also
+
+* The Sources page keeps the operator's address, for what it was always the
+  right route for: anything that is not a correction to a record. The
+  "there is no corrections address yet" notice is gone — a correction reaches
+  a queue whether or not the operator has an address.
+* The accessibility gate grows to nineteen pages: both shapes of the form, with
+  the municipality known and with it being chosen. They are different forms to
+  a screen reader, so one passing says nothing about the other.
+* `FR-COR-01` and `FR-COR-02` are marked built in `03`.
+
+---
+
 ## 2026-12-23 — Phase AE: the v0.2 security review
 
 `HW-E01-F06-T01`. The two checklists this release is measured against —

@@ -59,6 +59,24 @@ final class SecurityServiceProvider extends ServiceProvider
              */
             return Limit::perMinute($perMinute)->by($address ?? 'unknown:'.$request->fingerprint());
         });
+
+        /*
+         * Corrections (HW-E15-F01-T01, FR-COR-02). The outer gate on the only
+         * write this platform takes without an account: the real limits are
+         * in CorrectionRateLimits, which counts a correction that was
+         * actually accepted, and this one stops a flood before it reaches a
+         * database at all.
+         *
+         * Keyed by ADDRESS and not by account, which is the opposite of the
+         * uploads limiter and is the whole reason this is a separate one:
+         * `by($request->user()?->getAuthIdentifier())` is the empty string
+         * for everybody who is not signed in, so one bucket would be shared
+         * by every signed-out reader in the country and the first person to
+         * send twenty corrections would close the form for all of them.
+         */
+        RateLimiter::for('corrections', fn (Request $request): Limit => Limit::perHour(
+            (int) config('security.throttle.corrections_per_hour', 20),
+        )->by($request->ip() ?? 'unknown:'.$request->fingerprint()));
     }
 
     /**

@@ -88,6 +88,18 @@ return [
         | certainly a bug in the web tier, not a number that needs raising.
         */
         'internal_read_per_minute' => (int) env('THROTTLE_INTERNAL_READ_PER_MINUTE', 3000),
+
+        /*
+        | Corrections, per address per hour (FR-COR-02). The outer gate on the
+        | only write that takes no account; CorrectionRateLimits holds the
+        | real per-client and per-account limits and counts only corrections
+        | that were accepted.
+        |
+        | Higher than those on purpose. This one is counted per ADDRESS, and
+        | a whole office, campus or mobile network can sit behind one — so it
+        | is set where a shared connection never meets it and a script does.
+        */
+        'corrections_per_hour' => (int) env('THROTTLE_CORRECTIONS_PER_HOUR', 20),
     ],
 
 ];

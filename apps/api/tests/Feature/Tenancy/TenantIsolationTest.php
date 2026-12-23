@@ -84,8 +84,16 @@ const TENANT_ROUTES = [
  *                              another's": the row lands in the uploading
  *                              municipality's database and the object key
  *                              under its own prefix.
+ *   api.v1.corrections.store   tests/Feature/Corrections/SubmitCorrectionTest
+ *                              .php — "ignores a subject the page URL names
+ *                              in another municipality": the correction
+ *                              lands in the municipality named in the URL,
+ *                              and a report code from the other one resolves
+ *                              to no subject rather than being looked up
+ *                              there.
  */
 const TENANT_WRITE_ROUTES = [
+    'api.v1.corrections.store',
     'api.v1.uploads.store',
     'api.v1.wards.issues.store',
 ];

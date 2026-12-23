@@ -8,6 +8,7 @@ use App\Modules\Accounts\Http\Controllers\MeController;
 use App\Modules\Accounts\Http\Controllers\MyIssuesController;
 use App\Modules\Accounts\Http\Controllers\UserWardsController;
 use App\Modules\Audit\Http\Controllers\TenantAuditController;
+use App\Modules\Corrections\Http\Controllers\CorrectionSubmissionController;
 use App\Modules\Geography\Http\Controllers\LocalLevelController;
 use App\Modules\Geography\Http\Controllers\SearchController;
 use App\Modules\Issues\Http\Controllers\IssueByCodeController;
@@ -271,6 +272,29 @@ Route::middleware(['auth:sanctum', 'auth.host'])->group(function (): void {
 Route::middleware(['auth:sanctum', 'auth.host', 'throttle:uploads', ResolveTenant::class])->group(function (): void {
     Route::post('/uploads/{province}/{district}/{local_level}', UploadController::class)
         ->name('api.v1.uploads.store');
+});
+
+/*
+ * "There is a mistake on this page" (HW-E15-F01-T01, FR-COR-02).
+ *
+ * The only write on this platform with no `auth:sanctum` in front of it, and
+ * that is the feature rather than an oversight: a correction needs no account
+ * (docs/05 §8.3), because the reader who notices a wrong phone number is
+ * usually the one who tried to ring it, and asking them to register first is
+ * how the correction does not arrive. Turnstile and the limits in
+ * SubmitCorrection carry the weight an account would have carried, and no
+ * correction reaches a reader without a moderator acting on it.
+ *
+ * Inside ResolveTenant like every other route that touches a municipality's
+ * data: the correction is written into the municipality named in the URL, so
+ * it cannot be about one and stored in another.
+ *
+ * Its own named limiter, keyed by address: the uploads one keys by account,
+ * which is the empty string for everybody who is not signed in.
+ */
+Route::middleware(['throttle:corrections', ResolveTenant::class])->group(function (): void {
+    Route::post('/corrections/{province}/{district}/{local_level}', CorrectionSubmissionController::class)
+        ->name('api.v1.corrections.store');
 });
 
 // Admin host only: EnsureAdminHost (global) answers 404 anywhere else.

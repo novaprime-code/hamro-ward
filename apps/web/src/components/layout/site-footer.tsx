@@ -1,23 +1,24 @@
 import Link from 'next/link';
 
+import { CorrectionsLink } from '@/components/layout/corrections-link';
 import { Separator } from '@/components/ui/separator';
 
 /**
  * The footer, and the one place on every page that says "tell us we got it
- * wrong" (Milestone A, A7).
+ * wrong" (Milestone A, A7; FR-COR-01).
  *
- * The corrections link is a mailto when an address is configured and a link to
- * the Sources page when it is not — which is honest in both directions. A
- * "report an error" link that goes nowhere spends a reader's goodwill and
- * returns nothing, and the Sources page at least explains what a correction
- * needs to be useful.
+ * Through v0.1 and v0.2 the corrections link was a mailto when an address
+ * was configured and a link to the Sources page when it was not. Both are
+ * gone: it is a form now (`HW-E15-F01-T02`), and a correction sent through
+ * it lands in a municipality's moderation queue with a due date on it rather
+ * than in an inbox somebody may or may not be reading.
  */
 export function SiteFooter({
   links,
   corrections,
 }: {
   links: Array<{ href: string; label: string }>;
-  corrections: { href: string; label: string; external: boolean };
+  corrections: { locale: string; label: string };
 }) {
   const className =
     'inline-flex min-h-[var(--tap-target)] items-center underline underline-offset-4';
@@ -32,17 +33,9 @@ export function SiteFooter({
           </Link>
         ))}
 
-        {corrections.external ? (
-          /* A mailto is not a route, so it is a plain anchor. Next's Link would
-             try to prefetch it. */
-          <a href={corrections.href} className={className}>
-            {corrections.label}
-          </a>
-        ) : (
-          <Link href={corrections.href} className={className}>
-            {corrections.label}
-          </Link>
-        )}
+        {/* Its own component because it needs the current path, which a
+            layout is not told. */}
+        <CorrectionsLink locale={corrections.locale} label={corrections.label} className={className} />
       </nav>
     </footer>
   );

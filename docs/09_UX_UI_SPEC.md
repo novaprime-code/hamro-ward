@@ -549,7 +549,37 @@ has reported is as identifying as a list of where they live.
 * **An unknown tracking code answers 200 and `noindex`** (`D-057`), not 404: a
   404 would tell a guesser that a code they tried is not in use, and the page
   is not something search engines should hold either way.
-* **Not built:** photographs, the map (v0.3), and Report an error / Flag (v0.3).
+* **Not built:** the map (v0.3) and Flag (v0.3). Photographs and Report an
+  error are built.
+
+### 5.8 Report an error (v0.3, built early)
+
+The footer of every page carries it, as it has since v0.1 — but it was a
+mailto until now, and is a form at `/{locale}/corrections`.
+
+* **The page being corrected travels in `?page=`**, put there by the footer
+  link, which is a client component because a layout in the app router is not
+  told its own pathname. The form shows the path, and the API resolves the
+  record from it.
+* **No account, and no sign-in prompt.** The reader who notices a wrong phone
+  number is usually the one who rang it, and a wall is how that correction
+  never arrives. Turnstile and the limits do the work instead.
+* **Which municipality.** Four URL shapes carry one — `palika`, `ward`,
+  `person`, `source` — and on those the question is not asked. On the rest,
+  including a report page, whose code only the API can resolve, the reader
+  chooses from a list (`D-094`). The chooser is a native `select`: it is the
+  one control here that must work before any JavaScript settles, and it is
+  the one a phone already knows how to open.
+* **Fields:** the message (required, 2,000 characters, counted as a reader
+  counts them and not as bytes, with the count in an `aria-live` region); a
+  source URL, optional, which moves a correction up the queue; a contact,
+  optional, shown to everybody and dropped by the API for anybody signed in
+  (`D-096`).
+* **The receipt is a tracking code**, and there is nothing to look up with
+  it — which is the point: a correction is not a public record, so the code
+  is what a reader quotes in an email asking what happened.
+* Not indexed, and never prerendered (`D-076`): the page it is about is in
+  the query string.
 
 ## 6. Staff screens (v0.2)
 

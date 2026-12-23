@@ -1,6 +1,6 @@
+import Link from 'next/link';
 import { notFound } from 'next/navigation';
 
-import { StateNotice } from '@/components/civic/state-notice';
 import { ProseSection } from '@/components/layout/prose-section';
 import { Badge } from '@/components/ui/badge';
 import { isLocale } from '@/i18n/config';
@@ -90,21 +90,33 @@ export default async function SourcesPage({ params }: { params: Promise<PagePara
       </ProseSection>
 
       <ProseSection id="corrections" heading={t('sources.correctionsHeading')}>
-        {correctionsEmail === null ? (
-          // A "report an error" link that goes nowhere is worse than none: it
-          // spends a reader's goodwill and returns nothing (D-003 G1).
-          <StateNotice tone="unverified" title={t('sources.correctionsHeading')}>
-            {t('sources.correctionsPending')}
-          </StateNotice>
-        ) : (
-          <>
-            <p>{t('sources.correctionsBody')}</p>
-            <p>
-              <a className="underline" href={`mailto:${correctionsEmail}`}>
-                {correctionsEmail}
-              </a>
-            </p>
-          </>
+        {/*
+          The form, since HW-E15-F01-T02. This section used to be where a
+          reader was sent when no corrections address was configured, which
+          was the honest answer to a mailto link that would have gone
+          nowhere (D-003 G1) and is no longer needed: a correction reaches a
+          municipality's moderation queue whether or not the operator has an
+          address yet.
+        */}
+        <p>{t('sources.correctionsBody')}</p>
+        <p>
+          <Link className="underline" href={`/${locale}/corrections`}>
+            {t('sources.correctionsLink')}
+          </Link>
+        </p>
+
+        {correctionsEmail === null ? null : (
+          /*
+            The address stays, for what it was always the right route for:
+            anything that is not a correction to a record — a question about
+            the platform, a legal notice, a press enquiry.
+          */
+          <p className="text-sm text-muted-foreground">
+            {t('sources.correctionsOther')}{' '}
+            <a className="underline" href={`mailto:${correctionsEmail}`}>
+              {correctionsEmail}
+            </a>
+          </p>
         )}
       </ProseSection>
     </div>

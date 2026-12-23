@@ -339,6 +339,21 @@ municipality daily and nulls the links whose date has passed, leaving the
 report itself alone. Central's copy of those reports goes with them through
 the outbox, which already treats a report with no reporter as a delete.
 
+**Corrections** (Phase AF) — `POST /api/v1/corrections/{province}/{district}/{local_level}`,
+and `/{locale}/corrections` in front of it, reached from the footer of every
+page with that page in the query string. It is the only write on the platform
+with no `auth:sanctum` in front of it: Turnstile, a per-hour limit by address
+and per-fingerprint and per-user caps in the central cache carry the weight an
+account would have carried, and nothing a submitter sends reaches a reader
+without a moderator acting on it. The record a correction is about is resolved
+from the page URL **by the server** — a report from its tracking code, a ward
+from its number, nothing at all for the pages that are neither — never taken
+from the submitter, who could otherwise point a moderator at an unrelated
+record. The receipt is a tracking code with nothing to look up behind it,
+which is the point: it is what a reader quotes when they ask what happened.
+The municipality comes from the page where its URL carries one, and from the
+reader where it does not (`D-094`).
+
 ---
 
 ## 4. The demonstration data
@@ -458,6 +473,16 @@ The report flow now runs end to end, including photographs that stay
 unreachable until approval. `09_UX_UI_SPEC.md` describes the screens as built,
 and CI has its first accessibility gate.
 
+`HW-E15-F01`, corrections, **is done**, both halves. "Report an error" has
+been in the footer of every page since v0.1 and until now it was a mailto.
+It is a form at `/{locale}/corrections` now, and a correction lands in a
+municipality's moderation queue with a due date on it rather than in an
+inbox. The endpoint is the only write on the platform that takes no account,
+which is the feature rather than an oversight: the person who notices that a
+ward office's phone number is wrong is usually the one who tried to ring it.
+Turnstile and the per-fingerprint limits carry the weight an account would
+have carried.
+
 `HW-E01-F06-T01`, the v0.2 security review, **is done**: `06` §19.2 and
 `12` §16 walked row by row, with the result in
 `15_SECURITY_REVIEW_V0_2.md`. Four of the rows described controls that were
@@ -545,7 +570,11 @@ from submission · `D-089` the reporter-link purge is its own command, not a
 second job inside the account purge · `D-090` `reporter_relationship` stays
 when the link goes · `D-091` the public CSP uses `'unsafe-inline'` for
 scripts, not a nonce · `D-092` an inbound `X-Request-Id` is ignored ·
-`D-093` the staff authorization test asserts refusals, not policy objects.
+`D-093` the staff authorization test asserts refusals, not policy objects ·
+`D-094` a correction belongs to a municipality, and the reader is asked when
+the page does not say · `D-095` corrections are not stopped by the submission
+kill switch · `D-096` the contact field is shown to everybody and dropped by
+the API for anybody signed in · `D-097` corrections write no outbox event.
 
 Full text and reasoning in `DECISIONS.md` up to `D-016`; from `D-017` on, under
 "Decided" in `CHANGELOG.md`.

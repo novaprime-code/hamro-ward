@@ -955,10 +955,18 @@ Task hours use due dates; feature hours (v0.3+) are spread evenly over their pla
 #### `HW-E15` Corrections
 
 - **`HW-E15-F01` Corrections workflow** — 3 h · reqs: FR-COR-02
-  - [ ] `HW-E15-F01-T01` Corrections endpoint into moderation queue — 1.5 h · nova · due 2026-12-10
+  - [x] `HW-E15-F01-T01` Corrections endpoint into moderation queue — 1.5 h · nova · due 2026-12-10
     - AC: Turnstile + limits; encrypted contact; tracking code
-  - [ ] `HW-E15-F01-T02` Corrections form replacing mailto link — 1.5 h · fe · due 2026-12-11
+    - Done 23 Dec 2026. `POST /api/v1/corrections/{province}/{district}/{local_level}`,
+      the only write on the platform that takes no account. The subject is
+      resolved from the page URL by the server, never taken from the
+      submitter
+  - [x] `HW-E15-F01-T02` Corrections form replacing mailto link — 1.5 h · fe · due 2026-12-11
     - AC: Prefilled page URL; receipt with tracking code
+    - Done 23 Dec 2026. `/{locale}/corrections`, reached from the footer of
+      every page with that page in the query string. The municipality comes
+      from the page where its URL carries one and is chosen by the reader
+      where it does not (`D-094`)
 
 #### `HW-E16` Maps
 
