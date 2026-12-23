@@ -42,6 +42,10 @@ use Laravel\Fortify\TwoFactorAuthenticatable;
  * @property Carbon|null $email_verified_at
  * @property string $preferred_locale
  * @property UserStatus $status
+ * @property Carbon|null $deletion_requested_at
+ * @property Carbon|null $two_factor_confirmed_at
+ * @property Carbon|null $last_login_at
+ * @property Carbon $created_at
  */
 final class User extends Authenticatable implements MustVerifyEmailContract
 {
@@ -88,6 +92,7 @@ final class User extends Authenticatable implements MustVerifyEmailContract
             'last_login_at' => 'datetime',
             'password' => 'hashed',
             'status' => UserStatus::class,
+            'deletion_requested_at' => 'datetime',
         ];
     }
 

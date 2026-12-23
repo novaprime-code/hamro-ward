@@ -9,29 +9,10 @@ use App\Modules\Accounts\Exceptions\WardLimitReached;
 use App\Modules\Accounts\Exceptions\WardNotSavable;
 use App\Modules\Accounts\Models\User;
 use App\Modules\Accounts\Models\UserWard;
-use App\Modules\Geography\Enums\LocalLevelType;
 use App\Modules\Geography\Models\AdminUnit;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 
 uses(RefreshDatabase::class);
-
-/**
- * A municipality with however many wards a test needs.
- *
- * @return list<AdminUnit>
- */
-function wardsForAccount(int $count = 1): array
-{
-    $localLevel = AdminUnit::factory()->localLevel(LocalLevelType::Municipality)->published()->create();
-
-    $wards = [];
-
-    for ($number = 1; $number <= $count; $number++) {
-        $wards[] = AdminUnit::factory()->ward($number)->childOf($localLevel)->published()->create();
-    }
-
-    return $wards;
-}
 
 // ---- The caps -------------------------------------------------------------
 

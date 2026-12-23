@@ -1,15 +1,6 @@
 import { afterEach, describe, expect, it } from 'vitest';
 
-import {
-  type IssueRow,
-  type LifecycleStatus,
-  isForeignLanguage,
-  placeLine,
-  relativeTime,
-  reportedAt,
-  statusLabel,
-  statusTone,
-} from '@/lib/issues';
+import { isForeignLanguage, longDate, placeLine, relativeTime, reportedAt, statusLabel, statusTone, type IssueRow, type LifecycleStatus } from '@/lib/issues';
 
 const STATUSES: LifecycleStatus[] = [
   'open',
@@ -179,5 +170,26 @@ describe('relativeTime without Intl data for Nepali', () => {
     withoutNepali();
 
     expect(relativeTime('2026-12-12T12:00:00Z', 'en', now)).toBe('3 days ago');
+  });
+});
+
+describe('longDate', () => {
+  /*
+   * This engine has no `ne` data, so toLocaleDateString('ne-NP') answers in
+   * English — which is how "December 29, 2026 मा पूरा हुन्छ।" reached the
+   * account deletion screen, on the one line that tells somebody when their
+   * account stops existing.
+   */
+  it('writes a Nepali date in Nepali, whatever Intl has', () => {
+    expect(longDate('2026-12-29T04:00:00+00:00', 'ne')).toBe('२९ डिसेम्बर २०२६');
+    expect(longDate('2027-01-01T00:00:00+00:00', 'ne')).toBe('१ जनवरी २०२७');
+  });
+
+  it('writes an English date the way the rest of the site does', () => {
+    expect(longDate('2026-12-29T04:00:00+00:00', 'en')).toBe('29 December 2026');
+  });
+
+  it('says nothing rather than "Invalid Date" when the API sends something odd', () => {
+    expect(longDate('not-a-date', 'ne')).toBe('');
   });
 });

@@ -2,6 +2,8 @@
 
 declare(strict_types=1);
 
+use App\Modules\Accounts\Http\Controllers\AccountDeletionController;
+use App\Modules\Accounts\Http\Controllers\AccountExportController;
 use App\Modules\Accounts\Http\Controllers\MeController;
 use App\Modules\Accounts\Http\Controllers\MyIssuesController;
 use App\Modules\Accounts\Http\Controllers\UserWardsController;
@@ -174,6 +176,23 @@ Route::middleware('throttle:public-read')->group(function (): void {
  */
 Route::middleware(['auth:sanctum', 'auth.host'])->group(function (): void {
     Route::get('/me', MeController::class)->name('api.v1.me');
+
+    /*
+     * Leaving, and taking the data with you (HW-E30-F03-T03, docs/12 §15).
+     *
+     * The export comes first in the screens and so does it here: deletion is
+     * offered without argument precisely because a citizen can keep a copy of
+     * their reports. Neither route opens a municipality — the export reads
+     * central's index of the citizen's own reports, and the deletion hands
+     * the municipalities to a background drain, because §4.4 forbids a
+     * request handler from walking the tenant databases and a deletion must
+     * not fail because one of them is down.
+     *
+     * DELETE asks for the password again. A session cookie on a borrowed
+     * phone is enough to read the account; it must not be enough to end it.
+     */
+    Route::get('/me/export', AccountExportController::class)->name('api.v1.me.export');
+    Route::delete('/me', AccountDeletionController::class)->name('api.v1.me.destroy');
 
     /*
      * Saved wards (HW-E30-F02-T01, docs/12 §12). A ward is addressed by its

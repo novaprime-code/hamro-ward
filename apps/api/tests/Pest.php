@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use App\Modules\Accounts\Actions\IndexUserIssue;
 use App\Modules\Accounts\Models\User;
 use App\Modules\Geography\Actions\PublishAdminUnit;
 use App\Modules\Geography\Actions\RefreshSlugPaths;
@@ -11,10 +12,20 @@ use App\Modules\Geography\Models\AdminUnit;
 use App\Modules\Geography\Models\AdminUnitSlug;
 use App\Modules\Geography\Models\TenantAdminUnit;
 use App\Modules\Imports\Support\ImportFile;
+use App\Modules\Issues\Enums\IssueLanguage;
+use App\Modules\Issues\Enums\LifecycleStatus;
+use App\Modules\Issues\Enums\ModerationState;
+use App\Modules\Issues\Enums\ReporterRelationship;
+use App\Modules\Issues\Models\Issue;
+use App\Modules\Issues\Models\IssueStatusEvent;
+use App\Modules\Issues\Support\IssuePublicId;
+use App\Modules\Publishing\Actions\IndexPersonPage;
+use App\Modules\Publishing\Jobs\DispatchTenantOutbox;
 use App\Modules\Staff\Models\StaffUser;
 use App\Modules\Tenancy\Actions\CreateTenantDatabase;
 use App\Modules\Tenancy\Actions\DropTenantDatabase;
 use App\Modules\Tenancy\Actions\MigrateTenant;
+use App\Modules\Tenancy\Actions\RecordOutboxEvent;
 use App\Modules\Tenancy\Actions\SyncTenantReferenceData;
 use App\Modules\Tenancy\Models\Tenant;
 use App\Modules\Tenancy\TenantManager;
@@ -332,6 +343,82 @@ function photoWithGps(string $name = 'pothole.jpg', int $width = 1200, int $heig
     file_put_contents($path, substr($jpeg, 0, 2)."\xFF\xE1".pack('n', strlen($app1) + 2).$app1.substr($jpeg, 2));
 
     return new UploadedFile($path, $name, 'image/jpeg', null, true);
+}
+
+/**
+ * A municipality with however many wards a test needs.
+ *
+ * @return list<AdminUnit>
+ */
+function wardsForAccount(int $count = 1): array
+{
+    $localLevel = AdminUnit::factory()->localLevel(LocalLevelType::Municipality)->published()->create();
+
+    $wards = [];
+
+    for ($number = 1; $number <= $count; $number++) {
+        $wards[] = AdminUnit::factory()->ward($number)->childOf($localLevel)->published()->create();
+    }
+
+    return $wards;
+}
+
+/**
+ * Files a report in a municipality the way SubmitIssue does — the row, its
+ * first timeline step, and the outbox event — without going through the HTTP
+ * endpoint, whose rate limits and Turnstile are IssueSubmissionTest's subject.
+ *
+ * @param  array<string, mixed>  $overrides
+ */
+function reportBy(Tenant $tenant, ?User $reporter, array $overrides = [], int $wardNumber = 1): Issue
+{
+    return inTenant($tenant, function () use ($tenant, $reporter, $overrides, $wardNumber): Issue {
+        $ward = TenantAdminUnit::query()
+            ->where('level', AdminLevel::Ward->value)
+            ->where('ward_number', $wardNumber)
+            ->sole();
+
+        $issue = Issue::query()->create([
+            'public_id' => IssuePublicId::generate($tenant->tenant_key),
+            'ward_id' => $ward->id,
+            'category_key' => 'drainage',
+            'title' => 'Blocked drain by the school',
+            'description' => 'The drain has overflowed onto the road since Tuesday.',
+            'language' => IssueLanguage::En,
+            'reporter_user_id' => $reporter?->id,
+            'reporter_relationship' => ReporterRelationship::PermanentAddress,
+            'client_fingerprint' => hash('sha256', 'my-issues-test'),
+            'moderation_state' => ModerationState::Pending,
+        ]);
+
+        if ($overrides !== []) {
+            $issue->forceFill($overrides)->save();
+        }
+
+        IssueStatusEvent::query()->create([
+            'issue_id' => $issue->id,
+            'from_status' => null,
+            'to_status' => LifecycleStatus::Open,
+        ]);
+
+        app(RecordOutboxEvent::class)->handle('issue.submitted', 'issue', $issue->id, [
+            'ward_id' => $ward->id,
+            'public_id' => $issue->public_id,
+            'reporter_user_id' => $reporter?->id,
+        ]);
+
+        return $issue;
+    });
+}
+
+/** Drains the municipality's outbox, as the scheduler does every minute. */
+function drain(Tenant $tenant): void
+{
+    app(DispatchTenantOutbox::class, ['tenantId' => $tenant->id])->handle(
+        app(TenantManager::class),
+        app(IndexPersonPage::class),
+        app(IndexUserIssue::class),
+    );
 }
 
 /**

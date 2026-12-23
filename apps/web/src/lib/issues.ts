@@ -202,3 +202,48 @@ export function placeLine(issue: IssueRow): string | null {
 export function isForeignLanguage(issue: IssueRow, locale: Locale): boolean {
   return issue.language !== locale;
 }
+
+/**
+ * A date a person can put in a diary: "२९ डिसेम्बर २०२६", "29 December 2026".
+ *
+ * Written out rather than left to toLocaleDateString, for the reason
+ * relativeTime is: this engine has no `ne` data, so asking Intl for a Nepali
+ * date silently answers in English. The account deletion screen is where that
+ * showed — "December 29, 2026 मा पूरा हुन्छ।" — on the one line of the
+ * product that tells somebody when their account stops existing.
+ *
+ * Gregorian, and so is the rest of the site: converting to Bikram Sambat
+ * needs a calendar table this project does not have (docs/09 §5.7), and
+ * guessing it on the day somebody leaves is the worst place to start.
+ */
+const NEPALI_MONTHS = [
+  'जनवरी',
+  'फेब्रुअरी',
+  'मार्च',
+  'अप्रिल',
+  'मे',
+  'जुन',
+  'जुलाई',
+  'अगस्ट',
+  'सेप्टेम्बर',
+  'अक्टोबर',
+  'नोभेम्बर',
+  'डिसेम्बर',
+];
+
+export function longDate(iso: string, locale: Locale): string {
+  const date = new Date(iso);
+
+  if (Number.isNaN(date.getTime())) {
+    return '';
+  }
+
+  if (locale === 'ne') {
+    const day = formatNumber(date.getDate(), 'ne');
+    const year = formatNumber(date.getFullYear(), 'ne');
+
+    return `${day} ${NEPALI_MONTHS[date.getMonth()]} ${year}`;
+  }
+
+  return date.toLocaleDateString('en-GB', { year: 'numeric', month: 'long', day: 'numeric' });
+}

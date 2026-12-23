@@ -53,8 +53,18 @@ final class UserFactory extends Factory
         return $this->state(['status' => UserStatus::Locked]);
     }
 
+    /**
+     * The clock comes with the status, because the database insists on it:
+     * an account in deleted_pending with no deletion_requested_at would never
+     * come due for the hard delete (HW-E30-F03-T03), so the constraint rules
+     * the state out and a fixture that produced it was describing something
+     * the application cannot.
+     */
     public function pendingDeletion(): self
     {
-        return $this->state(['status' => UserStatus::DeletedPending]);
+        return $this->state([
+            'status' => UserStatus::DeletedPending,
+            'deletion_requested_at' => now(),
+        ]);
     }
 }

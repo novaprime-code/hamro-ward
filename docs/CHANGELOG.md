@@ -11,7 +11,7 @@ about. A photograph had no parent. It was uploaded, re-encoded, stripped of
 its EXIF, written to private storage — and then belonged to nothing, so there
 was no approval for it to wait for and no report it could appear on.
 
-**Decision numbers start at `D-079`.**
+**Decision numbers start at `D-084`.**
 
 ### Added
 
@@ -52,7 +52,7 @@ was no approval for it to wait for and no report it could appear on.
 
 ### Decided
 
-* **`D-079` — the private/public split is two buckets, not two prefixes.**
+* **`D-084` — the private/public split is two buckets, not two prefixes.**
   The rule being kept is that a photograph is unreachable until its report is
   approved. A bucket that is private as a whole keeps that rule even if an
   object is written with the wrong visibility, a policy is edited by hand, or
@@ -60,7 +60,7 @@ was no approval for it to wait for and no report it could appear on.
   property of every write instead. Both are plain S3 disks, so R2, MinIO or
   anything else that speaks S3 differs only by environment variable — the
   store is configuration, not code.
-* **`D-080` — an unapproved photograph is streamed, never signed.** A
+* **`D-085` — an unapproved photograph is streamed, never signed.** A
   pre-signed URL is shorter code and the usual answer, and it is wrong here: a
   link outlives the page it was put on, works for whoever it is forwarded to,
   and keeps working after a rejection. Streaming through the API asks "may you
@@ -68,7 +68,7 @@ was no approval for it to wait for and no report it could appear on.
   photograph stops being readable the moment it is rejected. The cost is
   1,600-pixel WebP files passing through the application, seen by one
   moderator and one reporter, which is not a volume worth trading that for.
-* **`D-081` — a report carries at most three photographs, and the browser
+* **`D-086` — a report carries at most three photographs, and the browser
   shrinks each one first.** Three is FR-ISS-01's number, held in
   `media.max_per_issue` and checked in validation and again in `AttachMedia`. The downscale to 2,000 px is not a
   nicety: on a prepaid connection in a ward-office queue, three untouched
@@ -76,13 +76,144 @@ was no approval for it to wait for and no report it could appear on.
   data allowance — and re-encoding onto a canvas leaves the GPS coordinates of
   their own street on their own phone. The server re-encodes regardless; a
   browser is not a thing to trust about what it sends.
-* **`D-082` — a moderator and a reporter are shown the photographs that
+* **`D-087` — a moderator and a reporter are shown the photographs that
   failed.** Both screens list every photograph, including the ones still
   processing and the ones that could not be read. A decision made from a
   gallery that is quietly short is a decision made on the wrong report, and a
   reporter who sent three should not be left guessing which one did not
   arrive.
+## 2026-12-22 — Phase AC: a citizen can leave
 
+The last unbuilt code in `HW-E30`. A citizen can now take everything the
+platform holds about them, and end the account — which is the clause of
+`docs/12` §15 that the rest of the account area has been written against
+since Phase X, and the dependency `HW-E01-F06-T01`, the v0.2 security review,
+has been waiting on.
+
+**Decision numbers start at `D-079`.**
+
+### Built
+
+* **`DELETE /api/v1/me`** (`HW-E30-F03-T03`). Asks for the password again,
+  rate limited five to the quarter hour, and answers **202** with the date it
+  completes. In one central transaction: the account stops working, its
+  sessions and remember token are revoked, its saved wards and password reset
+  tokens are deleted, central's index of its reports is emptied, and a row is
+  written per municipality for the background drain.
+* **`GET /api/v1/me/export`** — the profile, the saved wards and every report,
+  as a downloaded JSON file, built from the same resources the screens use.
+* **`account_deletion_tenants`**, the outbox in the direction the existing one
+  does not run: `outbox_events` carries a municipality's changes out to
+  central, this carries one central instruction in to every municipality, with
+  `completed_at` as the ledger.
+* **`EraseDeletedAccounts`**, on the schedule every five minutes, and
+  **`hw:accounts:purge`**, daily at 03:17.
+* **`/{locale}/account/settings`** — the export and the end of the account, in
+  two cards, with the password asked for only after the citizen has said yes
+  to the question.
+
+### Decided
+
+* **`D-079` — a report cannot be deleted, so it is erased in place.**
+  `docs/12` §15 says a pending report is "deleted with the issue". It cannot
+  be: `FR-ISS-08` makes `issue_status_events` append-only — a trigger refuses
+  UPDATE and DELETE, and the application role is not granted DELETE on that
+  table at all — and its foreign key to `issues` restricts. Every report has a
+  timeline event from the moment it was filed. So a withdrawn report loses the
+  reporter link, the title, the description, the point on the map, the address
+  typed into it and the device fingerprint, and is archived. What is left is a
+  husk — a ward, a category and a date — which is not personal data, and which
+  keeps the tracking code the citizen was given resolving to something rather
+  than to nothing. The alternative was weakening the timeline for everybody
+  else, to erase one row.
+* **`D-080` — a report somebody has ruled on keeps its text.**
+  `moderation_decisions` restricts deleting its item on purpose: a decision is
+  the record that a person with a name made a judgement, and a citizen leaving
+  does not unmake it. Such a report loses its reporter and, if it is not
+  published, moves to `archived`, because a moderator must not be asked to
+  rule on a report whose reporter has gone.
+* **`D-081` — every municipality gets a ledger row, not only the ones central
+  says hold a report.** `user_issue_index` is a cache filled by the outbox, so
+  a report filed a second ago is not in it. §15's "all tenants" is a guarantee,
+  not a best effort, and the demonstration data proved the point: the second
+  municipality held two of the test account's reports and central's index knew
+  about neither. A municipality that holds nothing costs one query to find out.
+* **`D-082` — the account row waits for the clock AND for every municipality.**
+  Seven days is not a cooling-off period; it is the window the erasure needs to
+  reach databases that can each be down on the day. So `hw:accounts:purge`
+  refuses to delete an account whose ledger still has an outstanding row, and
+  says which. Deleting it on time would destroy the only record of whose
+  reports still carry a reporter id, turning a slow deletion into a permanent
+  leak.
+* **`D-083` — `/{locale}/account/settings` exists.** `docs/09` §5.6 said it did
+  not, and was kept out of the menu "rather than present and dead", blocked on
+  `HW-E30-F02-T01`. That task is built, and an API a citizen cannot reach is
+  not a feature.
+
+### Fixed on the way
+
+* **A Nepali date came out in English.** `toLocaleDateString('ne-NP')` answers
+  in English on an engine with no `ne` data, which is every engine this site
+  runs on: "December 29, 2026 मा पूरा हुन्छ।", on the one line that tells
+  somebody when their account stops existing. The same trap as Phase X's
+  relative times, and no test could have caught it, because the test engine
+  has the data the browser does not. `longDate()` writes the month out, as
+  `relativeTime()` already writes the units out.
+* **An English refusal on a Nepali form.** The deletion endpoint sends a
+  `reason` beside its English `detail`; the screen now reads the code and
+  takes the words from the catalogue, as the reporting scope does. The wider
+  debt — every problem document's `detail` is English — is unchanged and still
+  recorded in §7 of the current-state note.
+* **The accessibility gate, three ways**, all found by adding one page to its
+  list. `networkidle` was the wrong wait for a site whose account screens
+  fetch on mount against an API the gate deliberately does not run: a
+  seventeenth page made the page after it time out while each passed alone.
+  Waiting for `load` instead then ran fast enough to trip the site's own
+  ceiling of 120 requests a minute and collect a 429, so the gate now asks the
+  server not to apply one. And a browser that failed to launch left the server
+  holding the port, because the launch sat outside the `try` whose `finally`
+  kills it — which is why the first two cost as long as they did.
+* **A fixture described a state the application cannot produce.** The new
+  CHECK — an account in `deleted_pending` must carry a `deletion_requested_at`
+  — caught `UserFactory::pendingDeletion()`, which set the status alone. Such
+  an account would never come due for the hard delete: stuck between existing
+  and not, and the kind of fault nobody notices because it looks like nothing
+  happening.
+* **Two test helpers that only worked by luck.** `reportBy()` and `drain()`
+  lived in `MyIssuesTest`, and a helper declared in a sibling test file only
+  exists when that file happens to have been loaded; they move to `Pest.php`
+  with `wardsForAccount()`. And `issueRow()` would have been a second
+  declaration of `IssueSchemaTest`'s own — a fatal redeclaration the moment
+  both were loaded, caught by phpstan and not by the suite, which was being
+  run one directory at a time.
+
+### Not in this batch
+
+* **`HW-E30-F03-T04`**, the privacy notice and About updated for accounts,
+  saved wards and reporter links. Prose, `oper`-owned, and now the only
+  unfinished item in `HW-E30`.
+* **A screen for a deletion that is already under way.** Signing in is
+  refused, so the only place that state is visible is the settings screen
+  immediately after the request. A citizen who changes their mind within the
+  seven days has no way to say so — and §15 does not offer one, so this is a
+  question for the owner rather than an omission.
+
+### Verified
+
+* API: **581 tests, 3657 assertions**, `pint` clean, `phpstan` `[OK] No errors`.
+* Web: **199 tests**, `tsc`, `next lint` and `next build` clean; the
+  accessibility gate reports **102 checks over 17 pages × 5 palettes, no
+  violations**.
+* The new tests were proved to be pins, not restatements: with the purge's
+  outstanding-rows check short-circuited and the reporter link left in place,
+  three of them fail and the rest still pass.
+* Driven end to end in a browser against the demonstration data. The test
+  account held 11 reports across two municipalities, 9 of them in central's
+  index. After the request: central emptied, all four ledger rows written;
+  after the drain: no reporter link left anywhere, four reports erased to
+  husks in one municipality and two in the other — including the two central
+  had never heard of. After `hw:accounts:purge`: the row gone, the ledger
+  gone, one `account.purged` event in the trail.
 ## 2026-12-21 — Phase AB: one card, one set of colours
 
 Two faults with one cause: a component that did not finish a job, so every

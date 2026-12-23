@@ -81,6 +81,7 @@ const PAGES = [
   { path: '/ne/account/forgot-password', name: 'forgot password (ne)' },
   { path: '/ne/account/wards', name: 'my wards, signed out (ne)' },
   { path: '/ne/account/reports', name: 'my reports, signed out (ne)' },
+  { path: '/ne/account/settings', name: 'account settings, signed out (ne)' },
   { path: '/ne/nothing-here', name: 'not found (ne)', status: 404 },
   { path: '/', name: 'staff sign in', host: ADMIN_HOST },
 ];
@@ -103,6 +104,15 @@ async function serve() {
       API_INTERNAL_URL: process.env.API_INTERNAL_URL ?? 'http://127.0.0.1:1',
       NEXT_PUBLIC_SITE_URL: BASE,
       HW_ADMIN_HOST: ADMIN_HOST,
+      /*
+       * The middleware allows 120 page requests a minute per address, and
+       * this gate is one address asking for every page in the site as fast as
+       * it can: with `load` rather than `networkidle` it got through enough of
+       * them to be told 429 on the last one. It is not here to test the
+       * ceiling -- lib/__tests__/rate-limit.test.ts is -- so it asks the
+       * server not to apply one.
+       */
+      HW_RATE_LIMIT_PER_MINUTE: '0',
     },
     stdio: ['ignore', 'pipe', 'pipe'],
   });
@@ -162,18 +172,33 @@ async function main() {
   log('Starting the production server…');
   const server = await serve();
 
-  const browser = await chromium.launch({
-    executablePath: process.env.A11Y_CHROMIUM || undefined,
-    args: [
-      '--no-sandbox',
-      // The staff area is chosen by HOST, not by path: middleware rewrites the
-      // admin host into /staff and 404s it everywhere else. Chromium refuses a
-      // Host header set through extraHTTPHeaders, so the admin host is
-      // resolved here instead, which also means the test does not depend on
-      // what /etc/hosts happens to say on the runner.
-      `--host-resolver-rules=MAP ${ADMIN_HOST.split(':')[0]} 127.0.0.1`,
-    ],
-  });
+  /*
+   * Inside its own try, because the server is already listening. A launch
+   * that throws here -- a browser that was never downloaded, most likely --
+   * used to escape the cleanup below and leave the server holding the port,
+   * so the next run failed at page.goto with a timeout instead of saying what
+   * was actually wrong.
+   */
+  let browser;
+
+  try {
+    browser = await chromium.launch({
+      executablePath: process.env.A11Y_CHROMIUM || undefined,
+      args: [
+        '--no-sandbox',
+        // The staff area is chosen by HOST, not by path: middleware rewrites
+        // the admin host into /staff and 404s it everywhere else. Chromium
+        // refuses a Host header set through extraHTTPHeaders, so the admin
+        // host is resolved here instead, which also means the test does not
+        // depend on what /etc/hosts happens to say on the runner.
+        `--host-resolver-rules=MAP ${ADMIN_HOST.split(':')[0]} 127.0.0.1`,
+      ],
+    });
+  } catch (error) {
+    server.child.kill('SIGTERM');
+
+    throw error;
+  }
 
   /** Every failure found, so one run reports all of them rather than the first. */
   const failures = [];
@@ -200,7 +225,23 @@ async function main() {
       const tab = await context.newPage();
       const before = failures.length;
 
-      const response = await tab.goto(`http://${host}${page.path}`, { waitUntil: 'networkidle' });
+      /*
+       * `load`, not `networkidle`.
+       *
+       * Every page carries the account area, and the account screens fetch
+       * their own data on mount -- against an API this gate deliberately does
+       * not run, because it checks the pages that render without one. Waiting
+       * for the network to fall quiet is therefore waiting on requests that
+       * are meant to fail, and it held: adding a seventeenth page to this list
+       * made the one after it time out, with nothing pending on that page at
+       * all, while each passed on its own. Playwright says the same of
+       * networkidle in its own docs.
+       *
+       * What this gate reads is structure and colour, both of which are
+       * settled once the document has loaded and one frame has passed -- and
+       * the frame is already waited for below, before anything is measured.
+       */
+      const response = await tab.goto(`http://${host}${page.path}`, { waitUntil: 'load' });
       const status = response?.status() ?? 0;
 
       if (status !== expected) {
@@ -210,6 +251,10 @@ async function main() {
         await context.close();
         continue;
       }
+
+      // One frame before the first reading too, for the same reason the
+      // palette swaps below wait for one.
+      await tab.evaluate(() => new Promise((r) => requestAnimationFrame(() => r(undefined))));
 
       const full = await new AxeBuilder({ page: tab }).withTags(TAGS).analyze();
       checks += 1;
