@@ -2,6 +2,68 @@
 
 Project documentation and architecture changes. Newest first.
 
+## 2026-12-23 — Phase AD: the ninety days
+
+A small addition to `docs/12` §15, whose retention sentence has two halves:
+"the link is removed **90 days after resolution** or on account deletion".
+Account deletion landed in Phase AC (2026-12-22); the 90 days had not. The
+column they would be measured from, `issues.reporter_link_purge_after`, has
+existed since the table was created with nothing writing it and nothing
+reading it, so the rule was documented and not enforced.
+
+**Decision numbers start at `D-088`.**
+
+### Added
+
+* **The clock is written when a report is resolved.**
+  `RecordLifecycleChange` sets `reporter_link_purge_after` to 90 days ahead on
+  a move to `resolved`, and clears it on a move away. A report that was
+  resolved, reopened and resolved again has more than one resolution; the
+  latest is the one that counts.
+* **`PurgeReporterLinks`** nulls `reporter_user_id` on every report whose date
+  has passed, inside the municipality it is run in. The report itself is
+  untouched — it is a community record of a problem in a ward and the ward
+  office acted on it; what goes is the line connecting it to a named citizen.
+  Central's copy follows through the outbox, as every other tenant-side change
+  does: `IndexUserIssue` already turns a report with no reporter into a delete.
+* **`hw:accounts:purge-reporter-links`**, daily at 03:47, walks every
+  municipality whose database is in service.
+
+### Decisions
+
+* **`D-088` — the 90 days run from resolution, not from submission.** A
+  resolved report still needs its reporter for a while: they are the person
+  who can say it was not actually fixed, and reopening is a normal thing for a
+  drain in a monsoon. After three months that is no longer true, and what is
+  left is a link between a named citizen and a complaint about their ward —
+  the kind of record that is only ever a liability to the person in it.
+* **`D-089` — its own command, not a second job inside the account purge.**
+  The two answer different questions. `hw:accounts:purge` is about one person
+  who asked to leave and runs until their ledger is clear; this is a sweep
+  over every municipality that runs for ever, on reports whose reporters have
+  asked for nothing at all. A municipality that cannot be read is reported and
+  the rest are still visited: a retention deadline is not something one
+  unreachable database should make every other municipality miss.
+* **`D-090` — `reporter_relationship` stays when the link goes.** Same reason
+  it stays on a departed account's reports: it is a snapshot of how the
+  reporter described their connection to the ward, and with no account behind
+  it, it describes nobody. It is a property of the report and moderation
+  context for one that may still be in front of somebody.
+
+### Also
+
+* The axe gate was one page short of the site's own 120-requests-a-minute
+  ceiling, and `waitUntil: 'networkidle'` turned the resulting 429 on a
+  sixteenth page's assets into a 30-second timeout rather than a readable
+  failure. Phase AC's own change to this script fixed it from the other end
+  (`load`, and the limiter off for the gate's server); this batch confirmed
+  the diagnosis on 17 pages.
+* `composer audit` went red on an advisory published this evening against
+  `spomky-labs/pki-framework` — a transitive dependency of the Fortify bump in
+  `fe1572b`. Taken to 1.6.5, lockfile only.
+
+---
+
 ## 2026-12-23 — Phase AC: a photograph, and who may see it
 
 `HW-E12` Media Pipeline, finished. The upload endpoint and the processing job

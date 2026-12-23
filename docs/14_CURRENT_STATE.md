@@ -329,6 +329,16 @@ report archived, because `issue_status_events` is append-only and no report
 can be deleted at all (`D-079`). Somebody has, or it is published: the
 reporter link goes and the text stays (`D-080`).
 
+**The other 90 days** (Phase AD) — §15's retention sentence has a second half:
+a reporter link is removed 90 days after the problem was resolved, whether or
+not its reporter ever asks to leave. `RecordLifecycleChange` writes
+`issues.reporter_link_purge_after` on a move to `resolved` and clears it on a
+move away, so a report resolved, reopened and resolved again is measured from
+the latest resolution; `hw:accounts:purge-reporter-links` sweeps every
+municipality daily and nulls the links whose date has passed, leaving the
+report itself alone. Central's copy of those reports goes with them through
+the outbox, which already treats a report with no reporter as a delete.
+
 ---
 
 ## 4. The demonstration data

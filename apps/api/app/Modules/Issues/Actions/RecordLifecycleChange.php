@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Modules\Issues\Actions;
 
+use App\Modules\Accounts\Actions\PurgeReporterLinks;
 use App\Modules\Audit\Actions\RecordAuditEvent;
 use App\Modules\Audit\Enums\ActorType;
 use App\Modules\Issues\Enums\LifecycleStatus;
@@ -92,6 +93,21 @@ final class RecordLifecycleChange
         ?string $noteEn,
     ): IssueStatusEvent {
         $issue->lifecycle_status = $to;
+
+        /*
+         * Resolving a report starts the clock on its reporter link (docs/12
+         * §15: "the link is removed 90 days after resolution or on account
+         * deletion"). The date is stored rather than derived, because what it
+         * is 90 days from is the moment the problem was CALLED resolved, and
+         * a report that is resolved, reopened and resolved again has more
+         * than one of those — the latest is the one that counts, so each
+         * resolution moves the date forward and each reopening clears it.
+         * `hw:accounts:purge` is what reads it.
+         */
+        $issue->reporter_link_purge_after = $to === LifecycleStatus::Resolved
+            ? now()->addDays(PurgeReporterLinks::DAYS)
+            : null;
+
         $issue->save();
 
         $event = IssueStatusEvent::query()->create([
