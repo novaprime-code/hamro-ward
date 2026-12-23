@@ -354,6 +354,14 @@ which is the point: it is what a reader quotes when they ask what happened.
 The municipality comes from the page where its URL carries one, and from the
 reader where it does not (`D-094`).
 
+A moderator settles one from the same queue as a report, on its own tab
+(Phase AG, `HW-E15-F02-T01`). That half was a release late: `F01` queued
+corrections into a queue whose `SubjectState` threw on them, so every
+decision answered 500 until Phase AG. The review screen shows the message,
+the page and the record the server resolved from it, and says whether a reply
+would be possible without showing the address that would make it (`D-098`).
+Replying is not built (`HW-E15-F02-T02`).
+
 ---
 
 ## 4. The demonstration data
@@ -574,7 +582,11 @@ scripts, not a nonce · `D-092` an inbound `X-Request-Id` is ignored ·
 `D-094` a correction belongs to a municipality, and the reader is asked when
 the page does not say · `D-095` corrections are not stopped by the submission
 kill switch · `D-096` the contact field is shown to everybody and dropped by
-the API for anybody signed in · `D-097` corrections write no outbox event.
+the API for anybody signed in · `D-097` corrections write no outbox event · `D-098` a moderator is told
+whether a reply to a correction is possible, never how to reply ·
+`D-099` the deciding moderator's note is copied to the correction, where the
+audit event deliberately does not copy it · `D-100` no queue tab for a
+subject nothing creates yet.
 
 Full text and reasoning in `DECISIONS.md` up to `D-016`; from `D-017` on, under
 "Decided" in `CHANGELOG.md`.

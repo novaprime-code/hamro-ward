@@ -15,8 +15,6 @@ use Database\Seeders\PositionSeeder;
 use Database\Seeders\SourceTypeSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Testing\TestResponse;
-use Symfony\Component\HttpFoundation\Response;
 
 /*
 | "There is a mistake on this page" (HW-E15-F01-T01, FR-COR-02, docs/05 §8.3).
@@ -29,28 +27,6 @@ beforeEach(function (): void {
     $this->seed(PositionSeeder::class);
     $this->seed(IssueCategorySeeder::class);
 });
-
-/**
- * Send a correction to a municipality, as a reader of one of its pages.
- *
- * Absolute, for the reason sendReport() spells out in Pest.php: a relative
- * URL resolves against the host of the LAST request, so a test that touched
- * the admin host first would quietly post this there.
- *
- * @param  array<string, mixed>  $body
- * @return TestResponse<Response>
- */
-function sendCorrection(?User $user, string $path, array $body = []): TestResponse
-{
-    $request = $user === null ? testCase() : testCase()->actingAs($user, 'web');
-    $base = rtrim((string) config('app.url'), '/');
-
-    return $request->postJson("{$base}/api/v1/corrections/{$path}", [
-        'page_url' => '/ne/about',
-        'message' => 'The phone number for the ward office is out of date.',
-        ...$body,
-    ]);
-}
 
 it('takes a correction from somebody with no account at all', function (): void {
     withLiveMunicipality(function (Tenant $tenant, string $path): void {

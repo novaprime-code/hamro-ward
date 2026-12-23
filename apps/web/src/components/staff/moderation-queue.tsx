@@ -12,6 +12,7 @@ import { Skeleton } from '@/components/ui/skeleton';
 import {
   fetchQueue,
   type ModerationState,
+  type Queue,
   type QueueFilters,
   type QueueRow,
   type QueueSummary,
@@ -34,6 +35,18 @@ import {
  */
 
 const OPEN_STATES: ModerationState[] = ['pending', 'needs_review', 'flagged'];
+
+/**
+ * What a row says when its subject could not be read — a subject this
+ * deployment does not know, or one deleted between the page and the render.
+ * The row still appears and still says what kind of thing it is.
+ */
+const SUBJECT_WORDS: Record<string, string> = {
+  issue: 'Reported issue',
+  correction: 'Correction',
+  content_flag: 'Flagged content',
+  promise_evidence: 'Promise evidence',
+};
 
 type Load =
   | { name: 'loading' }
@@ -90,6 +103,8 @@ function QueueBody({ tenantKey }: { tenantKey: string }) {
 
   return (
     <div className="space-y-5">
+      <Queues queue={filters.queue} onChange={(queue) => apply({ queue })} />
+
       {load.name === 'ready' ? <Summary summary={load.summary} /> : null}
 
       <Filters filters={filters} onChange={apply} />
@@ -132,6 +147,61 @@ function QueueBody({ tenantKey }: { tenantKey: string }) {
           </>
         )
       ) : null}
+    </div>
+  );
+}
+
+/**
+ * The queues, as tabs (09 §6; `HW-E15-F02-T01`).
+ *
+ * "Everything" is first and is the default, because a municipality is two
+ * people and a queue each is how one of them goes unread. The tabs are for
+ * working one kind at a time, not for splitting the work up.
+ *
+ * Flags and promise evidence are not offered: nothing creates either yet, so
+ * a tab for them would be a tab that is always empty — which teaches a
+ * moderator that empty means nothing to do rather than nothing built.
+ *
+ * Buttons rather than links: the queue is one client screen with filter
+ * state, and a tab that navigated would throw away the ward and state a
+ * moderator had set.
+ *
+ * `aria-pressed` on a group rather than `role="tab"` on a tablist, though
+ * these look like tabs. A tab promises a `tabpanel` it controls and a roving
+ * tabindex to move between them; this list controls a filter, and the rows
+ * below are the same list either way. Claiming the role without the panel
+ * tells a screen-reader user to look for something that is not there — and
+ * the staff screens sit behind a sign-in, so the accessibility gate cannot
+ * catch that for us.
+ */
+function Queues({ queue, onChange }: { queue: Queue | undefined; onChange: (queue: Queue | undefined) => void }) {
+  const tabs: { label: string; value: Queue | undefined }[] = [
+    { label: 'Everything', value: undefined },
+    { label: 'Reports', value: 'issues' },
+    { label: 'Corrections', value: 'corrections' },
+  ];
+
+  return (
+    <div role="group" aria-label="Queue" className="flex flex-wrap gap-2">
+      {tabs.map((tab) => {
+        const current = tab.value === queue;
+
+        return (
+          <button
+            key={tab.label}
+            type="button"
+            aria-pressed={current}
+            onClick={() => onChange(tab.value)}
+            className={`rounded-control border px-3 py-1.5 text-sm ${
+              current
+                ? 'border-primary bg-primary text-primary-foreground font-medium'
+                : 'border-border bg-card text-foreground hover:border-primary/60'
+            }`}
+          >
+            {tab.label}
+          </button>
+        );
+      })}
     </div>
   );
 }
@@ -223,7 +293,7 @@ function Row({ row, tenantKey }: { row: QueueRow; tenantKey: string }) {
     <Card asChild className="space-y-1.5 p-3 hover:border-primary/60">
       <Link href={`/moderation/${tenantKey}/items/${row.id}`}>
         <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
-          <span className="font-medium">{row.title ?? (row.subject_type === 'issue' ? 'Reported issue' : row.subject_type)}</span>
+          <span className="font-medium">{row.title ?? SUBJECT_WORDS[row.subject_type] ?? row.subject_type}</span>
           <span className={`ml-auto text-sm ${row.overdue ? 'font-medium text-destructive' : 'text-muted-foreground'}`}>
             {row.overdue ? <AlertIcon /> : null}
             {waitingLabel(row)}

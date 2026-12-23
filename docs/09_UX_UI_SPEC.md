@@ -614,8 +614,27 @@ documents still disagree in principle, and that is a **privacy decision for
 the owner**, not something to settle by whichever document a future screen is
 built from. Until it is settled, the code is what ships: no reporter.
 
-**Not built:** the Corrections and Flags tabs on the queue — only issues exist
-so far.
+**The queue is tabbed** — Everything, Reports, Corrections (`HW-E15-F02-T01`);
+tabs to look at, a group of `aria-pressed` buttons to a screen reader, because
+a real tab promises a panel it controls and these control a filter over the
+same list.
+"Everything" is first and is the default, because a municipality is two people
+and a queue each is how one of them goes unread; the tabs are for working one
+kind at a time, not for dividing the work up. There is no tab for flags or
+promise evidence: nothing creates either yet, and a tab that is always empty
+teaches a moderator that empty means nothing to do rather than nothing built.
+
+**A correction on the review screen** shows the message, the page it is about
+and the record the server resolved from that page — the last two separately,
+because a correction whose page named no record is one to read more carefully
+rather than less. A suggested source is a link, with `nofollow` and
+`noreferrer` so clicking it neither endorses the destination nor tells it
+which municipality's queue sent the visit. What it never shows is the
+sender: not the account, not the fingerprint, and not the contact they may
+have left — only whether a reply would be possible at all, which is what a
+moderator weighing an unclear correction actually needs (`D-098`).
+
+**Not built:** the Flags tab — nothing creates a flag yet.
 
 ## 7. Component inventory
 

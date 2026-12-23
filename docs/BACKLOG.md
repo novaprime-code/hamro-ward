@@ -968,6 +968,25 @@ Task hours use due dates; feature hours (v0.3+) are spread evenly over their pla
       from the page where its URL carries one and is chosen by the reader
       where it does not (`D-094`)
 
+- **`HW-E15-F02` Correction notes & appeals** — 6 h · reqs: FR-COR-03, FR-ISS-15
+  - [x] `HW-E15-F02-T01` Deciding a correction: subject, queue tab, review screen — 2 h · nova · due 2026-12-23
+    - AC: A decision writes through to the correction; the queue tells a
+      correction from a report; the review screen shows one
+    - Done 23 Dec 2026, and brought forward from W17 because `F01` shipped
+      corrections into a queue that `SubjectState` refused to settle — every
+      decision on one answered 500. The deliberate loud failure caught it,
+      one release late
+  - [ ] `HW-E15-F02-T02` Telling a correction's sender what happened — 2 h · nova
+    - AC: A settled correction reaches the address its sender left, where
+      they left one
+    - Not built. `corrections.reporter_contact` is held encrypted for this
+      and is deliberately kept out of every staff response until it exists
+      (`D-098`): reading the queue is open to every role, and an address
+      shown to answer a question nothing can ask is an address spent for
+      nothing
+  - [ ] `HW-E15-F02-T03` Appeals against a rejected report — 2 h · nova
+    - AC: FR-ISS-15
+
 #### `HW-E16` Maps
 
 - **`HW-E16-F01` Ward boundaries** — 8 h · weeks: W12 · reqs: FR-ISS-12

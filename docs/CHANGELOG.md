@@ -2,6 +2,75 @@
 
 Project documentation and architecture changes. Newest first.
 
+## 2026-12-23 — Phase AG: a correction a moderator can actually settle
+
+`HW-E15-F02-T01`, brought forward from W17 because Phase AF needed it and
+shipped without it.
+
+**Decision numbers start at `D-098`.**
+
+### The bug
+
+Phase AF queued corrections into the moderation queue. `SubjectState`, the
+half that writes a decision through to the thing it was about, implemented
+`issue` and threw on the other three subject types — deliberately, with a
+comment saying "add it to SubjectState before queueing one", so that whoever
+added a subject would be told here rather than find that decisions on it
+silently changed nothing.
+
+Nobody added it. Every decision on a correction raised
+`Moderation of correction is not implemented` and answered 500. The loud
+failure did exactly what it was written to do; it just did it in production
+rather than in review. The first test in `CorrectionModerationTest` is a
+moderator approving a correction end to end, and it fails with that same
+exception if the branch is removed.
+
+### Added
+
+* **`SubjectState::applyToCorrection`** — the decision writes `corrections.state`
+  and keeps the moderator's note in `resolution_note`. A correction has no
+  public page and no status timeline, so the row is the only record of what
+  was decided about it.
+* **The queue reads a correction**: a row's headline is the first eighty
+  characters of the message, cut on a word, counted in characters rather than
+  bytes — a Devanagari message cut at eighty bytes is twenty-six characters
+  and a broken one at that. The category column carries the page instead,
+  which is the one thing that tells two corrections apart at a glance.
+* **The review screen draws one**: the message, the page it is about, and the
+  record the server resolved from that page, the last two separately.
+* **A tabbed queue** — Everything, Reports, Corrections — with Everything
+  first and default.
+
+### Decisions
+
+* **`D-098` — a moderator is told whether a reply is possible, never how to
+  reply.** A signed-out reader may leave an address so somebody can ask what
+  they meant. Reading the queue is open to every role in a municipality, so
+  putting that address in the review body would hand it to the widest
+  audience in the system to answer a question nothing is yet built to ask.
+  The row keeps it encrypted; the API sends `has_contact` and `from_account`
+  and nothing else. The reply path is `HW-E15-F02-T02`.
+* **`D-099` — the moderator's note is copied to the correction, where the
+  audit event deliberately does not copy it.** The objection to copying it
+  into `audit_events` is that the table is append-only and a note in it would
+  outlive the deletion of the report it was about (NFR-PRV-03).
+  `corrections` is an ordinary table: deleting the correction takes the note
+  with it, which is the behaviour that objection was asking for. A blank note
+  on a later decision does not erase an earlier one — why a correction was
+  held is worth more than the blank that let it go.
+* **`D-100` — no tab for a queue nothing fills.** Flags and promise evidence
+  are in the enum because the queue has to be able to hold them. A tab for
+  them would always be empty, which teaches a moderator that empty means
+  nothing to do rather than nothing built.
+
+### Also
+
+* `sendCorrection` moved from the submission suite into `tests/Pest.php`,
+  beside `sendReport`: Pest helpers are plain global functions, so a second
+  suite could neither borrow it nor redeclare it.
+
+---
+
 ## 2026-12-23 — Phase AF: a correction has somewhere to go
 
 `HW-E15-F01`, both halves. "Report an error" has been in the footer of every

@@ -467,6 +467,30 @@ function sendReport(?User $user, string $path, int $ward, array $body = []): Tes
     return $request->postJson("{$base}/api/v1/wards/{$path}/{$ward}/issues", reportBody($body));
 }
 
+/**
+ * A correction sent the way the corrections form sends it: to the
+ * municipality whose page the reader was on. A null user is a signed-out
+ * reader, which is the case this endpoint exists for.
+ *
+ * Absolute for the same reason sendReport is, and it matters more here: the
+ * suites that decide a correction call the staff queue on the admin host
+ * first, so a relative URL would post the correction there.
+ *
+ * @param  array<string, mixed>  $body
+ * @return TestResponse<Response>
+ */
+function sendCorrection(?User $user, string $path, array $body = []): TestResponse
+{
+    $request = $user === null ? testCase() : testCase()->actingAs($user, 'web');
+    $base = rtrim((string) config('app.url'), '/');
+
+    return $request->postJson("{$base}/api/v1/corrections/{$path}", [
+        'page_url' => '/ne/about',
+        'message' => 'The phone number for the ward office is out of date.',
+        ...$body,
+    ]);
+}
+
 /*
 |--------------------------------------------------------------------------
 | Staff sessions on the admin host

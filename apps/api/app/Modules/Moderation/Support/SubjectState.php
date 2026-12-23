@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Modules\Moderation\Support;
 
+use App\Modules\Corrections\Models\Correction;
 use App\Modules\Issues\Enums\ModerationState;
 use App\Modules\Issues\Models\Issue;
 use App\Modules\Media\Actions\PublishIssueMedia;
@@ -20,27 +21,65 @@ use RuntimeException;
  * about queues. So a decision has to land in both, in one transaction, and
  * this is the half that knows how to reach the subject.
  *
- * Only `issue` is implemented. The other three subject types are named in the
- * enum and in the column's CHECK because the queue has to be able to hold
- * them, but corrections, flags and promise evidence do not exist yet; the
- * loud failure is deliberate, so that whoever adds one is told here rather
- * than finding that decisions on their new subject silently changed nothing.
+ * `issue` and `correction` are implemented. Flags and promise evidence are
+ * named in the enum and in the column's CHECK because the queue has to be
+ * able to hold them, but neither exists yet; the loud failure is deliberate,
+ * so that whoever adds one is told here rather than finding that decisions on
+ * their new subject silently changed nothing. That failure caught the
+ * corrections endpoint queueing an item this class could not settle
+ * (`HW-E15-F01-T01` shipped before `HW-E15-F02-T01`), which is what it is
+ * for.
  */
 final class SubjectState
 {
     public function __construct(private readonly PublishIssueMedia $media) {}
 
-    public function apply(ModerationItem $item, ModerationState $state): void
+    /**
+     * @param  string|null  $note  The deciding moderator's own words, where
+     *                             the subject has somewhere to keep them.
+     */
+    public function apply(ModerationItem $item, ModerationState $state, ?string $note = null): void
     {
         match ($item->subject_type) {
             ModerationSubject::Issue => $this->applyToIssue($item, $state),
-            ModerationSubject::Correction,
+            ModerationSubject::Correction => $this->applyToCorrection($item, $state, $note),
             ModerationSubject::ContentFlag,
             ModerationSubject::PromiseEvidence => throw new RuntimeException(
                 "Moderation of {$item->subject_type->value} is not implemented: "
                 .'add it to SubjectState before queueing one.',
             ),
         };
+    }
+
+    /**
+     * A correction has no public page and no status timeline: once it is
+     * settled, the row is the only record of what was decided about it. So
+     * `resolution_note` keeps the moderator's words, and the state says what
+     * was done.
+     *
+     * The note IS copied here, where the audit event deliberately does not
+     * copy it. The objection there is that `audit_events` is append-only and
+     * a note in it would outlive the deletion of the report it was about
+     * (NFR-PRV-03). `corrections` is an ordinary table: deleting the
+     * correction takes the note with it, which is the behaviour that
+     * objection was asking for.
+     */
+    private function applyToCorrection(ModerationItem $item, ModerationState $state, ?string $note): void
+    {
+        $correction = Correction::query()->findOrFail($item->subject_id);
+
+        $correction->state = $state;
+
+        /*
+         * An empty note does not erase one left by an earlier decision. A
+         * correction can be flagged, reviewed and then approved, and the
+         * reason it was flagged is worth more than the blank that settled it.
+         */
+        if ($note !== null && trim($note) !== '') {
+            $correction->resolution_note = trim($note);
+        }
+
+        $correction->save();
     }
 
     private function applyToIssue(ModerationItem $item, ModerationState $state): void

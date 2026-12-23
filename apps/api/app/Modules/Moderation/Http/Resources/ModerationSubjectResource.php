@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Modules\Moderation\Http\Resources;
 
+use App\Modules\Corrections\Models\Correction;
 use App\Modules\Geography\Models\TenantAdminUnit;
 use App\Modules\Issues\Models\Issue;
 use App\Modules\Media\Http\Resources\PhotographResource;
@@ -40,10 +41,71 @@ final class ModerationSubjectResource
     {
         return match ($item->subject_type) {
             Subject::Issue => self::issue($item),
+            Subject::Correction => self::correction($item),
             // Named in the enum so the queue can hold them; nothing creates
-            // one yet (HW-E15-F01-T01 and onwards).
+            // a flag or a piece of promise evidence yet.
             default => null,
         };
+    }
+
+    /**
+     * A correction, as a moderator needs to read it (`HW-E15-F02-T01`).
+     *
+     * **The contact is not here**, and that is the whole of the thought. A
+     * signed-out reader may leave an address so somebody can ask them what
+     * they meant; reading the queue is open to every role in a municipality
+     * (ModerationQueueController), so putting it in this body would hand that
+     * address to the widest audience in the system to answer a question
+     * nothing is yet built to ask. It stays encrypted in the row until
+     * there is a reply path, which is `HW-E15-F02-T02`. Nor is the
+     * submitter's account or fingerprint here, for the reason the class
+     * comment above gives.
+     *
+     * `page_url` is the reader's own words about what is wrong, in effect:
+     * where they were standing when they noticed. `subject` is what the
+     * server made of it — the record the correction is about, when the page
+     * named one — and the two are shown separately because a page that
+     * resolved to no record is a correction a moderator has to read more
+     * carefully, not less.
+     *
+     * @return array<string, mixed>|null
+     */
+    private static function correction(ModerationItem $item): ?array
+    {
+        $correction = Correction::query()->find($item->subject_id);
+
+        if ($correction === null) {
+            return null;
+        }
+
+        $ward = $item->ward_id === null ? null : TenantAdminUnit::query()->find($item->ward_id);
+
+        return [
+            'type' => 'correction',
+            'public_id' => $correction->public_id,
+            'page_url' => $correction->page_url,
+            'message' => $correction->message,
+            'suggested_source_url' => $correction->suggested_source_url,
+            'subject' => $correction->subject_type === null ? null : [
+                'type' => $correction->subject_type,
+                'id' => $correction->subject_id,
+            ],
+            'ward' => $ward === null ? null : [
+                'number' => $ward->ward_number,
+                'name' => ['ne' => $ward->name_ne, 'en' => $ward->name_en],
+            ],
+            /*
+             * Whether a contact was left, without the contact. A moderator
+             * deciding whether to reject something unclear is better off
+             * knowing that somebody could be asked than guessing, and the
+             * boolean gives up nothing about them.
+             */
+            'has_contact' => $correction->reporter_contact !== null,
+            'from_account' => $correction->reporter_user_id !== null,
+            'moderation_state' => $correction->state->value,
+            'resolution_note' => $correction->resolution_note,
+            'submitted_at' => $correction->created_at->toIso8601String(),
+        ];
     }
 
     /**

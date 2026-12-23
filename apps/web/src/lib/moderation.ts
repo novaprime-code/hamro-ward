@@ -84,6 +84,35 @@ export type IssueSubject = {
   published_at: string | null;
 };
 
+/**
+ * A correction, as the review screen receives it (`HW-E15-F02-T01`).
+ *
+ * No contact and no submitter: the API does not send them, and the reason is
+ * worth repeating where the type is read rather than only where it is built.
+ * Reading the queue is open to every role in a municipality, so an address
+ * left by a signed-out reader would reach the widest audience in the system
+ * to answer a question nothing is built to ask yet. `has_contact` says that
+ * somebody could be asked, which is what a moderator deciding whether to
+ * reject something unclear actually needs.
+ */
+export type CorrectionSubject = {
+  type: 'correction';
+  public_id: string;
+  page_url: string;
+  message: string;
+  suggested_source_url: string | null;
+  /** What the server made of the page URL, where it named a record. */
+  subject: { type: string; id: string } | null;
+  ward: { number: number | null; name: { ne: string | null; en: string | null } } | null;
+  has_contact: boolean;
+  from_account: boolean;
+  moderation_state: ModerationState;
+  resolution_note: string | null;
+  submitted_at: string;
+};
+
+export type Subject = IssueSubject | CorrectionSubject;
+
 export type DecisionRow = {
   id: string;
   decision: DecisionType;
@@ -107,7 +136,7 @@ export type Authority = {
 };
 
 export type ItemDetail = QueueRow & {
-  subject: IssueSubject | null;
+  subject: Subject | null;
   decisions: DecisionRow[];
   authority: Authority;
   available_decisions: DecisionType[];
@@ -273,7 +302,12 @@ export function blockedReason(authority: Authority): string | null {
  | Calls
  * ---------------------------------------------------------------------- */
 
+/** The queues an item can sit in, as the API names them. */
+export type Queue = 'issues' | 'corrections' | 'flags' | 'evidence';
+
 export type QueueFilters = {
+  /** Undefined means every queue, which is the default a small team wants. */
+  queue?: Queue;
   state?: ModerationState[];
   ward?: number | null;
   assignment?: 'me' | 'unassigned' | 'any';
@@ -285,6 +319,10 @@ export type QueueFilters = {
 /** The query string for a set of filters, with the empty ones left out. */
 export function queueQuery(filters: QueueFilters): string {
   const params = new URLSearchParams();
+
+  if (filters.queue !== undefined) {
+    params.set('queue', filters.queue);
+  }
 
   for (const state of filters.state ?? []) {
     params.append('state[]', state);

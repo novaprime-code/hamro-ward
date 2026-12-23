@@ -13,6 +13,7 @@ import { Separator } from '@/components/ui/separator';
 import { Skeleton } from '@/components/ui/skeleton';
 import {
   blockedReason,
+  type CorrectionSubject,
   type DecisionType,
   decisionLabel,
   fetchItem,
@@ -178,6 +179,8 @@ function Subject({ item, tenantKey }: { item: ItemDetail; tenantKey: string }) {
             This item is about a <code className="font-mono">{item.subject_type}</code>, which this screen cannot show
             yet.
           </p>
+        ) : subject.type === 'correction' ? (
+          <Correction subject={subject} />
         ) : (
           <>
             <div>
@@ -229,6 +232,77 @@ function Subject({ item, tenantKey }: { item: ItemDetail; tenantKey: string }) {
         )}
       </article>
     </Card>
+  );
+}
+
+/**
+ * A correction, as a moderator reads it (`HW-E15-F02-T01`; FR-COR-02).
+ *
+ * The page and the record are shown as two separate facts because they are
+ * two separate facts: the page is where the reader was standing, and the
+ * record is what the server made of that. A correction whose page resolved
+ * to no record is one to read more carefully rather than less — it is either
+ * about a page that holds no record at all (About, the privacy notice) or
+ * about one the server could not place.
+ *
+ * The suggested source is a link a moderator will click, and it goes
+ * wherever the reader said. `rel="noreferrer"` so the destination is not
+ * told which municipality's queue sent them, and `nofollow` because a
+ * moderation screen is not an endorsement.
+ */
+function Correction({ subject }: { subject: CorrectionSubject }) {
+  return (
+    <>
+      <div>
+        <h2 className="font-display text-[20px] font-bold">Correction</h2>
+        <p className="text-sm text-muted-foreground">
+          <code className="font-mono">{subject.public_id}</code>
+          {subject.ward?.number === null || subject.ward === null ? null : ` · Ward ${subject.ward.number}`}
+        </p>
+      </div>
+
+      <p className="whitespace-pre-wrap">{subject.message}</p>
+
+      <dl className="grid gap-x-6 gap-y-1 text-sm sm:grid-cols-2">
+        <Field label="Sent" value={new Date(subject.submitted_at).toLocaleString('en-GB')} />
+        <Field label="About the page" value={subject.page_url} />
+        <Field
+          label="Record"
+          value={subject.subject === null ? 'None — the page names no record' : subject.subject.type}
+        />
+        <Field
+          label="Reply possible"
+          value={
+            subject.from_account
+              ? 'Yes, through the account that sent it'
+              : subject.has_contact
+                ? 'Yes, a contact was left'
+                : 'No contact was left'
+          }
+        />
+      </dl>
+
+      {subject.suggested_source_url === null ? null : (
+        <div className="space-y-1">
+          <h3 className="text-sm font-medium text-muted-foreground">Where it says otherwise</h3>
+          <a
+            href={subject.suggested_source_url}
+            target="_blank"
+            rel="noreferrer nofollow"
+            className="break-all text-sm underline underline-offset-4"
+          >
+            {subject.suggested_source_url}
+          </a>
+        </div>
+      )}
+
+      {subject.resolution_note === null ? null : (
+        <div className="space-y-1">
+          <h3 className="text-sm font-medium text-muted-foreground">Note from an earlier decision</h3>
+          <p className="whitespace-pre-wrap text-sm">{subject.resolution_note}</p>
+        </div>
+      )}
+    </>
   );
 }
 
