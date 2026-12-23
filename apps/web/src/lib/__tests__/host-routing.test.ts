@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { isAdminHost, routeFor, staffSecurityHeaders } from '@/lib/host-routing';
+import { isAdminHost, publicSecurityHeaders, routeFor, staffSecurityHeaders } from '@/lib/host-routing';
 
 const ADMIN = 'admin.hamroward.example';
 
@@ -71,5 +71,51 @@ describe('staffSecurityHeaders', () => {
 
   it('allows eval only in development', () => {
     expect(staffSecurityHeaders('n', true)['Content-Security-Policy']).toContain("'unsafe-eval'");
+  });
+});
+
+describe('publicSecurityHeaders', () => {
+  it('shuts the directives an injected tag would reach for', () => {
+    const policy = publicSecurityHeaders()['Content-Security-Policy'];
+
+    // The four that are worth having without a nonce: a <base> tag cannot
+    // repoint relative URLs, an <object> cannot run a plugin, a planted form
+    // cannot post elsewhere, and a script cannot call anywhere but here.
+    expect(policy).toContain("base-uri 'none'");
+    expect(policy).toContain("object-src 'none'");
+    expect(policy).toContain("form-action 'self'");
+    expect(policy).toContain("connect-src 'self'");
+    expect(policy).toContain("frame-ancestors 'none'");
+  });
+
+  it('lets the bot check load and frame itself, and nothing else', () => {
+    const policy = publicSecurityHeaders()['Content-Security-Policy'];
+
+    // Turnstile is on the report flow and on sign-up; without these two the
+    // bot check silently fails to appear and nobody can file a report.
+    expect(policy).toContain('script-src');
+    expect(policy).toContain('https://challenges.cloudflare.com');
+    expect(policy).toContain('frame-src https://challenges.cloudflare.com');
+  });
+
+  it('narrows img-src to the photograph bucket when the deployment names one', () => {
+    expect(publicSecurityHeaders('https://media.hamroward.org')['Content-Security-Policy']).toContain(
+      "img-src 'self' data: blob: https://media.hamroward.org",
+    );
+  });
+
+  it('falls back to https: rather than blanking every photograph', () => {
+    // A deployment that has not set MEDIA_PUBLIC_ORIGIN should get a loose
+    // img-src, not a site where the pictures silently do not load.
+    expect(publicSecurityHeaders()['Content-Security-Policy']).toContain("img-src 'self' data: blob: https:");
+  });
+
+  it('does not tell the public site not to be indexed or cached', () => {
+    // The counterpart of the staff policy: these pages are meant to be found
+    // in a search engine and kept in Cloudflare's cache.
+    const headers = publicSecurityHeaders();
+
+    expect(headers['X-Robots-Tag']).toBeUndefined();
+    expect(headers['Cache-Control']).toBeUndefined();
   });
 });

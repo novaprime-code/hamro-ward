@@ -761,8 +761,12 @@ Task hours use due dates; feature hours (v0.3+) are spread evenly over their pla
 #### `HW-E01` Project Foundation & Release Management
 
 - **`HW-E01-F06` Release v0.2** — 5 h
-  - [ ] `HW-E01-F06-T01` v0.2 security review: tenant isolation, session separation, account abuse, uploads, authz, rate limits — 2.5 h · nova · due 2026-12-02
+  - [x] `HW-E01-F06-T01` v0.2 security review: tenant isolation, session separation, account abuse, uploads, authz, rate limits — 2.5 h · nova · due 2026-12-02
     - AC: Checklists 06 §19.2 and 12 §16 walked; findings fixed or ticketed with severity
+    - Done 23 Dec 2026. Both checklists walked row by row in
+      `15_SECURITY_REVIEW_V0_2.md`. `F-01`–`F-04` fixed (public CSP, staff
+      authorization test, audit request ids, Dependabot); `F-05` ticketed at
+      medium as `HW-E14-F05-T01`
   - [ ] `HW-E01-F06-T02` QA of report flow on real devices and Gate B go/no-go — 2 h · data · due 2026-12-05
     - AC: Gates 7–13 linked to evidence
     - AC: 5-person report-flow usability test (09 §10)
@@ -917,6 +921,16 @@ Task hours use due dates; feature hours (v0.3+) are spread evenly over their pla
 #### `HW-E02` Infrastructure & Operations
 
 - **`HW-E02-F06` Staging environment** — 4 h · weeks: W12
+- **`HW-E02-F07` Nonce CSP on the public host** — 2 h · weeks: W13
+  - [ ] `HW-E02-F07-T01` Serve the public site a nonce CSP without losing the edge cache — 2 h · nova
+    - AC: The v0.2 security review (`15` §3, severity low) shipped the public
+      policy `06` §19.3 describes with one difference: `script-src` takes
+      `'unsafe-inline'` rather than a per-request nonce, because asking
+      Next.js for a nonce makes every page dynamic and nineteen public pages
+      are prerendered for Cloudflare to cache
+    - AC: Either the nonce is stamped at the edge, or the measured cost of
+      dynamic rendering is written down and accepted
+    - AC: `06` §19.3 says what is actually served either way
 
 #### `HW-E11` Issue Reporting
 
@@ -925,6 +939,18 @@ Task hours use due dates; feature hours (v0.3+) are spread evenly over their pla
 #### `HW-E14` Moderation & Audit
 
 - **`HW-E14-F04` Holiday moderation rota & SLA alerts** — 4 h · weeks: W13 · reqs: NFR-OBS-03
+- **`HW-E14-F05` Per-ward report velocity alert** — 3 h · weeks: W13 · reqs: FR-MOD-06
+  - [ ] `HW-E14-F05-T01` Alert moderators when one ward's report rate jumps — 3 h · nova
+    - AC: The brigading control in `12` §16, raised as a finding by the v0.2
+      security review (`15` §3, severity medium) and unbuilt at v0.2: nothing
+      watches report velocity, so a coordinated run of reports against one
+      ward reaches the queue as ordinary volume
+    - AC: Threshold relative to that ward's own recent baseline, not a
+      platform-wide number — a ward of 400 households and a ward of 9,000 do
+      not share one
+    - AC: Surfaced in the moderation queue, not only by email: the rota
+      (`HW-E14-F03-T02`) is who acts on it
+    - AC: The per-tenant kill switch is the escalation, and is already built
 
 #### `HW-E15` Corrections
 

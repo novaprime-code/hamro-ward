@@ -2,6 +2,88 @@
 
 Project documentation and architecture changes. Newest first.
 
+## 2026-12-23 — Phase AE: the v0.2 security review
+
+`HW-E01-F06-T01`. The two checklists this release is measured against —
+`06` §19.2 and `12` §16 — walked row by row against the code, with the result
+written down in a new `docs/15_SECURITY_REVIEW_V0_2.md`. Most of it holds, and
+the tenancy isolation work holds particularly well. Four rows described
+controls that were not there, and one of those turned out to be the public
+site having no Content-Security-Policy at all.
+
+**Decision numbers start at `D-091`.**
+
+### Added
+
+* **A Content-Security-Policy on the public host** (`F-01`, medium).
+  `publicSecurityHeaders` now answers every public request. Until now the
+  middleware applied a policy on the admin host and nothing anywhere else, so
+  the site every citizen uses had none — easy to miss, because the other four
+  security headers were being set for every response in `next.config.ts`. The
+  accessibility gate, which already walks seventeen pages, now fails if one
+  comes back without a policy.
+* **`StaffAuthorizationTest`** (`F-02`, medium). §19.2 has claimed since v0.1
+  that "a test asserts every staff route has a policy"; it did not exist.
+  Authorization itself was sound — all twenty-two staff routes refuse the
+  wrong caller — but it is enforced in three different places depending on the
+  route, so nothing stood between a new route and shipping unguarded. Every
+  staff route is now classified by the authority it needs, and the
+  classification is proved by calling the route as somebody who lacks it.
+* **A request id on every audit event** (`F-03`, low). `AssignRequestId`, a
+  `RequestId` singleton, and a default in `RecordAuditEvent`. The column has
+  been on `audit_events` since v0.1 with two writes in the whole application
+  passing anything into it, so "which request did this" could not be answered
+  for any of the others. The id comes back in `X-Request-Id`.
+* **`.github/dependabot.yml`** (`F-04`, low). §19.2 names Dependabot among the
+  supply-chain controls. Both audit steps were in CI; nothing was opening the
+  updates for them to audit.
+
+### Decisions
+
+* **`D-091` — the public CSP uses `'unsafe-inline'` for scripts, not a
+  nonce.** `06` §19.3 specified a nonce from v0.1. Asking Next.js for one
+  turns every page that uses it into a dynamically rendered page, and nineteen
+  public pages are prerendered so Cloudflare can cache them — which is what
+  makes the site usable on a phone on a slow connection outside Kathmandu.
+  What the nonce would buy back is small here: React escapes everything, there
+  is no `dangerouslySetInnerHTML` in the tree, and no public screen renders
+  HTML a citizen supplied. Every directive that costs nothing is tight, and
+  `base-uri 'none'` and `object-src 'none'` are tighter than the original.
+  `HW-E02-F07-T01` revisits it.
+* **`D-092` — an inbound `X-Request-Id` is ignored.** Echoing the caller's own
+  would be friendlier to tracing and would also let anybody write chosen text
+  into an append-only audit table and make two unrelated requests look like
+  one. Cloudflare and Caddy record ours beside theirs, which is where
+  cross-tier correlation belongs.
+* **`D-093` — the staff authorization test asserts refusals, not policy
+  objects.** Asserting that each route has a Policy class would pass for a
+  policy that returns true, and would fail for the places where the right
+  check lives in an action rather than a controller — the declaration gate is
+  one, and the action is the better place because every caller gets it. So the
+  test asks who is refused.
+
+### Also
+
+* **`F-05`, medium, ticketed not fixed.** `12` §16 answers mass political
+  brigading with a per-ward report velocity alert to moderators. Nothing
+  watches velocity, so a coordinated run against one ward arrives in the queue
+  as ordinary volume. It is a feature with a threshold that needs thinking
+  about — relative to a ward's own baseline, since a ward of 400 households
+  and one of 9,000 do not share a number — so it is `HW-E14-F05-T01` rather
+  than something bolted on during a review. The two mitigations §16 lists
+  beside it are both built.
+* `06` §19.2, §19.3 and `12` §16 corrected where they described controls that
+  were not there. A checklist that lists controls nobody built is worse than
+  an honest one, because it is read as assurance.
+* Two things `F-02`'s test found while being written: `affiliations.review`
+  refuses an unauthorized caller with the same 404 it gives an operator admin
+  when no declaration exists, so the first version of the test proved nothing
+  there; and the two tenant-settings routes have different authority from each
+  other — membership to read, operator admin to write — refusing with 404 and
+  403. Both correct, neither written down anywhere.
+
+---
+
 ## 2026-12-23 — Phase AD: the ninety days
 
 A small addition to `docs/12` §15, whose retention sentence has two halves:

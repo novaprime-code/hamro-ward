@@ -380,6 +380,9 @@ reporter links (`HW-E30-F03-T04`, the prose that is all that remains of
 (`HW-E13-F03`), promises, the election module, the AI assistant, Cloudflare
 cache purge alongside revalidation, and a command to publish a place. Also: no
 real geography import has been run — the importer exists, the data does not.
+And the per-ward report velocity alert (`HW-E14-F05-T01`), which the v0.2
+security review raised as the one control `12` §16 documents and nothing
+implements.
 
 ---
 
@@ -455,10 +458,19 @@ The report flow now runs end to end, including photographs that stay
 unreachable until approval. `09_UX_UI_SPEC.md` describes the screens as built,
 and CI has its first accessibility gate.
 
-`HW-E01-F06-T01`, the v0.2 security review, was waiting on
-`HW-E30-F03-T03` and is now unblocked. It is the natural next piece of work:
-the account area reached its full shape in this batch, and the review is
-meant to look at it whole.
+`HW-E01-F06-T01`, the v0.2 security review, **is done**: `06` §19.2 and
+`12` §16 walked row by row, with the result in
+`15_SECURITY_REVIEW_V0_2.md`. Four of the rows described controls that were
+not there and are now built — a Content-Security-Policy on the public host,
+a test that every staff route is authorized, a request id on every audit
+event, and a Dependabot configuration. One, the per-ward report velocity
+alert that `12` §16 answers brigading with, is a feature rather than a
+review fix and is ticketed as `HW-E14-F05-T01` at medium severity; it is the
+one documented control still unbuilt at v0.2, and Gate B decides on it.
+
+That makes **`HW-E01-F06-T02` the next piece of work**: QA of the report flow
+on real devices, and the Gate B go/no-go. It needs hands on phones rather
+than code, so it is the owner's rather than this session's.
 
 An earlier version of this section said the rest of the account area was
 blocked on "`HW-E30-F02-T01`, the per-account settings table". That was wrong
@@ -523,7 +535,17 @@ is never printed as words · `D-057` an unknown tracking code answers 200 and
 so it is erased in place · `D-080` a report somebody has ruled on keeps its
 text · `D-081` every municipality gets a deletion ledger row, not only the
 ones central says hold a report · `D-082` the account row waits for the clock
-AND for every municipality · `D-083` `/{locale}/account/settings` exists.
+AND for every municipality · `D-083` `/{locale}/account/settings` exists ·
+`D-084` the private/public split is two buckets, not two prefixes ·
+`D-085` an unapproved photograph is streamed, never signed ·
+`D-086` a report carries at most three photographs, and the browser shrinks
+them · `D-087` a moderator and a reporter are shown the photographs that
+exist, whatever their state · `D-088` the 90 days run from resolution, not
+from submission · `D-089` the reporter-link purge is its own command, not a
+second job inside the account purge · `D-090` `reporter_relationship` stays
+when the link goes · `D-091` the public CSP uses `'unsafe-inline'` for
+scripts, not a nonce · `D-092` an inbound `X-Request-Id` is ignored ·
+`D-093` the staff authorization test asserts refusals, not policy objects.
 
 Full text and reasoning in `DECISIONS.md` up to `D-016`; from `D-017` on, under
 "Decided" in `CHANGELOG.md`.

@@ -488,29 +488,57 @@ Laravel Notifications are used with queued delivery. SMS, Viber and WhatsApp are
 |---|---|
 | Spoofing | Staff two-factor auth; no shared accounts; HMAC on internal calls |
 | Tampering | Append-only audit tables; database constraints; signed revalidation; content hash on source documents |
-| Repudiation | `audit_events` with request IDs; moderation decisions append-only |
+| Repudiation | `audit_events` with request IDs (`AssignRequestId` assigns one per request and `RecordAuditEvent` defaults to it; an inbound `X-Request-Id` is ignored); moderation decisions append-only |
 | Information disclosure | Encrypted contact fields; public resources never serialize private fields (Resource allow-lists plus tests); EXIF stripping; coordinate rounding server-side; `APP_DEBUG=false` |
 | Denial of service | Cloudflare edge cache; rate limits; kill switch; upload size limits; single-concurrency heavy jobs |
-| Elevation of privilege | Policies on every staff route (a test asserts every staff route has a policy); role changes audited; declaration gate |
+| Elevation of privilege | Every staff route authorized, by middleware, controller or action (`StaffAuthorizationTest` classifies each route by the authority it needs and proves the refusal); role changes audited; declaration gate |
 | XSS | React escaping; no `dangerouslySetInnerHTML` except sanitized Markdown (none in v0); CSP with nonces |
 | Malicious files | Magic-byte validation; re-encoding; originals deleted; no SVG uploads |
-| Supply chain | Lockfiles; `composer audit` and `npm audit` in CI; Dependabot; pinned base images |
+| Supply chain | Lockfiles; `composer audit` and `npm audit` in CI; Dependabot (`.github/dependabot.yml`, weekly and grouped); pinned base images |
 
-### 19.3 Content security policy (public host, v0.1)
+### 19.3 Content security policy (public host)
+
+What is served, from `publicSecurityHeaders` in `apps/web/src/lib/host-routing.ts`:
 
 ```
 default-src 'self';
-script-src 'self' 'nonce-{n}' https://challenges.cloudflare.com;
+script-src 'self' 'unsafe-inline' https://challenges.cloudflare.com;
 style-src 'self' 'unsafe-inline';
-img-src 'self' data: https://media.hamroward.<tld>;
+img-src 'self' data: blob: <MEDIA_PUBLIC_ORIGIN, else https:>;
+font-src 'self';
 connect-src 'self';
 frame-src https://challenges.cloudflare.com;
-frame-ancestors 'none';
-base-uri 'self';
-form-action 'self'
+object-src 'none';
+base-uri 'none';
+form-action 'self';
+frame-ancestors 'none'
 ```
 
-`style-src 'unsafe-inline'` is tolerated for Next.js style injection. Tightening it is revisited in v1.0.
+Two notes, because this is not quite what this section said before the v0.2
+security review (`15` `F-01`), and the differences are decisions.
+
+**The public site had no policy at all until that review.** This section
+described one from v0.1 onward; the middleware applied a policy on the admin
+host and nothing on the public one. The other headers — nosniff, referrer
+policy, `X-Frame-Options: DENY`, permissions policy — were set for every
+response in `next.config.ts`, which is why it read as covered.
+
+**`script-src` takes `'unsafe-inline'` rather than a per-request nonce**
+(`D-091`). Asking Next.js for a nonce makes every page that uses it
+dynamically rendered, and nineteen public pages are prerendered so Cloudflare
+can cache them — which is what makes the site usable on a phone on a slow
+connection outside Kathmandu. The exposure that buys back is small here:
+React escapes everything, there is no `dangerouslySetInnerHTML` in the tree,
+and no public screen renders HTML a citizen supplied. The directives that cost
+nothing are all tight, and `base-uri`/`object-src` are tighter than the
+original. `HW-E02-F07-T01` revisits the nonce.
+
+`style-src 'unsafe-inline'` is tolerated for Next.js style injection and for
+Tailwind. Tightening it is revisited in v1.0.
+
+The admin host gets a stricter policy with a real per-request nonce and
+`'strict-dynamic'` (`staffSecurityHeaders`, TB4): the staff dashboard is
+`no-store` and never prerendered, so a nonce costs nothing there.
 
 ---
 

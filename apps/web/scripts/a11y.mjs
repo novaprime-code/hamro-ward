@@ -252,6 +252,23 @@ async function main() {
         continue;
       }
 
+      /*
+       * The same smoke-test logic as the status assertion above, for the
+       * other thing every one of these answers is supposed to carry.
+       *
+       * The v0.2 security review (HW-E01-F06-T01) found that the public site
+       * had no Content-Security-Policy at all: `publicSecurityHeaders` was
+       * written and `staffSecurityHeaders` was wired up, but only the admin
+       * host ever reached the code that applied one. A policy that exists in
+       * a module nobody calls is the failure this line catches, and it costs
+       * one header read on a page this gate has already fetched.
+       */
+      if (!response?.headers()['content-security-policy']) {
+        failures.push(
+          `  ${page.name} — http://${host}${page.path}\n      no Content-Security-Policy header`,
+        );
+      }
+
       // One frame before the first reading too, for the same reason the
       // palette swaps below wait for one.
       await tab.evaluate(() => new Promise((r) => requestAnimationFrame(() => r(undefined))));

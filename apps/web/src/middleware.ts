@@ -2,7 +2,7 @@ import { NextResponse } from 'next/server';
 import type { NextRequest } from 'next/server';
 
 import { DEFAULT_LOCALE, isLocale } from '@/i18n/config';
-import { routeFor, staffSecurityHeaders } from '@/lib/host-routing';
+import { publicSecurityHeaders, routeFor, staffSecurityHeaders } from '@/lib/host-routing';
 import { clientAddress, createRateLimiter } from '@/lib/rate-limit';
 import { adminHost } from '@/lib/site';
 
@@ -85,9 +85,10 @@ export function middleware(request: NextRequest) {
   if (route.kind === 'passthrough') {
     const response = NextResponse.next();
 
-    if (route.admin) {
-      applyHeaders(response, staffSecurityHeaders(nonce()));
-    }
+    applyHeaders(
+      response,
+      route.admin ? staffSecurityHeaders(nonce()) : publicSecurityHeaders(mediaOrigin()),
+    );
 
     return response;
   }
@@ -105,25 +106,49 @@ export function middleware(request: NextRequest) {
     return applyHeaders(NextResponse.rewrite(url, { request: { headers: forwarded } }), headers);
   }
 
+  /*
+   * Everything from here down is the public site, and every one of these
+   * answers carries the public policy (06 §19.3). Before HW-E01-F06-T01 none
+   * of them carried any: the headers above were reached only on the admin
+   * host, so the site the public uses was the one without a
+   * Content-Security-Policy. A redirect gets it too — the browser does not
+   * render one, but a policy is cheaper to apply to every branch than to
+   * remember which branches can be skipped.
+   */
+  const publicHeaders = publicSecurityHeaders(mediaOrigin());
+
   if (route.kind === 'not-found') {
     // The public site's own 404, in the default locale: the staff tree does
     // not exist here, and the page says so the way any missing page does.
     const url = request.nextUrl.clone();
     url.pathname = `/${DEFAULT_LOCALE}/_staff-not-here`;
 
-    return NextResponse.rewrite(url);
+    return applyHeaders(NextResponse.rewrite(url), publicHeaders);
   }
 
   const [, maybeLocale] = pathname.split('/');
 
   if (isLocale(maybeLocale)) {
-    return NextResponse.next();
+    return applyHeaders(NextResponse.next(), publicHeaders);
   }
 
   const url = request.nextUrl.clone();
   url.pathname = `/${DEFAULT_LOCALE}${pathname === '/' ? '' : pathname}`;
 
-  return NextResponse.redirect(url);
+  return applyHeaders(NextResponse.redirect(url), publicHeaders);
+}
+
+/**
+ * The published photographs' bucket, for the policy's img-src.
+ *
+ * Read here rather than at module scope so that a deployment which sets it
+ * after a build still gets it; middleware runs on the server, so this is an
+ * ordinary environment variable and needs no NEXT_PUBLIC_ prefix.
+ */
+function mediaOrigin(): string | undefined {
+  const origin = process.env.MEDIA_PUBLIC_ORIGIN?.trim();
+
+  return origin === '' ? undefined : origin;
 }
 
 function nonce(): string {

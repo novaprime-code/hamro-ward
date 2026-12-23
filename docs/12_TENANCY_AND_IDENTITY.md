@@ -415,11 +415,11 @@ This section updates `03` NFR-PRV and needs legal review under G5 (Individual Pr
 | Threat | Control |
 |---|---|
 | Tenant data leak via wrong connection | Architecture tests (model connection rules); `TenantIsolationTest` suite runs every public and staff endpoint against two fixture tenants and asserts no cross-tenant data; no raw queries without a named connection |
-| Staff acting outside their tenant | `InitializeTenancyForStaff` checks membership **before** switching databases; policy tests per role and tenant |
-| Session confusion between citizen and staff | Host-only cookies with different names; guard-per-host middleware; staff routes 404 on the public host |
+| Staff acting outside their tenant | `ResolveStaffTenant` checks membership **before** switching databases, and refuses with 404 so one municipality's staff cannot map another's; policy tests per role and tenant, and `StaffAuthorizationTest` classifies every staff route by the authority it needs |
+| Session confusion between citizen and staff | Host-only cookies with different names (`hw_staff_session`, `hw_session`); guard-per-host middleware; staff routes 404 on the public host |
 | Credential stuffing / fake accounts | Login throttles, Turnstile on register and forgot-password, verification required before reporting, per-user and per-IP limits, disposable-domain blocklist (optional) |
 | Account enumeration | Identical responses for register, forgot, and resend |
-| Mass political brigading (many accounts reporting one ward) | Per-ward report velocity alert to moderators; relationship snapshot helps review; kill switch per tenant |
+| Mass political brigading (many accounts reporting one ward) | Relationship snapshot helps review; kill switch per tenant. **The velocity alert is not built** — the v0.2 security review (`15` `F-05`, medium) found nothing watching report rate, so a coordinated run arrives in the queue as ordinary volume; `HW-E14-F05-T01` |
 | Provisioner credential abuse | Provisioner role only used by CLI; not in the web container's environment |
 
 ---

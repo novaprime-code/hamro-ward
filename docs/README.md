@@ -18,6 +18,7 @@
 | 12 | `12_TENANCY_AND_IDENTITY.md` | Draft v0.1 | Tenant per local level (separate databases), citizen and staff accounts, auth |
 | 13 | `13_DEMO_DATASET.md` | Living | The four invented municipalities, what each ward demonstrates, how to retire it |
 | 14 | `14_CURRENT_STATE.md` | **Living — read first** | What is actually deployed today, what is not built, what to do next |
+| 15 | `15_SECURITY_REVIEW_V0_2.md` | Dated | The v0.2 security review: `06` §19.2 and `12` §16 walked row by row, with findings and severities |
 
 ## Working documents
 
