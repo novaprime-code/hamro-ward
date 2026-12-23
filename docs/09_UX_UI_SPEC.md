@@ -246,9 +246,11 @@ Staff (admin host; the middleware rewrites every page into /staff/*)
 * **A person's path carries their municipality.** A bare `/person/{slug}` would
   have to be unique across the country; slugs are only unique within a place.
 * **Sources are a page, not a bottom sheet** — see §5.4.
-* **`/ne/account/settings` does not exist** (`HW-E30-F01`, blocked on
-  `HW-E30-F02-T01`), and neither does `/ne/beta`; the beta notice is a banner
-  on every page.
+* **`/ne/beta` does not exist**; the beta notice is a banner on every page.
+  `/ne/account/settings` now does (`D-083`): an earlier version of this list
+  said it was blocked on `HW-E30-F02-T01`, which was wrong — that task is the
+  saved-wards API and was already built, and `HW-E30-F01` is authentication,
+  not settings.
 
 **Global navigation (mobile):**
 
@@ -513,7 +515,7 @@ Step 3 and the public issue page both say so in the same words.
 | Forgot / Reset password | Request a link; set a new password from it | The request answers the same way whether or not the address is known |
 | My wards | Saved wards (up to 5): ward, municipality, relationship badge, primary marker; **Add ward** → municipality + ward selects → relationship | Relationships: स्थायी ठेगाना / Permanent address, अस्थायी ठेगाना / Temporary address, काम गर्ने ठाउँ / Where I work, अन्य / Other. Only the ward is saved, never a street address. At most three added in any rolling 30 days. A ward in a municipality that is not open shows "Not open yet" |
 | My reports | Rows **grouped by municipality**, newest activity first: title, ward, moderation state and lifecycle state as icon + word. Detail at `…/reports/{code}` | Empty state: "You haven't reported anything yet", with Report a problem. A refused report shows the **reason** and never the moderator's note (`D-062`). Signed-out, it offers sign-in with `?next=` back here |
-| Settings | — | **Not built** (`HW-E30-F01`), blocked on `HW-E30-F02-T01`. It is absent from the account menu rather than present and dead |
+| Settings | Two cards: **Take your data with you** (one button, downloads a JSON file of the profile, saved wards and every report) and **Close your account** (what will happen, then a button, then — only once pressed — the password box) | The password is asked for again: a session cookie on a borrowed phone is enough to read the account, not to end it. The screen names the date the deletion completes, because it takes seven days (`docs/12` §15) and "your account will be deleted" followed by a week of still existing reads as a request ignored. Once it is under way the screen is that message alone, with no buttons left to press |
 
 **My reports crosses municipalities, and that shapes it.** The list is answered
 from a central index so one query covers every municipality a person has
@@ -686,7 +688,7 @@ because a target nobody measures is not a target.
 
 | Check | Target | Enforced by | Standing |
 |---|---|---|---|
-| Contrast | Text ≥ 4.5:1, large text and icons ≥ 3:1 | **Twice, and on purpose.** `pnpm --filter web test:a11y` runs axe over 16 pages × 5 palettes in headless Chromium; `src/styles/__tests__/contrast.test.ts` computes every text pair in `tokens.css` with no browser at all | The browser pass covers only the pages that render without an API, which is what the web CI job has (§9.1) |
+| Contrast | Text ≥ 4.5:1, large text and icons ≥ 3:1 | **Twice, and on purpose.** `pnpm --filter web test:a11y` runs axe over 17 pages × 5 palettes in headless Chromium; `src/styles/__tests__/contrast.test.ts` computes every text pair in `tokens.css` with no browser at all | The browser pass covers only the pages that render without an API, which is what the web CI job has (§9.1) |
 | Colour is never the only signal | Every state has an icon and words | Partly by construction: `StatusBadge` is typed over the state union, so a new state cannot ship without an icon | NFR-ACC-01 |
 | Keyboard | All flows operable; visible focus | One global `:focus-visible` outline covers every component, including shadcn's | Manual |
 | Tap targets | ≥ 44 × 44 px | A global rule on `button`, `a[role="button"]`, `input[type="submit"]` | Manual for custom hit areas |
@@ -714,6 +716,17 @@ It reads with `prefers-reduced-motion` on. The first run of the script reported
 `transition-colors`, so axe was sampling the animation. The site already
 collapses transitions under reduced motion, so asking for it makes the reading
 settled, through the site's own code rather than injected CSS.
+
+**It waits for `load`, not for an idle network, and it turns the request
+ceiling off.** Every page carries the account area, and the account screens
+fetch their own data on mount — against an API the gate deliberately does not
+run. Waiting for the network to fall quiet was therefore waiting on requests
+that are meant to fail, and it held as soon as the list grew: a seventeenth
+page made the page after it time out, while each passed on its own. Reading at
+`load` speed then tripped the middleware's own 120-requests-a-minute ceiling
+and collected a 429 on the last page, so the gate's server is started with the
+ceiling disabled — one client asking for every page is not the traffic that
+limit is for, and `lib/__tests__/rate-limit.test.ts` is what tests it.
 
 **The page list doubles as a smoke test.** Each entry asserts its HTTP status,
 so a page that starts failing fails the gate. That is not incidental: the

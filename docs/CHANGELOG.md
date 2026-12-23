@@ -2,6 +2,139 @@
 
 Project documentation and architecture changes. Newest first.
 
+## 2026-12-22 — Phase AC: a citizen can leave
+
+The last unbuilt code in `HW-E30`. A citizen can now take everything the
+platform holds about them, and end the account — which is the clause of
+`docs/12` §15 that the rest of the account area has been written against
+since Phase X, and the dependency `HW-E01-F06-T01`, the v0.2 security review,
+has been waiting on.
+
+**Decision numbers start at `D-079`.**
+
+### Built
+
+* **`DELETE /api/v1/me`** (`HW-E30-F03-T03`). Asks for the password again,
+  rate limited five to the quarter hour, and answers **202** with the date it
+  completes. In one central transaction: the account stops working, its
+  sessions and remember token are revoked, its saved wards and password reset
+  tokens are deleted, central's index of its reports is emptied, and a row is
+  written per municipality for the background drain.
+* **`GET /api/v1/me/export`** — the profile, the saved wards and every report,
+  as a downloaded JSON file, built from the same resources the screens use.
+* **`account_deletion_tenants`**, the outbox in the direction the existing one
+  does not run: `outbox_events` carries a municipality's changes out to
+  central, this carries one central instruction in to every municipality, with
+  `completed_at` as the ledger.
+* **`EraseDeletedAccounts`**, on the schedule every five minutes, and
+  **`hw:accounts:purge`**, daily at 03:17.
+* **`/{locale}/account/settings`** — the export and the end of the account, in
+  two cards, with the password asked for only after the citizen has said yes
+  to the question.
+
+### Decided
+
+* **`D-079` — a report cannot be deleted, so it is erased in place.**
+  `docs/12` §15 says a pending report is "deleted with the issue". It cannot
+  be: `FR-ISS-08` makes `issue_status_events` append-only — a trigger refuses
+  UPDATE and DELETE, and the application role is not granted DELETE on that
+  table at all — and its foreign key to `issues` restricts. Every report has a
+  timeline event from the moment it was filed. So a withdrawn report loses the
+  reporter link, the title, the description, the point on the map, the address
+  typed into it and the device fingerprint, and is archived. What is left is a
+  husk — a ward, a category and a date — which is not personal data, and which
+  keeps the tracking code the citizen was given resolving to something rather
+  than to nothing. The alternative was weakening the timeline for everybody
+  else, to erase one row.
+* **`D-080` — a report somebody has ruled on keeps its text.**
+  `moderation_decisions` restricts deleting its item on purpose: a decision is
+  the record that a person with a name made a judgement, and a citizen leaving
+  does not unmake it. Such a report loses its reporter and, if it is not
+  published, moves to `archived`, because a moderator must not be asked to
+  rule on a report whose reporter has gone.
+* **`D-081` — every municipality gets a ledger row, not only the ones central
+  says hold a report.** `user_issue_index` is a cache filled by the outbox, so
+  a report filed a second ago is not in it. §15's "all tenants" is a guarantee,
+  not a best effort, and the demonstration data proved the point: the second
+  municipality held two of the test account's reports and central's index knew
+  about neither. A municipality that holds nothing costs one query to find out.
+* **`D-082` — the account row waits for the clock AND for every municipality.**
+  Seven days is not a cooling-off period; it is the window the erasure needs to
+  reach databases that can each be down on the day. So `hw:accounts:purge`
+  refuses to delete an account whose ledger still has an outstanding row, and
+  says which. Deleting it on time would destroy the only record of whose
+  reports still carry a reporter id, turning a slow deletion into a permanent
+  leak.
+* **`D-083` — `/{locale}/account/settings` exists.** `docs/09` §5.6 said it did
+  not, and was kept out of the menu "rather than present and dead", blocked on
+  `HW-E30-F02-T01`. That task is built, and an API a citizen cannot reach is
+  not a feature.
+
+### Fixed on the way
+
+* **A Nepali date came out in English.** `toLocaleDateString('ne-NP')` answers
+  in English on an engine with no `ne` data, which is every engine this site
+  runs on: "December 29, 2026 मा पूरा हुन्छ।", on the one line that tells
+  somebody when their account stops existing. The same trap as Phase X's
+  relative times, and no test could have caught it, because the test engine
+  has the data the browser does not. `longDate()` writes the month out, as
+  `relativeTime()` already writes the units out.
+* **An English refusal on a Nepali form.** The deletion endpoint sends a
+  `reason` beside its English `detail`; the screen now reads the code and
+  takes the words from the catalogue, as the reporting scope does. The wider
+  debt — every problem document's `detail` is English — is unchanged and still
+  recorded in §7 of the current-state note.
+* **The accessibility gate, three ways**, all found by adding one page to its
+  list. `networkidle` was the wrong wait for a site whose account screens
+  fetch on mount against an API the gate deliberately does not run: a
+  seventeenth page made the page after it time out while each passed alone.
+  Waiting for `load` instead then ran fast enough to trip the site's own
+  ceiling of 120 requests a minute and collect a 429, so the gate now asks the
+  server not to apply one. And a browser that failed to launch left the server
+  holding the port, because the launch sat outside the `try` whose `finally`
+  kills it — which is why the first two cost as long as they did.
+* **A fixture described a state the application cannot produce.** The new
+  CHECK — an account in `deleted_pending` must carry a `deletion_requested_at`
+  — caught `UserFactory::pendingDeletion()`, which set the status alone. Such
+  an account would never come due for the hard delete: stuck between existing
+  and not, and the kind of fault nobody notices because it looks like nothing
+  happening.
+* **Two test helpers that only worked by luck.** `reportBy()` and `drain()`
+  lived in `MyIssuesTest`, and a helper declared in a sibling test file only
+  exists when that file happens to have been loaded; they move to `Pest.php`
+  with `wardsForAccount()`. And `issueRow()` would have been a second
+  declaration of `IssueSchemaTest`'s own — a fatal redeclaration the moment
+  both were loaded, caught by phpstan and not by the suite, which was being
+  run one directory at a time.
+
+### Not in this batch
+
+* **`HW-E30-F03-T04`**, the privacy notice and About updated for accounts,
+  saved wards and reporter links. Prose, `oper`-owned, and now the only
+  unfinished item in `HW-E30`.
+* **A screen for a deletion that is already under way.** Signing in is
+  refused, so the only place that state is visible is the settings screen
+  immediately after the request. A citizen who changes their mind within the
+  seven days has no way to say so — and §15 does not offer one, so this is a
+  question for the owner rather than an omission.
+
+### Verified
+
+* API: **581 tests, 3657 assertions**, `pint` clean, `phpstan` `[OK] No errors`.
+* Web: **199 tests**, `tsc`, `next lint` and `next build` clean; the
+  accessibility gate reports **102 checks over 17 pages × 5 palettes, no
+  violations**.
+* The new tests were proved to be pins, not restatements: with the purge's
+  outstanding-rows check short-circuited and the reporter link left in place,
+  three of them fail and the rest still pass.
+* Driven end to end in a browser against the demonstration data. The test
+  account held 11 reports across two municipalities, 9 of them in central's
+  index. After the request: central emptied, all four ledger rows written;
+  after the drain: no reporter link left anywhere, four reports erased to
+  husks in one municipality and two in the other — including the two central
+  had never heard of. After `hw:accounts:purge`: the row gone, the ledger
+  gone, one `account.purged` event in the trail.
+
 ## 2026-12-21 — Phase AB: one card, one set of colours
 
 Two faults with one cause: a component that did not finish a job, so every

@@ -32,6 +32,7 @@ export function AccountArea({
     account: string;
     myWards: string;
     myReports: string;
+    settings: string;
     signOut: string;
     verifyPending: string;
   };
@@ -158,6 +159,19 @@ export function AccountArea({
             className="block rounded-control px-3 py-2 text-base hover:bg-muted"
           >
             {labels.myWards}
+          </Link>
+          {/*
+            Settings last of the three, because it is the one somebody comes
+            to once: it holds the export and the end of the account, not
+            anything they check on.
+          */}
+          <Link
+            role="menuitem"
+            href={`/${locale}/account/settings`}
+            onClick={() => setOpen(false)}
+            className="block rounded-control px-3 py-2 text-base hover:bg-muted"
+          >
+            {labels.settings}
           </Link>
           {me.email_verified ? null : (
             <Link

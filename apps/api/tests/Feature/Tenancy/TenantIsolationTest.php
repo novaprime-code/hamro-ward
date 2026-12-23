@@ -157,6 +157,24 @@ const CENTRAL_ROUTES = [
     'api.v1.local-levels.index',
     'api.v1.me',
     /*
+     * Leaving, and taking the data with you (HW-E30-F03-T03, docs/12 §15).
+     *
+     * Both are central, and both are here for a reason worth stating. The
+     * export reads central's index of the citizen's own reports rather than
+     * asking each municipality, for the same reason the list does: §4.4
+     * forbids walking the tenant databases in a request handler. The
+     * DELETE is central because the erasure that has to reach every
+     * municipality is deliberately NOT done in the request -- it becomes
+     * rows in account_deletion_tenants for a background drain, so that a
+     * municipality being down cannot fail a citizen's request to leave.
+     *
+     * So "never opens a tenant" is the correct classification AND the thing
+     * that makes the feature work, which is the opposite of the trap the
+     * self-resolving list exists for.
+     */
+    'api.v1.me.destroy',
+    'api.v1.me.export',
+    /*
      * The LIST of a citizen's own reports is central, and that is the whole
      * point of `user_issue_index` (`HW-E30-F03-T01`, docs/12 §14): one
      * account reports in several municipalities, and looping over them in a
