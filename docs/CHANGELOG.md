@@ -44,6 +44,25 @@ It earned its keep on the first run.
   webfonts stay at the end of that stack, so a device with none still gets
   glyphs rather than empty boxes and pays the download only then.
 
+### Fixed, and not ours
+
+The web CI job had been failing on `main` since the Next 16 bump, for two
+reasons this phase had to fix to get a green run at all:
+
+* **`next lint` no longer exists** in Next 16. The script now runs `eslint .`
+  against the flat config that was already there.
+* **`revalidateTag` takes a required second argument.** `{ expire: 0 }` is
+  Next 16's spelling of what `revalidateTag(tag)` meant before, which is what
+  the route has always wanted: when the API says a ward's data changed, the
+  cached page should stop being served rather than keep being served while it
+  refreshes. Next treats a missing profile and an `expire` of 0 identically,
+  so this preserves the behaviour rather than choosing a new one.
+
+Both were invisible locally, because `node_modules` still held Next 15 while
+the lockfile pinned 16 — which also meant this gate was first calibrated about
+30 KB too tight, Next 16 serving some 28 KB more JavaScript per page. The
+budgets are against the pinned version.
+
 ### Decisions
 
 * **`D-109` — the gate weighs a browser, not the build manifest, and in

@@ -782,9 +782,9 @@ to `unicode-range` (`D-109`).
 | Zoom | 200% without horizontal scroll | — | Manual |
 | Reduced motion | No animation or smooth scrolling | One global `prefers-reduced-motion` rule | — |
 | LCP / INP | ≤ 2.5 s / ≤ 200 ms (p75, mid Android, 4G) | — | No Lighthouse CI and no field data yet |
-| JS per page | ≤ 180 KB transferred | `pnpm --filter web test:weight` (`scripts/weight.mjs`), in CI | **Met**: the heaviest page is `/[locale]/report` at 164 KB of encoded JavaScript. The 129 kB the section used to quote was `next build`'s first-load figure for the route, which is a different and smaller thing than what the browser fetches |
+| JS per page | ≤ 210 KB transferred | `pnpm --filter web test:weight` (`scripts/weight.mjs`), in CI | **Met**: the heaviest page is `/[locale]/report` at 192 KB of encoded JavaScript on Next 16. The 129 kB the section used to quote was `next build`'s first-load figure for the route, which is a different and smaller thing than what the browser fetches. Next 16 serves about 28 KB more per page than Next 15, so the Next in `node_modules` has to match the lockfile before these figures mean anything |
 | Fonts per page | ≤ 450 KB transferred | The same gate | **Met, and the ceiling is set by Nepali.** A Nepali page uses all four subsets: 441 KB. An English page costs 189 KB, and 71 KB on a device with its own Devanagari — it was 441 KB until `D-109`. Static weights or a tighter subset remain the levers if the Nepali figure has to come down (§3.2); the gate is the measurement that decision was waiting on |
-| Total per page | ≤ 680 KB transferred | The same gate | Catches growth in images, CSS and the document, which the two budgets above would miss |
+| Total per page | ≤ 700 KB transferred | The same gate | Catches growth in images, CSS and the document, which the two budgets above would miss |
 | Devanagari rendering | Conjunct test string renders in pages and OG images | — | Checked by eye in a browser; no snapshot test |
 
 ### 9.1 What the accessibility gate covers, and what it does not

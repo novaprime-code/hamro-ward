@@ -372,6 +372,10 @@ English page from 441 KB of font to 189 — and to 71 KB on a device with its
 own Devanagari, which is the figure `09` had claimed all along. A Nepali page
 is unchanged at 441 KB, because it uses all four.
 
+Calibrating it also turned up two breaks the Next 16 bump had left on `main`,
+where the web job had been failing since that merge: `next lint` was removed in
+Next 16, and `revalidateTag` gained a required second argument.
+
 **Refusals in the reader's language** (Phase AI) — every problem document
 carries `type`, and the rate limits now carry `reason`, `limit` and
 `retry_after` besides, so the browser writes the sentence from a code instead

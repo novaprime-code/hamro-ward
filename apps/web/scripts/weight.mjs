@@ -32,6 +32,11 @@
  * is the regression nobody was catching. When the owner chooses real targets
  * they go in the same place.
  *
+ * Calibrate against the Next the lockfile pins, not whatever `node_modules`
+ * happens to hold: Next 16 serves about 28 KB more JavaScript per page than
+ * Next 15 did, which is more than the headroom in any budget here. A stale
+ * install is how this gate was first calibrated 30 KB too tight.
+ *
  * The font ceiling is set by a Nepali page, which uses all four subsets and
  * costs 441 KB. An English page costs 189 KB here and 71 KB on a device with
  * its own Devanagari, so it is nowhere near the ceiling — a per-page budget
@@ -67,9 +72,9 @@ const ADMIN_HOST = `admin.localhost:${PORT}`;
  * itself — so a page cannot grow unmeasured in a third place.
  */
 const BUDGETS = {
-  js: 180,
+  js: 210,
   font: 450,
-  total: 680,
+  total: 700,
 };
 
 /**
