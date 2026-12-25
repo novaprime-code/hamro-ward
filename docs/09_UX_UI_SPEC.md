@@ -131,12 +131,22 @@ page downloads a subset only when it uses a character from it.
 | Noto Sans Devanagari — Devanagari | 118 KB |
 | Noto Sans Devanagari — Latin | 25 KB |
 
-A Nepali page therefore pulls about **370 KB of font**, and an English one
-about 69 KB. The ≤ 120 KB budget this document used to state was never met and
-is not enforced anywhere; §9 now records that honestly rather than repeating
-it. Variable-weight Devanagari is simply large. Dropping to two or three static
-weights, or subsetting further, is the lever if it has to come down, and no
-measurement has yet said it must.
+A Nepali page therefore pulls **441 KB of font** — all four subsets, the two
+Latin ones included, for the digits and Latin fragments any Nepali page
+contains. The 370 KB this section used to give counted only the Devanagari
+pair.
+
+An English page pulls 189 KB, and **71 KB on a device with its own
+Devanagari**, which is what the "about 69 KB" here always meant. Until `D-109`
+it pulled the whole 441 KB: next/font preloads by default, and a preload is
+fetched without consulting `unicode-range`, so the subsets arrived whether or
+not a glyph needed them. `preload: false` fixed that, and `scripts/weight.mjs`
+now measures it on every push.
+
+Variable-weight Devanagari is simply large, and 441 KB on a Nepali page is
+real. Dropping to two or three static weights, or subsetting further, is the
+lever if it has to come down. **The measurement that decision was waiting on
+now exists** (§9); nobody has yet set a target for it to be judged against.
 
 Anek's **width axis is not included** in the vendored file. The ward plate asks
 for `wdth 78` and gets the default width; the numeral is large enough that the
@@ -749,9 +759,17 @@ importers and were written against the rejected palette, so they were deleted
 
 **The "How" column used to describe checks that do not exist.** It listed four
 — axe, Lighthouse CI, and budget assertions on JS and fonts — and CI ran none
-of them. The first of the four now exists (`D-074`); the other three still do
-not. The table separates what is enforced from what is a standing intention,
-because a target nobody measures is not a target.
+of them. Two now exist: axe (`D-074`) and the page-weight gate (`D-109`),
+which covers the JS and font budgets together by weighing what a browser
+actually downloads. Lighthouse CI still does not. The table separates what is
+enforced from what is a standing intention, because a target nobody measures
+is not a target.
+
+Weighing the pages found the fonts figure below had never been true, and why:
+next/font preloads by default, and a preload link is fetched without consulting
+`unicode-range`, so **every page downloaded all four subsets** — an English
+page paid 441 KB for the 69 KB it used. `preload: false` returns the decision
+to `unicode-range` (`D-109`).
 
 | Check | Target | Enforced by | Standing |
 |---|---|---|---|
@@ -764,8 +782,9 @@ because a target nobody measures is not a target.
 | Zoom | 200% without horizontal scroll | — | Manual |
 | Reduced motion | No animation or smooth scrolling | One global `prefers-reduced-motion` rule | — |
 | LCP / INP | ≤ 2.5 s / ≤ 200 ms (p75, mid Android, 4G) | — | No Lighthouse CI and no field data yet |
-| JS per public route | ≤ 150 KB first load | — | **Met today**: the heaviest public route is `/[locale]/report` at 129 kB, 102 kB of it the shared chunk. Read it off `next build` by hand |
-| Fonts | — | — | **Not met, and the old ≤ 120 KB figure was never real.** A Nepali page pulls ~370 KB of variable-weight Devanagari, an English one ~69 KB. Static weights or a tighter subset are the levers, if a measurement ever says it matters (§3.2) |
+| JS per page | ≤ 180 KB transferred | `pnpm --filter web test:weight` (`scripts/weight.mjs`), in CI | **Met**: the heaviest page is `/[locale]/report` at 164 KB of encoded JavaScript. The 129 kB the section used to quote was `next build`'s first-load figure for the route, which is a different and smaller thing than what the browser fetches |
+| Fonts per page | ≤ 450 KB transferred | The same gate | **Met, and the ceiling is set by Nepali.** A Nepali page uses all four subsets: 441 KB. An English page costs 189 KB, and 71 KB on a device with its own Devanagari — it was 441 KB until `D-109`. Static weights or a tighter subset remain the levers if the Nepali figure has to come down (§3.2); the gate is the measurement that decision was waiting on |
+| Total per page | ≤ 680 KB transferred | The same gate | Catches growth in images, CSS and the document, which the two budgets above would miss |
 | Devanagari rendering | Conjunct test string renders in pages and OG images | — | Checked by eye in a browser; no snapshot test |
 
 ### 9.1 What the accessibility gate covers, and what it does not

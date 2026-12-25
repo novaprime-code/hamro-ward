@@ -70,6 +70,12 @@ jobs:
       - name: Accessibility (axe)
         run: pnpm --filter web test:a11y
 
+      # The second of docs/09 §9's four promised checks. It reuses the browser
+      # installed above, and it needs no API for the same reason the axe gate
+      # does not: the pages it weighs are the ones that render without one.
+      - name: Page weight
+        run: pnpm --filter web test:weight
+
       - name: Dependency audit
         run: pnpm audit --audit-level high
         continue-on-error: true

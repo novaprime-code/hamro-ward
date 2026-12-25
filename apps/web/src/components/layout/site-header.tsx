@@ -66,11 +66,15 @@ export function SiteHeader({
               this stays a real link, so it is crawlable, middle-clickable and
               works before JavaScript arrives — which on a 3G phone is most of
               the time the page is on screen. */}
+          {/* font-incidental, because this link is the only Devanagari on an
+              otherwise Latin page and a webfont is downloaded for one glyph as
+              readily as for a thousand: this word alone was costing every
+              English page 370 KB (`D-109`, globals.css). */}
           <Link
             href={`/${other}`}
             hrefLang={other}
             lang={other}
-            className={buttonVariants({ variant: 'ghost', size: 'sm' })}
+            className={`${buttonVariants({ variant: 'ghost', size: 'sm' })} font-incidental`}
           >
             {switchLabel}
           </Link>

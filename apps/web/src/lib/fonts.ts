@@ -17,6 +17,29 @@ import localFont from 'next/font/local';
  * (--font-display, --font-sans in globals.css): the browser downloads a subset
  * only when the page uses a character from it.
  *
+ * That last sentence was not true until `D-109`. next/font preloads by
+ * default, and a preload link is an instruction to fetch now — it does not
+ * consult unicode-range, which is only consulted when the font is needed for
+ * layout. So every page, in either language, fetched all four subsets up
+ * front: 441 KB, of which an English page used 69 KB. The page-weight gate
+ * (scripts/weight.mjs) is what found it; docs/09 had recorded an English page
+ * as ~69 KB, a figure that described the intent rather than the behaviour.
+ *
+ * `preload: false` hands the decision back to unicode-range, and an English
+ * page now costs 189 KB of font rather than 441 (measured; a device with its
+ * own Devanagari drops that to 71 KB, which is the figure docs/09 always
+ * claimed). A Nepali page is unchanged at 441 KB: it genuinely uses all four.
+ *
+ * THE TRADE: nothing is preloaded now, so a font is discovered when the CSS
+ * that needs it is parsed rather than from the document head, and the real
+ * face swaps in a beat later. `display: swap` means the text is readable
+ * throughout, in the metric-matched fallback next/font generates. Preloading
+ * only what a given locale needs would avoid even that, but next/font
+ * declares fonts at module level, where the locale is not known, and exposes
+ * no URL for the layout — which does know it — to preload by hand. Paying
+ * 253 KB on every English page to save one swap was the worse half of that
+ * trade.
+ *
  * Anek's width axis is not included; nothing requested it from Google either.
  */
 
@@ -27,6 +50,7 @@ export const anekDevanagari = localFont({
   weight: '100 900',
   variable: '--font-anek-deva',
   display: 'swap',
+  preload: false,
   declarations: [
     {
       prop: 'unicode-range',
@@ -41,6 +65,7 @@ export const anekLatin = localFont({
   weight: '100 900',
   variable: '--font-anek-latin',
   display: 'swap',
+  preload: false,
   declarations: [
     {
       prop: 'unicode-range',
@@ -55,6 +80,7 @@ export const notoDevanagari = localFont({
   weight: '100 900',
   variable: '--font-noto-deva',
   display: 'swap',
+  preload: false,
   declarations: [
     {
       prop: 'unicode-range',
@@ -69,6 +95,7 @@ export const notoLatin = localFont({
   weight: '100 900',
   variable: '--font-noto-latin',
   display: 'swap',
+  preload: false,
   declarations: [
     {
       prop: 'unicode-range',

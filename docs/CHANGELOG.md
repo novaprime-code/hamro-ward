@@ -2,6 +2,75 @@
 
 Project documentation and architecture changes. Newest first.
 
+## 2026-12-25 — Phase AJ: weighing what a page actually costs
+
+`09` §9 promised four checks and, until today, ran one. This is the second:
+`pnpm --filter web test:weight` loads five pages in headless Chromium and
+counts the bytes the browser actually fetches, by kind, failing CI when a page
+grows past a recorded ceiling.
+
+**Decision numbers start at `D-109`.**
+
+It earned its keep on the first run.
+
+### Fixed
+
+* **Every page was downloading all four font subsets, in either language.**
+  next/font preloads by default, and a preload link is an instruction to fetch
+  now — it does not consult `unicode-range`, which is only read when a font is
+  needed for layout. So an English page fetched 441 KB of font to use 69 KB of
+  it, and `lib/fonts.ts` carried a comment saying the opposite ("the browser
+  downloads a subset only when the page uses a character from it"), which had
+  described the intent rather than the behaviour since the fonts were
+  vendored.
+
+  `preload: false` hands the decision back to `unicode-range`. **An English
+  page went from 441 KB of font to 189 KB**, and to 71 KB on a device with its
+  own Devanagari — which is the "about 69 KB" `09` §3.2 had claimed all along.
+  A Nepali page is unchanged at 441 KB: it genuinely uses all four.
+
+  The trade is that nothing is preloaded now, so the real face swaps in a beat
+  later than it did. `display: swap` keeps the text readable throughout, in
+  next/font's metric-matched fallback. Paying 253 KB on every English page to
+  save one swap was the worse half of it.
+
+### Added
+
+* **`scripts/weight.mjs`**, wired into `ci-web.yml` after the axe gate, whose
+  browser it reuses.
+* **`font-incidental`**, a stack for a word of one script on a page of
+  another — the header's language switcher is the only Devanagari on an English
+  page, and the device's own Devanagari renders it without a download. The
+  webfonts stay at the end of that stack, so a device with none still gets
+  glyphs rather than empty boxes and pays the download only then.
+
+### Decisions
+
+* **`D-109` — the gate weighs a browser, not the build manifest, and in
+  encoded bytes.** `next build`'s per-route "first load JS" is a different and
+  smaller thing than what a phone fetches, and a font subset triggered by one
+  glyph appears in no route's total at all. Reading `response.body()` would
+  have been wrong in the other direction: it hands back the *decoded* body, and
+  JavaScript is served compressed, so bodies report roughly four times what is
+  paid. `encodedDataLength` from the devtools protocol is what crossed the
+  wire. Fonts are woff2 and already compressed, so for them the two agree —
+  which is why weighing bodies looks plausible until it is checked against a
+  known figure.
+* **`D-110` — the budgets are a ratchet at today's measurements, not a
+  target.** Nobody has decided what this site ought to weigh, and inventing a
+  number here would repeat exactly the mistake `09` §9 corrected. A ratchet
+  cannot say "this is light enough"; it can say "this got heavier", which is
+  the regression nothing was catching.
+
+### Also
+
+* `09` §3.2's font table said 370 KB for a Nepali page. It is 441: the two
+  Latin subsets load as well, for the digits and Latin fragments any Nepali
+  page contains. Both figures are corrected in place, with the measurement
+  behind them.
+
+---
+
 ## 2026-12-23 — Phase AI: a refusal in the language it is read in
 
 The platform's premise is that Nepali comes first. Its refusals were in

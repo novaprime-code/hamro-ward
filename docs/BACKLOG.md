@@ -1002,6 +1002,26 @@ Task hours use due dates; feature hours (v0.3+) are spread evenly over their pla
   - [ ] `HW-E15-F02-T03` Appeals against a rejected report — 2 h · nova
     - AC: FR-ISS-15
 
+#### `HW-E01-F07` What a page costs the phone loading it
+
+- **`HW-E01-F07` Page-weight budgets** — 3 h · weeks: W13 · reqs: NFR-PERF-02
+  - [x] `HW-E01-F07-T01` Measure and ratchet what a page downloads — 3 h · nova
+    - AC: CI fails when a page gets heavier, naming the page and the overage
+    - AC: Measured in a browser, in the bytes that cross the wire, in both
+      scripts — a Devanagari subset appears in no route's JS total
+    - Done 25 Dec 2026 (Phase AJ, `D-109`, `D-110`), the second of `09` §9's
+      four checks. Found on its first run that next/font's default preload
+      was fetching all four font subsets on every page whatever its script,
+      which took an English page from 441 KB of font to 189
+  - [ ] `HW-E01-F07-T02` Lighthouse CI, the last of §9's four — 4 h · nova
+    - AC: LCP and INP measured under throttling, or field data standing in
+    - Not built. The weight gate covers the bytes; this is the timing half
+  - [ ] `HW-E01-F07-T03` Decide what a Nepali page ought to weigh — 2 h · owner
+    - AC: A target for the 441 KB a Nepali page spends on font, against which
+      static weights or a tighter subset can be judged (`09` §3.2)
+    - Needs a product call rather than code: the measurement now exists and
+      says 441 KB, and nothing says whether that is too much
+
 #### `HW-E15-F03` Refusals a citizen can read
 
 - **`HW-E15-F03` Refusals in the reader's language** — 3 h · weeks: W13 · reqs: NFR-I18N-01

@@ -15,6 +15,12 @@ import type { Locale } from '@/i18n/config';
 import { ensureCsrfCookie, fortifyRequest, interpret, waitMessage } from '@/lib/account-auth';
 import { refusalSentence } from '@/lib/refusals';
 
+/*
+ * The one place a script appears outside its own page: an English reader
+ * still picks "नेपाली" by its own name. font-incidental renders it with the
+ * device's Devanagari rather than downloading 370 KB of webfont for six
+ * glyphs (`D-109`, globals.css).
+ */
 const LANGUAGE_NAMES: Record<Locale, string> = { ne: 'नेपाली', en: 'English' };
 
 /**
@@ -148,7 +154,9 @@ export function RegisterForm({
                   defaultChecked={option === locale}
                   className="size-5"
                 />
-                <span lang={option}>{LANGUAGE_NAMES[option]}</span>
+                <span lang={option} className="font-incidental">
+                  {LANGUAGE_NAMES[option]}
+                </span>
               </label>
             ))}
           </div>
