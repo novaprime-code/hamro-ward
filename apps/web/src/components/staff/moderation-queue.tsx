@@ -10,6 +10,7 @@ import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { Skeleton } from '@/components/ui/skeleton';
 import {
+  answerAlert,
   fetchQueue,
   type ModerationState,
   type Queue,
@@ -18,6 +19,7 @@ import {
   type QueueSummary,
   refusalMessage,
   stateLabel,
+  type VelocityAlert,
   waitingLabel,
 } from '@/lib/moderation';
 
@@ -51,7 +53,15 @@ const SUBJECT_WORDS: Record<string, string> = {
 type Load =
   | { name: 'loading' }
   | { name: 'error'; message: string }
-  | { name: 'ready'; rows: QueueRow[]; summary: QueueSummary; page: number; perPage: number; total: number };
+  | {
+      name: 'ready';
+      rows: QueueRow[];
+      summary: QueueSummary;
+      alerts: VelocityAlert[];
+      page: number;
+      perPage: number;
+      total: number;
+    };
 
 export function ModerationQueue({ tenantKey }: { tenantKey: string }) {
   return (
@@ -79,13 +89,20 @@ function QueueBody({ tenantKey }: { tenantKey: string }) {
 
       const body = response.body as {
         data: QueueRow[];
-        meta: { page: number; per_page: number; total: number; summary: QueueSummary };
+        meta: {
+          page: number;
+          per_page: number;
+          total: number;
+          summary: QueueSummary;
+          velocity_alerts?: VelocityAlert[];
+        };
       };
 
       setLoad({
         name: 'ready',
         rows: body.data,
         summary: body.meta.summary,
+        alerts: body.meta.velocity_alerts ?? [],
         page: body.meta.page,
         perPage: body.meta.per_page,
         total: body.meta.total,
@@ -103,6 +120,10 @@ function QueueBody({ tenantKey }: { tenantKey: string }) {
 
   return (
     <div className="space-y-5">
+      {load.name === 'ready' && load.alerts.length > 0 ? (
+        <Alerts alerts={load.alerts} tenantKey={tenantKey} onAnswered={() => void reload(filters)} />
+      ) : null}
+
       <Queues queue={filters.queue} onChange={(queue) => apply({ queue })} />
 
       {load.name === 'ready' ? <Summary summary={load.summary} /> : null}
@@ -149,6 +170,108 @@ function QueueBody({ tenantKey }: { tenantKey: string }) {
       ) : null}
     </div>
   );
+}
+
+/**
+ * The brigading alerts, above everything (`HW-E14-F05-T01`; FR-MOD-06,
+ * docs/12 §16).
+ *
+ * Above the tabs and above the figures, because this is the one thing on the
+ * screen that nobody came looking for. A moderator opens the queue to work
+ * through reports; "ward 4 has taken eleven reports from nine senders in six
+ * hours" is the thing they would not have thought to ask.
+ *
+ * It says what happened in numbers and leaves the conclusion open. A jump is
+ * not proof of a campaign — a burst water main looks identical from here —
+ * so the two answers are "I have looked at this" and "this is normal for
+ * this ward", and neither of them decides anything about a report. The
+ * reports are in the list below, to be judged one at a time as ever.
+ *
+ * The escalation, if it is a campaign, is the municipality's kill switch in
+ * Settings. Deliberately not a button here: pausing a municipality's
+ * submissions is an act with a reason and a confirmation behind it.
+ */
+function Alerts({
+  alerts,
+  tenantKey,
+  onAnswered,
+}: {
+  alerts: VelocityAlert[];
+  tenantKey: string;
+  onAnswered: () => void;
+}) {
+  const [busy, setBusy] = useState<string | null>(null);
+
+  function answer(alert: VelocityAlert, state: 'acknowledged' | 'dismissed') {
+    setBusy(alert.id);
+
+    void (async () => {
+      const response = await answerAlert(tenantKey, alert.id, { state });
+
+      setBusy(null);
+
+      // Either way the list is reloaded: an answered alert leaves the banner,
+      // and a refusal is shown by the queue's own error path rather than
+      // guessed at here.
+      if (response.status === 200) {
+        onAnswered();
+      }
+    })();
+  }
+
+  return (
+    <div className="space-y-2">
+      {alerts.map((alert) => (
+        <Alert key={alert.id} variant="destructive">
+          <AlertTitle>
+            {alert.ward_number === null ? 'A ward' : `Ward ${alert.ward_number}`} is taking reports much faster than
+            usual
+          </AlertTitle>
+          <AlertDescription className="space-y-2">
+            <p>
+              {alert.reports} reports from {alert.distinct_reporters} different senders in the last{' '}
+              {windowHours(alert)} hours — about {alert.multiple.toFixed(1)}× this ward&rsquo;s own recent average of{' '}
+              {alert.baseline_per_hour.toFixed(2)} an hour.
+            </p>
+            <p>
+              This may be a coordinated run of reports, or it may be one real problem that many neighbours noticed.
+              Read them below before deciding. To pause this municipality&rsquo;s submissions entirely, use the kill
+              switch in Settings.
+            </p>
+            <div className="flex flex-wrap gap-2">
+              <Button
+                type="button"
+                variant="outline"
+                disabled={busy === alert.id}
+                onClick={() => answer(alert, 'acknowledged')}
+              >
+                I am dealing with this
+              </Button>
+              <Button
+                type="button"
+                variant="outline"
+                disabled={busy === alert.id}
+                onClick={() => answer(alert, 'dismissed')}
+              >
+                Normal for this ward
+              </Button>
+            </div>
+          </AlertDescription>
+        </Alert>
+      ))}
+    </div>
+  );
+}
+
+/** How long the window an alert measured actually was, in whole hours. */
+function windowHours(alert: VelocityAlert): number {
+  if (alert.window_started_at === null || alert.window_ended_at === null) {
+    return 0;
+  }
+
+  const ms = new Date(alert.window_ended_at).getTime() - new Date(alert.window_started_at).getTime();
+
+  return Math.max(1, Math.round(ms / 3_600_000));
 }
 
 /**

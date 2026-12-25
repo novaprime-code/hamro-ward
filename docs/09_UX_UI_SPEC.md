@@ -614,6 +614,17 @@ documents still disagree in principle, and that is a **privacy decision for
 the owner**, not something to settle by whichever document a future screen is
 built from. Until it is settled, the code is what ships: no reporter.
 
+**The brigading banner** sits above everything on the queue
+(`HW-E14-F05-T01`, FR-MOD-06, docs/12 §16), because it is the one thing on the
+screen nobody came looking for. It carries the numbers — "11 reports from 9
+different senders in the last 6 hours, about 7.3× this ward's own recent
+average of 0.15 an hour" — and leaves the conclusion open, because a jump is
+not proof of a campaign and a burst water main looks identical from here. Two
+answers: "I am dealing with this" and "Normal for this ward". Neither decides
+anything about a report; the reports are in the list below and are judged one
+at a time as ever. The escalation, if it is a campaign, is the municipality's
+kill switch in Settings, and deliberately not a button here (`D-105`).
+
 **The queue is tabbed** — Everything, Reports, Corrections (`HW-E15-F02-T01`);
 tabs to look at, a group of `aria-pressed` buttons to a screen reader, because
 a real tab promises a panel it controls and these control a filter over the

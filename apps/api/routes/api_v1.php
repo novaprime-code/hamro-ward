@@ -21,6 +21,7 @@ use App\Modules\Media\Http\Controllers\UploadController;
 use App\Modules\Moderation\Http\Controllers\ModerationAssignmentController;
 use App\Modules\Moderation\Http\Controllers\ModerationDecisionController;
 use App\Modules\Moderation\Http\Controllers\ModerationQueueController;
+use App\Modules\Moderation\Http\Controllers\VelocityAlertController;
 use App\Modules\Offices\Http\Controllers\PersonController;
 use App\Modules\Offices\Http\Controllers\WardController;
 use App\Modules\Provenance\Http\Controllers\EvidenceController;
@@ -398,6 +399,17 @@ Route::middleware(['auth:sanctum', 'auth.host'])->prefix('staff')->group(functio
              * is no endpoint for assigning work to somebody else; see the
              * controller for why.
              */
+            /*
+             * Answering a brigading alert (HW-E14-F05-T01; docs/12 §16).
+             * Open to every role that may read the queue, for the queue's own
+             * reason: nothing is published or refused by answering one, and a
+             * verifier saying "yes, I have seen this" is the thing the alert
+             * exists for. Reading them needs no route — the open ones ride
+             * along in the queue's meta.
+             */
+            Route::put('/moderation/alerts/{alert}', [VelocityAlertController::class, 'update'])
+                ->name('api.v1.staff.moderation.alerts.update');
+
             Route::put('/moderation/items/{item}/assignment', [ModerationAssignmentController::class, 'take'])
                 ->whereUuid('item')
                 ->name('api.v1.staff.moderation.assignment.take');

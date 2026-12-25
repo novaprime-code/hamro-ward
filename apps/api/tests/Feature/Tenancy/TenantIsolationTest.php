@@ -161,6 +161,9 @@ const STAFF_TENANT_ROUTES = [
     'api.v1.staff.audit.index',
     'api.v1.staff.media.show',
     'api.v1.staff.issues.status',
+    // Isolation proven in tests/Feature/Moderation/ReportVelocityTest.php —
+    // "it answers 404 to staff of another municipality reaching for an alert".
+    'api.v1.staff.moderation.alerts.update',
     'api.v1.staff.moderation.assignment.release',
     'api.v1.staff.moderation.assignment.take',
     'api.v1.staff.moderation.decisions.store',

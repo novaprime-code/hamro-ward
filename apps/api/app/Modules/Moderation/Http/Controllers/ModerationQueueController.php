@@ -8,8 +8,11 @@ use App\Modules\Geography\Models\TenantAdminUnit;
 use App\Modules\Issues\Enums\ModerationState;
 use App\Modules\Moderation\Enums\ModerationQueue as Queue;
 use App\Modules\Moderation\Enums\ModerationSubject;
+use App\Modules\Moderation\Enums\VelocityAlertState;
 use App\Modules\Moderation\Http\Resources\ModerationItemResource;
+use App\Modules\Moderation\Http\Resources\VelocityAlertResource;
 use App\Modules\Moderation\Models\ModerationItem;
+use App\Modules\Moderation\Models\ReportVelocityAlert;
 use App\Modules\Moderation\Queries\ModerationQueue;
 use App\Modules\Moderation\Support\ModerationAuthority;
 use App\Modules\Staff\Models\StaffUser;
@@ -79,6 +82,26 @@ final class ModerationQueueController
                  * being a reason to worry.
                  */
                 'summary' => $queue->summary(['queue' => $filters['queue'] ?? null]),
+                /*
+                 * The open brigading alerts (HW-E14-F05-T01; docs/12 §16),
+                 * here rather than behind an endpoint of their own so that
+                 * the banner above the list and the list itself cannot
+                 * disagree, and so a moderator opening the queue makes one
+                 * request instead of two.
+                 *
+                 * Not filtered by the queue's filters. An alert about ward 4
+                 * is still true while a moderator is looking at ward 9, and
+                 * hiding it behind a filter is how the one thing on this
+                 * screen that nobody asked for goes unseen.
+                 */
+                'velocity_alerts' => ReportVelocityAlert::query()
+                    ->with('ward')
+                    ->where('state', VelocityAlertState::Open->value)
+                    ->orderByDesc('created_at')
+                    ->get()
+                    ->map(fn (ReportVelocityAlert $alert): array => VelocityAlertResource::one($alert))
+                    ->values()
+                    ->all(),
             ],
         ]);
     }

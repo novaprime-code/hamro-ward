@@ -362,6 +362,14 @@ the page and the record the server resolved from it, and says whether a reply
 would be possible without showing the address that would make it (`D-098`).
 Replying is not built (`HW-E15-F02-T02`).
 
+**The brigading watch** (Phase AH) — `hw:moderation:velocity`, hourly over a
+six-hour window, measures each ward against its own fortnight's average and
+counts distinct senders, so one person filing twenty times stays the rate
+limits' business and twenty people filing once is what raises an alert. Open
+alerts arrive with the queue's own response, so the banner above the list and
+the list itself cannot disagree. This closes `15` `F-05` and leaves no control
+that `12` §16 documents unbuilt. Nobody is emailed: see §5.
+
 ---
 
 ## 4. The demonstration data
@@ -403,9 +411,10 @@ reporter links (`HW-E30-F03-T04`, the prose that is all that remains of
 (`HW-E13-F03`), promises, the election module, the AI assistant, Cloudflare
 cache purge alongside revalidation, and a command to publish a place. Also: no
 real geography import has been run — the importer exists, the data does not.
-And the per-ward report velocity alert (`HW-E14-F05-T01`), which the v0.2
-security review raised as the one control `12` §16 documents and nothing
-implements.
+Out-of-band notification of a velocity alert (`HW-E14-F05-T02`): the alert
+itself is built, but it reaches a moderator only when they open the queue, so
+a municipality nobody opens for a day is told nothing for a day. That waits on
+the rota being real (`HW-E14-F03-T02`).
 
 ---
 
@@ -496,10 +505,13 @@ have carried.
 `15_SECURITY_REVIEW_V0_2.md`. Four of the rows described controls that were
 not there and are now built — a Content-Security-Policy on the public host,
 a test that every staff route is authorized, a request id on every audit
-event, and a Dependabot configuration. One, the per-ward report velocity
-alert that `12` §16 answers brigading with, is a feature rather than a
-review fix and is ticketed as `HW-E14-F05-T01` at medium severity; it is the
-one documented control still unbuilt at v0.2, and Gate B decides on it.
+event, and a Dependabot configuration. The fifth, the per-ward report velocity
+alert that `12` §16 answers brigading with, was a feature rather than a review
+fix and was ticketed as `HW-E14-F05-T01` at medium severity for Gate B to
+decide on. It was built on 23 December instead (Phase AH), so **no control
+that `06` §19.2 or `12` §16 documents is unbuilt at v0.2** — with one limit
+Gate B should still see: the alert reaches a moderator only when they open
+the queue.
 
 That makes **`HW-E01-F06-T02` the next piece of work**: QA of the report flow
 on real devices, and the Gate B go/no-go. It needs hands on phones rather
@@ -586,7 +598,11 @@ the API for anybody signed in · `D-097` corrections write no outbox event · `D
 whether a reply to a correction is possible, never how to reply ·
 `D-099` the deciding moderator's note is copied to the correction, where the
 audit event deliberately does not copy it · `D-100` no queue tab for a
-subject nothing creates yet.
+subject nothing creates yet · `D-101` the velocity threshold is relative with
+absolute floors beneath it · `D-102` distinct senders, not reports ·
+`D-103` the window judged is excluded from its own baseline ·
+`D-104` answering an alert is not a moderation decision ·
+`D-105` an alert cannot pause a municipality.
 
 Full text and reasoning in `DECISIONS.md` up to `D-016`; from `D-017` on, under
 "Decided" in `CHANGELOG.md`.

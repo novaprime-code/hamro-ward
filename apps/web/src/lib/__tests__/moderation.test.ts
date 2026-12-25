@@ -169,6 +169,15 @@ describe('queueQuery', () => {
   });
 });
 
+describe('queueQuery with a velocity filter present', () => {
+  it('does not invent a parameter for alerts, which are not filtered', () => {
+    // An alert about ward 4 is still true while somebody is looking at ward
+    // 9, so it rides along in the queue's meta rather than being filtered
+    // with the list.
+    expect(queueQuery({ ward: 9 })).toBe('?ward=9');
+  });
+});
+
 describe('refusalMessage', () => {
   it('prefers the problem document’s own sentence', () => {
     expect(

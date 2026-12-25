@@ -940,7 +940,7 @@ Task hours use due dates; feature hours (v0.3+) are spread evenly over their pla
 
 - **`HW-E14-F04` Holiday moderation rota & SLA alerts** — 4 h · weeks: W13 · reqs: NFR-OBS-03
 - **`HW-E14-F05` Per-ward report velocity alert** — 3 h · weeks: W13 · reqs: FR-MOD-06
-  - [ ] `HW-E14-F05-T01` Alert moderators when one ward's report rate jumps — 3 h · nova
+  - [x] `HW-E14-F05-T01` Alert moderators when one ward's report rate jumps — 3 h · nova
     - AC: The brigading control in `12` §16, raised as a finding by the v0.2
       security review (`15` §3, severity medium) and unbuilt at v0.2: nothing
       watches report velocity, so a coordinated run of reports against one
@@ -951,6 +951,21 @@ Task hours use due dates; feature hours (v0.3+) are spread evenly over their pla
     - AC: Surfaced in the moderation queue, not only by email: the rota
       (`HW-E14-F03-T02`) is who acts on it
     - AC: The per-tenant kill switch is the escalation, and is already built
+    - Done 23 Dec 2026, which closes `15` `F-05` and leaves no documented
+      control unbuilt at v0.2. `hw:moderation:velocity` runs hourly over a
+      six-hour window, measures each ward against its own fortnight's average
+      and counts distinct senders, so one person filing twenty times stays
+      the rate limits' business. Open alerts arrive with the queue's own
+      response rather than behind an endpoint of their own, so the banner and
+      the list cannot disagree
+    - Not done: notifying anybody out of band. The alert reaches a moderator
+      when they open the queue, which is what this task asked for, but a
+      municipality nobody opens for a day is told nothing for a day. Email
+      waits on the rota being real (`HW-E14-F03-T02`); raised as
+      `HW-E14-F05-T02`
+  - [ ] `HW-E14-F05-T02` Tell a moderator about an alert without waiting for them to look — 2 h · nova
+    - AC: An open alert reaches the rota out of band, once the rota exists
+      (`HW-E14-F03-T02`)
 
 #### `HW-E15` Corrections
 

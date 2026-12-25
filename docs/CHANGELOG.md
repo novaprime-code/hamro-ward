@@ -2,6 +2,77 @@
 
 Project documentation and architecture changes. Newest first.
 
+## 2026-12-23 — Phase AH: somebody is watching the report rate
+
+`HW-E14-F05-T01`, which closes the v0.2 security review's last open finding
+(`15` `F-05`, medium) and leaves no documented control unbuilt at v0.2.
+
+**Decision numbers start at `D-101`.**
+
+docs/12 §16 has answered mass political brigading with "per-ward report
+velocity alert to moderators" since it was written. Nothing watched report
+velocity, so a coordinated run of reports against one ward arrived in the
+moderation queue as ordinary volume and the first person to notice was
+whoever was on the rota.
+
+### Added
+
+* **`hw:moderation:velocity`**, hourly, over a six-hour window. Per ward: how
+  many reports arrived, from how many distinct senders, against that ward's
+  own average over the preceding fortnight.
+* **`report_velocity_alerts`**, a tenant table. A row is a statement about a
+  window of time — it names no reporter and no report, so it can be kept long
+  after the reporter links of the reports that caused it are let go
+  (docs/12 §15).
+* **A banner above the queue**, carrying the numbers rather than a verdict,
+  with two answers: "I am dealing with this" and "normal for this ward".
+* **`PUT …/moderation/alerts/{alert}`** to record that answer. Reading needs
+  no endpoint: the open alerts ride along in the queue's own `meta`.
+
+### Decisions
+
+* **`D-101` — the threshold is relative, with absolute floors beneath it.** A
+  ward of 400 households and one of 9,000 do not share a number of reports
+  that means anything, so each ward is measured against itself. But a ward
+  whose baseline is a report a fortnight is at fifty times its average on its
+  second report of the day, and waking the rota for that is how the rota
+  learns to ignore the alert — so six reports and four distinct senders are
+  the floors, and the multiple is only consulted above them.
+* **`D-102` — distinct senders, not reports.** Twenty reports from one person
+  is the rate limiter's business and it already has it. Twenty reports from
+  twenty people against one ward is what §16 is about, and counting senders
+  is the only part of this that tells the two apart.
+* **`D-103` — the window being judged is excluded from the baseline it is
+  judged against.** A window counted into its own average dilutes exactly the
+  signal it is being compared against, and the busier the burst the more it
+  hides itself.
+* **`D-104` — answering an alert is not a moderation decision.** Nothing is
+  published or refused by it, so `VelocityAlertState` is not
+  `ModerationState`: "approved" would read as a verdict on the reports rather
+  than on the warning about them. It is open to every role that may read the
+  queue, because a verifier noticing a run and saying so is the thing the
+  alert exists for.
+* **`D-105` — the alert cannot pause a municipality.** The kill switch is the
+  escalation and stays a separate act with a reason and a confirmation behind
+  it. A jump is not proof of a campaign; a burst water main looks identical
+  from here.
+
+### Not done
+
+Nobody is emailed. The alert reaches a moderator when they open the queue,
+which is what the task asked for, but a municipality nobody opens for a day is
+told nothing for a day. Out-of-band notification waits on the rota being real
+(`HW-E14-F03-T02`) and is `HW-E14-F05-T02`.
+
+### Also
+
+* An index on `issues (ward_id, submitted_at)`. The detector asks one question
+  per ward — how many reports between two times — and the existing ward index
+  is ordered for reading a ward's published reports, which would have made
+  this a scan of every report the ward ever had.
+
+---
+
 ## 2026-12-23 — Phase AG: a correction a moderator can actually settle
 
 `HW-E15-F02-T01`, brought forward from W17 because Phase AF needed it and

@@ -62,6 +62,32 @@ export type QueueRow = {
 
 export type QueueSummary = { open: number; overdue: number; awaiting_confirmation: number };
 
+/**
+ * One ward's report rate having jumped (`HW-E14-F05-T01`; docs/12 §16).
+ *
+ * The numbers travel rather than a sentence built from them: a moderator
+ * reading "11 reports from 9 senders against a baseline of about 1 an hour"
+ * can judge the alert itself, where "unusual activity" asks them to trust a
+ * threshold they cannot see. The screen writes the sentence.
+ *
+ * There is no reporter and no report here, and the row behind it holds
+ * neither — an alert is a statement about a window of time.
+ */
+export type VelocityAlert = {
+  id: string;
+  ward_number: number | null;
+  reports: number;
+  distinct_reporters: number;
+  baseline_per_hour: number;
+  multiple: number;
+  window_started_at: string | null;
+  window_ended_at: string | null;
+  state: 'open' | 'acknowledged' | 'dismissed';
+  note: string | null;
+  answered_at: string | null;
+  raised_at: string | null;
+};
+
 export type IssueSubject = {
   type: 'issue';
   public_id: string;
@@ -372,6 +398,22 @@ export function sendDecision(
     decision: payload.decision,
     ...(payload.proposes ? { proposes: payload.proposes } : {}),
     ...(payload.reason_code ? { reason_code: payload.reason_code } : {}),
+    ...(payload.note ? { note: payload.note } : {}),
+  });
+}
+
+/**
+ * Answer an alert: acknowledged ("I have looked, the reports are being dealt
+ * with") or dismissed ("this is normal for this ward"). Neither touches a
+ * report; the reports are judged in the queue, one at a time, as ever.
+ */
+export function answerAlert(
+  tenantKey: string,
+  alertId: string,
+  payload: { state: 'acknowledged' | 'dismissed'; note?: string | null },
+): Promise<FortifyResponse> {
+  return fortifyRequest('PUT', `${base(tenantKey)}/moderation/alerts/${alertId}`, {
+    state: payload.state,
     ...(payload.note ? { note: payload.note } : {}),
   });
 }
