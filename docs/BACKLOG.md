@@ -940,7 +940,7 @@ Task hours use due dates; feature hours (v0.3+) are spread evenly over their pla
 
 - **`HW-E14-F04` Holiday moderation rota & SLA alerts** — 4 h · weeks: W13 · reqs: NFR-OBS-03
 - **`HW-E14-F05` Per-ward report velocity alert** — 3 h · weeks: W13 · reqs: FR-MOD-06
-  - [ ] `HW-E14-F05-T01` Alert moderators when one ward's report rate jumps — 3 h · nova
+  - [x] `HW-E14-F05-T01` Alert moderators when one ward's report rate jumps — 3 h · nova
     - AC: The brigading control in `12` §16, raised as a finding by the v0.2
       security review (`15` §3, severity medium) and unbuilt at v0.2: nothing
       watches report velocity, so a coordinated run of reports against one
@@ -951,14 +951,77 @@ Task hours use due dates; feature hours (v0.3+) are spread evenly over their pla
     - AC: Surfaced in the moderation queue, not only by email: the rota
       (`HW-E14-F03-T02`) is who acts on it
     - AC: The per-tenant kill switch is the escalation, and is already built
+    - Done 23 Dec 2026, which closes `15` `F-05` and leaves no documented
+      control unbuilt at v0.2. `hw:moderation:velocity` runs hourly over a
+      six-hour window, measures each ward against its own fortnight's average
+      and counts distinct senders, so one person filing twenty times stays
+      the rate limits' business. Open alerts arrive with the queue's own
+      response rather than behind an endpoint of their own, so the banner and
+      the list cannot disagree
+    - Not done: notifying anybody out of band. The alert reaches a moderator
+      when they open the queue, which is what this task asked for, but a
+      municipality nobody opens for a day is told nothing for a day. Email
+      waits on the rota being real (`HW-E14-F03-T02`); raised as
+      `HW-E14-F05-T02`
+  - [ ] `HW-E14-F05-T02` Tell a moderator about an alert without waiting for them to look — 2 h · nova
+    - AC: An open alert reaches the rota out of band, once the rota exists
+      (`HW-E14-F03-T02`)
 
 #### `HW-E15` Corrections
 
 - **`HW-E15-F01` Corrections workflow** — 3 h · reqs: FR-COR-02
-  - [ ] `HW-E15-F01-T01` Corrections endpoint into moderation queue — 1.5 h · nova · due 2026-12-10
+  - [x] `HW-E15-F01-T01` Corrections endpoint into moderation queue — 1.5 h · nova · due 2026-12-10
     - AC: Turnstile + limits; encrypted contact; tracking code
-  - [ ] `HW-E15-F01-T02` Corrections form replacing mailto link — 1.5 h · fe · due 2026-12-11
+    - Done 23 Dec 2026. `POST /api/v1/corrections/{province}/{district}/{local_level}`,
+      the only write on the platform that takes no account. The subject is
+      resolved from the page URL by the server, never taken from the
+      submitter
+  - [x] `HW-E15-F01-T02` Corrections form replacing mailto link — 1.5 h · fe · due 2026-12-11
     - AC: Prefilled page URL; receipt with tracking code
+    - Done 23 Dec 2026. `/{locale}/corrections`, reached from the footer of
+      every page with that page in the query string. The municipality comes
+      from the page where its URL carries one and is chosen by the reader
+      where it does not (`D-094`)
+
+- **`HW-E15-F02` Correction notes & appeals** — 6 h · reqs: FR-COR-03, FR-ISS-15
+  - [x] `HW-E15-F02-T01` Deciding a correction: subject, queue tab, review screen — 2 h · nova · due 2026-12-23
+    - AC: A decision writes through to the correction; the queue tells a
+      correction from a report; the review screen shows one
+    - Done 23 Dec 2026, and brought forward from W17 because `F01` shipped
+      corrections into a queue that `SubjectState` refused to settle — every
+      decision on one answered 500. The deliberate loud failure caught it,
+      one release late
+  - [ ] `HW-E15-F02-T02` Telling a correction's sender what happened — 2 h · nova
+    - AC: A settled correction reaches the address its sender left, where
+      they left one
+    - Not built. `corrections.reporter_contact` is held encrypted for this
+      and is deliberately kept out of every staff response until it exists
+      (`D-098`): reading the queue is open to every role, and an address
+      shown to answer a question nothing can ask is an address spent for
+      nothing
+  - [ ] `HW-E15-F02-T03` Appeals against a rejected report — 2 h · nova
+    - AC: FR-ISS-15
+
+#### `HW-E15-F03` Refusals a citizen can read
+
+- **`HW-E15-F03` Refusals in the reader's language** — 3 h · weeks: W13 · reqs: NFR-I18N-01
+  - [x] `HW-E15-F03-T01` Every refusal carries a code the browser can translate — 3 h · nova
+    - AC: A refusal reaching a Nepali page is written in Nepali, not in the
+      API's English
+    - AC: One problem `type` that covers several cases carries a `reason`, so
+      a ward limit, an account limit and a connection limit stay three
+      different sentences
+    - Done 23 Dec 2026 (Phase AI, `D-106`–`D-108`), which closes the §7 debt
+      item. The API keeps its English `detail` and the browser writes the
+      sentence from `type`, `reason` and the numbers; the fallback for a
+      refusal with no copy is that English, which says more than "something
+      went wrong"
+  - [ ] `HW-E15-F03-T02` A validation error in the reader's language — 4 h · nova
+    - AC: Laravel's per-field messages ("The title must be at least 10
+      characters") reach a Nepali form in Nepali
+    - Not built. A 422 has no problem type to key on, so this needs either
+      the validator translated or a code per rule — its own piece of work,
+      not a corner of `T01`
 
 #### `HW-E16` Maps
 

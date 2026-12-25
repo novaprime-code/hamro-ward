@@ -271,7 +271,7 @@ final class RecordModerationDecision
             $item->state = $state;
             $item->save();
 
-            $this->subjectState->apply($item, $state);
+            $this->subjectState->apply($item, $state, $note);
 
             /*
              * Central hears about settled items only. A proposal is internal

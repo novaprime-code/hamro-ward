@@ -2,6 +2,279 @@
 
 Project documentation and architecture changes. Newest first.
 
+## 2026-12-23 — Phase AI: a refusal in the language it is read in
+
+The platform's premise is that Nepali comes first. Its refusals were in
+English: a citizen who hit the daily limit on an otherwise Nepali report form
+read "You have sent 3 reports about this ward today, which is the limit."
+
+Every problem document writes its `detail` in English — RFC 9457 asks for a
+human-readable sentence, and the logs and non-browser clients are better for
+having one. The screens then showed that sentence, because it was the only
+thing they had. A sentence cannot be translated in the browser; a code and its
+numbers can.
+
+**Decision numbers start at `D-106`.**
+
+### Changed
+
+* **The rate limits carry `reason` and `limit`** alongside `retry_after`, so
+  the four of them stay four. A ward limit is about this ward, an account
+  limit about this person, and a connection limit about neither — "the person
+  at this screen may not be the person who spent it" is the case those limits
+  exist for, and a sentence that accused them of it would be worse than the
+  English.
+* **`lib/refusals.ts`** turns a problem document into a copy key and writes the
+  sentence from it, checking every member rather than trusting the shape: a
+  `limit` arriving as a string must not reach a template as "NaN".
+* **Both copy helpers carry `refusal.*`** under full names, as `accountCopy`
+  already did for `issue.*`. A refusal lands on the report flow and the
+  corrections form alike, and the sentence for "you have reached today's limit"
+  should not exist twice in both languages with one copy going stale.
+* **Ten screens** now write their own sentence instead of printing the API's:
+  the report flow, the corrections form, and the eight account screens.
+
+### Decisions
+
+* **`D-106` — the API keeps its English, and the browser writes the sentence.**
+  The alternative is a `Accept-Language` on every request and a translated
+  `detail`, which puts the catalogue in two places and gives a non-browser
+  client a sentence it did not ask for. The code and its numbers travel; the
+  screen that knows the reader's language writes the words.
+* **`D-107` — the English `detail` stays as the fallback.** A refusal this
+  build has no key for — a newer API, or one of the refusals not yet swept
+  into the pattern — shows the API's English. A sentence that says what
+  happened beats a translated one that says "something went wrong".
+* **`D-108` — a refusal's numbers go through `formatNumber` too.** "करिब 30
+  मिनेट" is the same inconsistency as the English sentence, only smaller.
+
+### Not done
+
+Laravel's validator. A 422's per-field messages are the framework's own and
+have no problem type to key on; a Nepali form still shows them in English.
+Fixing it means translating the validator or giving each rule a code, and it is
+its own piece of work (docs/14 §7).
+
+---
+
+## 2026-12-23 — Phase AH: somebody is watching the report rate
+
+`HW-E14-F05-T01`, which closes the v0.2 security review's last open finding
+(`15` `F-05`, medium) and leaves no documented control unbuilt at v0.2.
+
+**Decision numbers start at `D-101`.**
+
+docs/12 §16 has answered mass political brigading with "per-ward report
+velocity alert to moderators" since it was written. Nothing watched report
+velocity, so a coordinated run of reports against one ward arrived in the
+moderation queue as ordinary volume and the first person to notice was
+whoever was on the rota.
+
+### Added
+
+* **`hw:moderation:velocity`**, hourly, over a six-hour window. Per ward: how
+  many reports arrived, from how many distinct senders, against that ward's
+  own average over the preceding fortnight.
+* **`report_velocity_alerts`**, a tenant table. A row is a statement about a
+  window of time — it names no reporter and no report, so it can be kept long
+  after the reporter links of the reports that caused it are let go
+  (docs/12 §15).
+* **A banner above the queue**, carrying the numbers rather than a verdict,
+  with two answers: "I am dealing with this" and "normal for this ward".
+* **`PUT …/moderation/alerts/{alert}`** to record that answer. Reading needs
+  no endpoint: the open alerts ride along in the queue's own `meta`.
+
+### Decisions
+
+* **`D-101` — the threshold is relative, with absolute floors beneath it.** A
+  ward of 400 households and one of 9,000 do not share a number of reports
+  that means anything, so each ward is measured against itself. But a ward
+  whose baseline is a report a fortnight is at fifty times its average on its
+  second report of the day, and waking the rota for that is how the rota
+  learns to ignore the alert — so six reports and four distinct senders are
+  the floors, and the multiple is only consulted above them.
+* **`D-102` — distinct senders, not reports.** Twenty reports from one person
+  is the rate limiter's business and it already has it. Twenty reports from
+  twenty people against one ward is what §16 is about, and counting senders
+  is the only part of this that tells the two apart.
+* **`D-103` — the window being judged is excluded from the baseline it is
+  judged against.** A window counted into its own average dilutes exactly the
+  signal it is being compared against, and the busier the burst the more it
+  hides itself.
+* **`D-104` — answering an alert is not a moderation decision.** Nothing is
+  published or refused by it, so `VelocityAlertState` is not
+  `ModerationState`: "approved" would read as a verdict on the reports rather
+  than on the warning about them. It is open to every role that may read the
+  queue, because a verifier noticing a run and saying so is the thing the
+  alert exists for.
+* **`D-105` — the alert cannot pause a municipality.** The kill switch is the
+  escalation and stays a separate act with a reason and a confirmation behind
+  it. A jump is not proof of a campaign; a burst water main looks identical
+  from here.
+
+### Not done
+
+Nobody is emailed. The alert reaches a moderator when they open the queue,
+which is what the task asked for, but a municipality nobody opens for a day is
+told nothing for a day. Out-of-band notification waits on the rota being real
+(`HW-E14-F03-T02`) and is `HW-E14-F05-T02`.
+
+### Also
+
+* An index on `issues (ward_id, submitted_at)`. The detector asks one question
+  per ward — how many reports between two times — and the existing ward index
+  is ordered for reading a ward's published reports, which would have made
+  this a scan of every report the ward ever had.
+
+---
+
+## 2026-12-23 — Phase AG: a correction a moderator can actually settle
+
+`HW-E15-F02-T01`, brought forward from W17 because Phase AF needed it and
+shipped without it.
+
+**Decision numbers start at `D-098`.**
+
+### The bug
+
+Phase AF queued corrections into the moderation queue. `SubjectState`, the
+half that writes a decision through to the thing it was about, implemented
+`issue` and threw on the other three subject types — deliberately, with a
+comment saying "add it to SubjectState before queueing one", so that whoever
+added a subject would be told here rather than find that decisions on it
+silently changed nothing.
+
+Nobody added it. Every decision on a correction raised
+`Moderation of correction is not implemented` and answered 500. The loud
+failure did exactly what it was written to do; it just did it in production
+rather than in review. The first test in `CorrectionModerationTest` is a
+moderator approving a correction end to end, and it fails with that same
+exception if the branch is removed.
+
+### Added
+
+* **`SubjectState::applyToCorrection`** — the decision writes `corrections.state`
+  and keeps the moderator's note in `resolution_note`. A correction has no
+  public page and no status timeline, so the row is the only record of what
+  was decided about it.
+* **The queue reads a correction**: a row's headline is the first eighty
+  characters of the message, cut on a word, counted in characters rather than
+  bytes — a Devanagari message cut at eighty bytes is twenty-six characters
+  and a broken one at that. The category column carries the page instead,
+  which is the one thing that tells two corrections apart at a glance.
+* **The review screen draws one**: the message, the page it is about, and the
+  record the server resolved from that page, the last two separately.
+* **A tabbed queue** — Everything, Reports, Corrections — with Everything
+  first and default.
+
+### Decisions
+
+* **`D-098` — a moderator is told whether a reply is possible, never how to
+  reply.** A signed-out reader may leave an address so somebody can ask what
+  they meant. Reading the queue is open to every role in a municipality, so
+  putting that address in the review body would hand it to the widest
+  audience in the system to answer a question nothing is yet built to ask.
+  The row keeps it encrypted; the API sends `has_contact` and `from_account`
+  and nothing else. The reply path is `HW-E15-F02-T02`.
+* **`D-099` — the moderator's note is copied to the correction, where the
+  audit event deliberately does not copy it.** The objection to copying it
+  into `audit_events` is that the table is append-only and a note in it would
+  outlive the deletion of the report it was about (NFR-PRV-03).
+  `corrections` is an ordinary table: deleting the correction takes the note
+  with it, which is the behaviour that objection was asking for. A blank note
+  on a later decision does not erase an earlier one — why a correction was
+  held is worth more than the blank that let it go.
+* **`D-100` — no tab for a queue nothing fills.** Flags and promise evidence
+  are in the enum because the queue has to be able to hold them. A tab for
+  them would always be empty, which teaches a moderator that empty means
+  nothing to do rather than nothing built.
+
+### Also
+
+* `sendCorrection` moved from the submission suite into `tests/Pest.php`,
+  beside `sendReport`: Pest helpers are plain global functions, so a second
+  suite could neither borrow it nor redeclare it.
+
+---
+
+## 2026-12-23 — Phase AF: a correction has somewhere to go
+
+`HW-E15-F01`, both halves. "Report an error" has been in the footer of every
+page since v0.1, and until now it was a mailto — or, when no address was
+configured, a link to the Sources page explaining that there was no address
+yet. Either way a correction ended up in an inbox that may or may not have
+been read. It now lands in a municipality's moderation queue with a due date
+on it (FR-COR-02, docs/05 §8.3).
+
+**Decision numbers start at `D-094`.**
+
+### Added
+
+* **`corrections`**, a tenant table, and
+  `POST /api/v1/corrections/{province}/{district}/{local_level}` — the only
+  write on this platform with no `auth:sanctum` in front of it. That is the
+  feature rather than an oversight: the reader who notices that a ward
+  office's phone number is wrong is usually the one who tried to ring it, and
+  a sign-in wall is how that correction never arrives. Turnstile and the
+  limits carry the weight an account would have carried, and no correction
+  reaches a reader without a moderator acting on it.
+* **The subject is resolved from the page URL by the server**, for the two
+  shapes whose record is in the municipality's own database — a report, from
+  its tracking code, and a ward, from its number. Never taken from the
+  submitter: a `subject_id` a stranger could choose would point a moderator
+  at an unrelated record. A code naming another municipality resolves to
+  nothing rather than to a lookup there, which docs/12 §4.4 forbids anyway.
+* **`/{locale}/corrections`**, reached from the footer of every page with that
+  page in the query string, and from the Sources page. The receipt is a
+  tracking code: there is nothing to look up with it, which is the point —
+  it is what a reader quotes in an email asking what happened about something
+  they cannot otherwise see.
+* **Its own rate limiter**, keyed by address. The uploads limiter keys by
+  account, which is the empty string for everybody who is not signed in: one
+  bucket shared by every signed-out reader in the country, and the first
+  person to send twenty corrections closes the form for all of them.
+
+### Decisions
+
+* **`D-094` — a correction belongs to a municipality, and the reader is asked
+  when the page does not say.** The moderation queue is per municipality
+  (FR-MOD-01), so a correction has to belong to one; there is no central
+  queue and inventing one for the five pages that belong to no municipality —
+  About, the privacy notice, Sources, search, the landing page — would be a
+  second moderation path for a handful of pages. Most pages say which
+  municipality in their own URL and the choice is already made. On the rest
+  the reader chooses, which is honest rather than convenient: a correction
+  about "the phone number on the Himal page" is Himal's to fix whichever page
+  the reader was on when they remembered to tell us.
+* **`D-095` — corrections are not stopped by the submission kill switch.**
+  That switch exists for a flood of reports about a ward (FR-ISS-10,
+  docs/12 §12.4). A municipality that has paused reports still wants to be
+  told its ward office phone number is wrong — and a reader who cannot report
+  is more likely to want to tell us something is broken, not less.
+* **`D-096` — the contact field is shown to everybody and dropped by the API
+  for anybody signed in.** docs/05 §8.3 keeps a contact only for signed-out
+  requests, because central can already reach an account holder and a second
+  copy of their address in a municipality's database is a contact detail held
+  for nothing. Enforcing that in the action rather than in the form means
+  the form does not have to ask the server who the reader is before it can
+  decide what to draw, and the rule lives in the one place that writes rows.
+* **`D-097` — no outbox event.** Central does not index corrections: there is
+  no "my corrections" screen and nothing public is built from them, so an
+  event central would only file away is an event worth not writing.
+
+### Also
+
+* The Sources page keeps the operator's address, for what it was always the
+  right route for: anything that is not a correction to a record. The
+  "there is no corrections address yet" notice is gone — a correction reaches
+  a queue whether or not the operator has an address.
+* The accessibility gate grows to nineteen pages: both shapes of the form, with
+  the municipality known and with it being chosen. They are different forms to
+  a screen reader, so one passing says nothing about the other.
+* `FR-COR-01` and `FR-COR-02` are marked built in `03`.
+
+---
+
 ## 2026-12-23 — Phase AE: the v0.2 security review
 
 `HW-E01-F06-T01`. The two checklists this release is measured against —

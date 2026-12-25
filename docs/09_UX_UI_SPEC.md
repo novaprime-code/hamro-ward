@@ -497,10 +497,16 @@ status emails.
 **Submissions paused state:** the gatehouse again — "New reports are paused for
 now. Existing reports are still visible." No form is shown.
 
-**Errors are specific**, and the ones from the API are shown in its own words
-rather than replaced with a generic sentence: "You have sent 3 reports about
-this ward today, which is the limit. You can send another in about 8 hours."
-Those sentences are still **English on a Nepali page**; see §8.
+**Errors are specific** rather than replaced with a generic sentence: "आज यस
+वडाबारे तपाईंले ३ वटा उजुरी पठाइसक्नुभयो, जुन सीमा हो। करिब ८ घण्टामा अर्को
+पठाउन सक्नुहुन्छ।" The API sends a code (`reason`) and the numbers, and the
+screen writes the sentence in the language of the page (`D-106`), with the
+numbers in the page's own script (`D-108`). A refusal this build has no copy
+for falls back to the API's English, which says more than "something went
+wrong" would (`D-107`).
+
+Laravel's per-field validation messages are still English on a Nepali page; see
+§8 and docs/14 §7.
 
 Photographs are accepted in step 3 (up to three, downscaled in the browser, and
 uploaded as chosen). The public issue page shows them only after approval;
@@ -549,7 +555,37 @@ has reported is as identifying as a list of where they live.
 * **An unknown tracking code answers 200 and `noindex`** (`D-057`), not 404: a
   404 would tell a guesser that a code they tried is not in use, and the page
   is not something search engines should hold either way.
-* **Not built:** photographs, the map (v0.3), and Report an error / Flag (v0.3).
+* **Not built:** the map (v0.3) and Flag (v0.3). Photographs and Report an
+  error are built.
+
+### 5.8 Report an error (v0.3, built early)
+
+The footer of every page carries it, as it has since v0.1 — but it was a
+mailto until now, and is a form at `/{locale}/corrections`.
+
+* **The page being corrected travels in `?page=`**, put there by the footer
+  link, which is a client component because a layout in the app router is not
+  told its own pathname. The form shows the path, and the API resolves the
+  record from it.
+* **No account, and no sign-in prompt.** The reader who notices a wrong phone
+  number is usually the one who rang it, and a wall is how that correction
+  never arrives. Turnstile and the limits do the work instead.
+* **Which municipality.** Four URL shapes carry one — `palika`, `ward`,
+  `person`, `source` — and on those the question is not asked. On the rest,
+  including a report page, whose code only the API can resolve, the reader
+  chooses from a list (`D-094`). The chooser is a native `select`: it is the
+  one control here that must work before any JavaScript settles, and it is
+  the one a phone already knows how to open.
+* **Fields:** the message (required, 2,000 characters, counted as a reader
+  counts them and not as bytes, with the count in an `aria-live` region); a
+  source URL, optional, which moves a correction up the queue; a contact,
+  optional, shown to everybody and dropped by the API for anybody signed in
+  (`D-096`).
+* **The receipt is a tracking code**, and there is nothing to look up with
+  it — which is the point: a correction is not a public record, so the code
+  is what a reader quotes in an email asking what happened.
+* Not indexed, and never prerendered (`D-076`): the page it is about is in
+  the query string.
 
 ## 6. Staff screens (v0.2)
 
@@ -584,8 +620,38 @@ documents still disagree in principle, and that is a **privacy decision for
 the owner**, not something to settle by whichever document a future screen is
 built from. Until it is settled, the code is what ships: no reporter.
 
-**Not built:** the Corrections and Flags tabs on the queue — only issues exist
-so far.
+**The brigading banner** sits above everything on the queue
+(`HW-E14-F05-T01`, FR-MOD-06, docs/12 §16), because it is the one thing on the
+screen nobody came looking for. It carries the numbers — "11 reports from 9
+different senders in the last 6 hours, about 7.3× this ward's own recent
+average of 0.15 an hour" — and leaves the conclusion open, because a jump is
+not proof of a campaign and a burst water main looks identical from here. Two
+answers: "I am dealing with this" and "Normal for this ward". Neither decides
+anything about a report; the reports are in the list below and are judged one
+at a time as ever. The escalation, if it is a campaign, is the municipality's
+kill switch in Settings, and deliberately not a button here (`D-105`).
+
+**The queue is tabbed** — Everything, Reports, Corrections (`HW-E15-F02-T01`);
+tabs to look at, a group of `aria-pressed` buttons to a screen reader, because
+a real tab promises a panel it controls and these control a filter over the
+same list.
+"Everything" is first and is the default, because a municipality is two people
+and a queue each is how one of them goes unread; the tabs are for working one
+kind at a time, not for dividing the work up. There is no tab for flags or
+promise evidence: nothing creates either yet, and a tab that is always empty
+teaches a moderator that empty means nothing to do rather than nothing built.
+
+**A correction on the review screen** shows the message, the page it is about
+and the record the server resolved from that page — the last two separately,
+because a correction whose page named no record is one to read more carefully
+rather than less. A suggested source is a link, with `nofollow` and
+`noreferrer` so clicking it neither endorses the destination nor tells it
+which municipality's queue sent the visit. What it never shows is the
+sender: not the account, not the fingerprint, and not the contact they may
+have left — only whether a reply would be possible at all, which is what a
+moderator weighing an unclear correction actually needs (`D-098`).
+
+**Not built:** the Flags tab — nothing creates a flag yet.
 
 ## 7. Component inventory
 

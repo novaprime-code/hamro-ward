@@ -339,6 +339,47 @@ municipality daily and nulls the links whose date has passed, leaving the
 report itself alone. Central's copy of those reports goes with them through
 the outbox, which already treats a report with no reporter as a delete.
 
+**Corrections** (Phase AF) — `POST /api/v1/corrections/{province}/{district}/{local_level}`,
+and `/{locale}/corrections` in front of it, reached from the footer of every
+page with that page in the query string. It is the only write on the platform
+with no `auth:sanctum` in front of it: Turnstile, a per-hour limit by address
+and per-fingerprint and per-user caps in the central cache carry the weight an
+account would have carried, and nothing a submitter sends reaches a reader
+without a moderator acting on it. The record a correction is about is resolved
+from the page URL **by the server** — a report from its tracking code, a ward
+from its number, nothing at all for the pages that are neither — never taken
+from the submitter, who could otherwise point a moderator at an unrelated
+record. The receipt is a tracking code with nothing to look up behind it,
+which is the point: it is what a reader quotes when they ask what happened.
+The municipality comes from the page where its URL carries one, and from the
+reader where it does not (`D-094`).
+
+A moderator settles one from the same queue as a report, on its own tab
+(Phase AG, `HW-E15-F02-T01`). That half was a release late: `F01` queued
+corrections into a queue whose `SubjectState` threw on them, so every
+decision answered 500 until Phase AG. The review screen shows the message,
+the page and the record the server resolved from it, and says whether a reply
+would be possible without showing the address that would make it (`D-098`).
+Replying is not built (`HW-E15-F02-T02`).
+
+**Refusals in the reader's language** (Phase AI) — every problem document
+carries `type`, and the rate limits now carry `reason`, `limit` and
+`retry_after` besides, so the browser writes the sentence from a code instead
+of showing the API's English. `lib/refusals.ts` turns a problem document into a
+key, both copy helpers carry the shared `refusal.*` strings, and the numbers go
+through `formatNumber`, so a Nepali reader gets "करिब ३० मिनेट" rather than
+"about 30 minutes" or "करिब 30 मिनेट". The English `detail` remains the
+fallback for a refusal a build has no key for. Not covered: Laravel's
+validator; see §7.
+
+**The brigading watch** (Phase AH) — `hw:moderation:velocity`, hourly over a
+six-hour window, measures each ward against its own fortnight's average and
+counts distinct senders, so one person filing twenty times stays the rate
+limits' business and twenty people filing once is what raises an alert. Open
+alerts arrive with the queue's own response, so the banner above the list and
+the list itself cannot disagree. This closes `15` `F-05` and leaves no control
+that `12` §16 documents unbuilt. Nobody is emailed: see §5.
+
 ---
 
 ## 4. The demonstration data
@@ -380,9 +421,10 @@ reporter links (`HW-E30-F03-T04`, the prose that is all that remains of
 (`HW-E13-F03`), promises, the election module, the AI assistant, Cloudflare
 cache purge alongside revalidation, and a command to publish a place. Also: no
 real geography import has been run — the importer exists, the data does not.
-And the per-ward report velocity alert (`HW-E14-F05-T01`), which the v0.2
-security review raised as the one control `12` §16 documents and nothing
-implements.
+Out-of-band notification of a velocity alert (`HW-E14-F05-T02`): the alert
+itself is built, but it reaches a moderator only when they open the queue, so
+a municipality nobody opens for a day is told nothing for a day. That waits on
+the rota being real (`HW-E14-F03-T02`).
 
 ---
 
@@ -424,13 +466,13 @@ implements.
   staff session, are unchecked. Reaching them needs the API in the web job or a
   stub of it, and `09` §9.1 says so in place so nobody reads the green tick as
   "the site is accessible".
-* **An API refusal reaches a Nepali page in English.** Every problem document
-  writes its `detail` in English, and the screens show it: a citizen over the
-  daily report limit reads "You have sent 3 reports about this ward today" on
-  an otherwise Nepali form. The scope refusals added in Phase Y are translated
-  in the browser from their `reason` code, which is the pattern to follow, but
-  the older refusals are not. Fixing it properly means every problem document
-  carrying a code the client can translate.
+* **Laravel's validator still answers in English.** A 422's per-field messages
+  ("The title must be at least 10 characters") are the framework's own, and a
+  Nepali form shows them as they come. The refusals proper were fixed in Phase
+  AI — every problem document now carries a code and its numbers, and the
+  browser writes the sentence (`D-106`) — but a validation error has no problem
+  type to key on. Fixing it means either translating the validator or giving
+  each rule a code, and it is a piece of work in its own right.
 * **`SeedDemoData` does not recover a tenant stuck in `maintenance`** with no
   database; the row has to be deleted by hand before a re-seed.
 * **Provisioner credentials sit on the `app` container**, which both serves
@@ -458,15 +500,28 @@ The report flow now runs end to end, including photographs that stay
 unreachable until approval. `09_UX_UI_SPEC.md` describes the screens as built,
 and CI has its first accessibility gate.
 
+`HW-E15-F01`, corrections, **is done**, both halves. "Report an error" has
+been in the footer of every page since v0.1 and until now it was a mailto.
+It is a form at `/{locale}/corrections` now, and a correction lands in a
+municipality's moderation queue with a due date on it rather than in an
+inbox. The endpoint is the only write on the platform that takes no account,
+which is the feature rather than an oversight: the person who notices that a
+ward office's phone number is wrong is usually the one who tried to ring it.
+Turnstile and the per-fingerprint limits carry the weight an account would
+have carried.
+
 `HW-E01-F06-T01`, the v0.2 security review, **is done**: `06` §19.2 and
 `12` §16 walked row by row, with the result in
 `15_SECURITY_REVIEW_V0_2.md`. Four of the rows described controls that were
 not there and are now built — a Content-Security-Policy on the public host,
 a test that every staff route is authorized, a request id on every audit
-event, and a Dependabot configuration. One, the per-ward report velocity
-alert that `12` §16 answers brigading with, is a feature rather than a
-review fix and is ticketed as `HW-E14-F05-T01` at medium severity; it is the
-one documented control still unbuilt at v0.2, and Gate B decides on it.
+event, and a Dependabot configuration. The fifth, the per-ward report velocity
+alert that `12` §16 answers brigading with, was a feature rather than a review
+fix and was ticketed as `HW-E14-F05-T01` at medium severity for Gate B to
+decide on. It was built on 23 December instead (Phase AH), so **no control
+that `06` §19.2 or `12` §16 documents is unbuilt at v0.2** — with one limit
+Gate B should still see: the alert reaches a moderator only when they open
+the queue.
 
 That makes **`HW-E01-F06-T02` the next piece of work**: QA of the report flow
 on real devices, and the Gate B go/no-go. It needs hands on phones rather
@@ -545,7 +600,22 @@ from submission · `D-089` the reporter-link purge is its own command, not a
 second job inside the account purge · `D-090` `reporter_relationship` stays
 when the link goes · `D-091` the public CSP uses `'unsafe-inline'` for
 scripts, not a nonce · `D-092` an inbound `X-Request-Id` is ignored ·
-`D-093` the staff authorization test asserts refusals, not policy objects.
+`D-093` the staff authorization test asserts refusals, not policy objects ·
+`D-094` a correction belongs to a municipality, and the reader is asked when
+the page does not say · `D-095` corrections are not stopped by the submission
+kill switch · `D-096` the contact field is shown to everybody and dropped by
+the API for anybody signed in · `D-097` corrections write no outbox event · `D-098` a moderator is told
+whether a reply to a correction is possible, never how to reply ·
+`D-099` the deciding moderator's note is copied to the correction, where the
+audit event deliberately does not copy it · `D-100` no queue tab for a
+subject nothing creates yet · `D-101` the velocity threshold is relative with
+absolute floors beneath it · `D-102` distinct senders, not reports ·
+`D-103` the window judged is excluded from its own baseline ·
+`D-104` answering an alert is not a moderation decision ·
+`D-105` an alert cannot pause a municipality ·
+`D-106` a refusal carries a code and its numbers, and the browser writes the
+sentence · `D-107` the API's English stays as the fallback ·
+`D-108` a refusal's numbers go through formatNumber too.
 
 Full text and reasoning in `DECISIONS.md` up to `D-016`; from `D-017` on, under
 "Decided" in `CHANGELOG.md`.

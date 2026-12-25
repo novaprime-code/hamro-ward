@@ -122,6 +122,10 @@ const TENANT_MEMBERSHIP_ROUTES = [
     'api.v1.staff.audit.index',
     'api.v1.staff.issues.status',
     'api.v1.staff.media.show',
+    // Answering a brigading alert is open to every role that may read the
+    // queue (HW-E14-F05-T01): nothing is published or refused by it, and a
+    // verifier saying "yes, I have seen this" is the thing it exists for.
+    'api.v1.staff.moderation.alerts.update',
     'api.v1.staff.moderation.assignment.release',
     'api.v1.staff.moderation.assignment.take',
     'api.v1.staff.moderation.decisions.store',

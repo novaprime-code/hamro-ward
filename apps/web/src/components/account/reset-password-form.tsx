@@ -17,6 +17,7 @@ import {
   resetCredentials,
   waitMessage,
 } from '@/lib/account-auth';
+import { refusalSentence } from '@/lib/refusals';
 
 /**
  * Set a new password from a mailed link (HW-E30-F01-T03; docs/09 §5.6).
@@ -66,7 +67,7 @@ export function ResetPasswordForm({ copy, locale }: { copy: Copy; locale: Locale
           // would read as "your address is wrong" — it is the link that is.
           setError(copy['reset.badToken']);
         } else {
-          setError(outcome.message);
+          setError(refusalSentence(outcome.refusal, copy, locale));
         }
       } catch {
         setError(copy.offline);

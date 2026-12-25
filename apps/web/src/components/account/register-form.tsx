@@ -13,6 +13,7 @@ import { Input } from '@/components/ui/input';
 import { LOCALES } from '@/i18n/config';
 import type { Locale } from '@/i18n/config';
 import { ensureCsrfCookie, fortifyRequest, interpret, waitMessage } from '@/lib/account-auth';
+import { refusalSentence } from '@/lib/refusals';
 
 const LANGUAGE_NAMES: Record<Locale, string> = { ne: 'नेपाली', en: 'English' };
 
@@ -68,11 +69,11 @@ export function RegisterForm({
           setSent(true);
         } else if (outcome.kind === 'invalid') {
           setErrors(outcome.errors);
-          setError(outcome.message);
+          setError(refusalSentence(outcome.refusal, copy, locale));
         } else if (outcome.kind === 'throttled') {
           setError(waitMessage(outcome.retryAfterSeconds, copy.wait));
         } else {
-          setError(outcome.message);
+          setError(refusalSentence(outcome.refusal, copy, locale));
         }
       } catch {
         setError(copy.offline);

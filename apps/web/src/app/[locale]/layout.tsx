@@ -6,7 +6,6 @@ import { SiteHeader } from '@/components/layout/site-header';
 import { isLocale } from '@/i18n/config';
 import { getMessages, translator } from '@/i18n/messages';
 import { fontVariables } from '@/lib/fonts';
-import { operator } from '@/lib/operator';
 import { siteUrl } from '@/lib/site';
 import { resolveTheme } from '@/lib/theme';
 
@@ -132,25 +131,21 @@ export default async function LocaleLayout({
             { href: `/${locale}/sources`, label: t('footer.sources') },
             { href: `/${locale}/privacy`, label: t('footer.privacy') },
           ]}
-          corrections={corrections(locale, t('footer.reportError'))}
+          corrections={{ locale, label: t('footer.reportError') }}
         />
       </body>
     </html>
   );
 }
 
-/**
- * Where "report an error" goes.
+/*
+ * "Report an error" used to be worked out here: a mailto when the operator
+ * had an address, and the Sources page until then. Both are gone with
+ * HW-E15-F01-T02 — the link now goes to a form, and the form needs the path
+ * of the page the reader is on, which a layout is not told. SiteFooter
+ * renders CorrectionsLink, which reads it.
  *
- * A mailto once the operator has an address, and the Sources page until then —
- * which explains what a correction needs to be useful and says plainly that
- * there is no address yet. Both are better than a link that silently does
- * nothing (D-003 G1).
+ * The operator's address has not stopped mattering: the Sources page still
+ * publishes it for anything that is not a correction to a record, which is
+ * what it was always the right route for.
  */
-function corrections(locale: string, label: string): { href: string; label: string; external: boolean } {
-  const email = operator().correctionsEmail;
-
-  return email === null
-    ? { href: `/${locale}/sources#corrections-heading`, label, external: false }
-    : { href: `mailto:${email}`, label, external: true };
-}

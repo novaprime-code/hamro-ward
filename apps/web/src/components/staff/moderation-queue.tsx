@@ -10,13 +10,16 @@ import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { Skeleton } from '@/components/ui/skeleton';
 import {
+  answerAlert,
   fetchQueue,
   type ModerationState,
+  type Queue,
   type QueueFilters,
   type QueueRow,
   type QueueSummary,
   refusalMessage,
   stateLabel,
+  type VelocityAlert,
   waitingLabel,
 } from '@/lib/moderation';
 
@@ -35,10 +38,30 @@ import {
 
 const OPEN_STATES: ModerationState[] = ['pending', 'needs_review', 'flagged'];
 
+/**
+ * What a row says when its subject could not be read — a subject this
+ * deployment does not know, or one deleted between the page and the render.
+ * The row still appears and still says what kind of thing it is.
+ */
+const SUBJECT_WORDS: Record<string, string> = {
+  issue: 'Reported issue',
+  correction: 'Correction',
+  content_flag: 'Flagged content',
+  promise_evidence: 'Promise evidence',
+};
+
 type Load =
   | { name: 'loading' }
   | { name: 'error'; message: string }
-  | { name: 'ready'; rows: QueueRow[]; summary: QueueSummary; page: number; perPage: number; total: number };
+  | {
+      name: 'ready';
+      rows: QueueRow[];
+      summary: QueueSummary;
+      alerts: VelocityAlert[];
+      page: number;
+      perPage: number;
+      total: number;
+    };
 
 export function ModerationQueue({ tenantKey }: { tenantKey: string }) {
   return (
@@ -66,13 +89,20 @@ function QueueBody({ tenantKey }: { tenantKey: string }) {
 
       const body = response.body as {
         data: QueueRow[];
-        meta: { page: number; per_page: number; total: number; summary: QueueSummary };
+        meta: {
+          page: number;
+          per_page: number;
+          total: number;
+          summary: QueueSummary;
+          velocity_alerts?: VelocityAlert[];
+        };
       };
 
       setLoad({
         name: 'ready',
         rows: body.data,
         summary: body.meta.summary,
+        alerts: body.meta.velocity_alerts ?? [],
         page: body.meta.page,
         perPage: body.meta.per_page,
         total: body.meta.total,
@@ -90,6 +120,12 @@ function QueueBody({ tenantKey }: { tenantKey: string }) {
 
   return (
     <div className="space-y-5">
+      {load.name === 'ready' && load.alerts.length > 0 ? (
+        <Alerts alerts={load.alerts} tenantKey={tenantKey} onAnswered={() => void reload(filters)} />
+      ) : null}
+
+      <Queues queue={filters.queue} onChange={(queue) => apply({ queue })} />
+
       {load.name === 'ready' ? <Summary summary={load.summary} /> : null}
 
       <Filters filters={filters} onChange={apply} />
@@ -132,6 +168,163 @@ function QueueBody({ tenantKey }: { tenantKey: string }) {
           </>
         )
       ) : null}
+    </div>
+  );
+}
+
+/**
+ * The brigading alerts, above everything (`HW-E14-F05-T01`; FR-MOD-06,
+ * docs/12 §16).
+ *
+ * Above the tabs and above the figures, because this is the one thing on the
+ * screen that nobody came looking for. A moderator opens the queue to work
+ * through reports; "ward 4 has taken eleven reports from nine senders in six
+ * hours" is the thing they would not have thought to ask.
+ *
+ * It says what happened in numbers and leaves the conclusion open. A jump is
+ * not proof of a campaign — a burst water main looks identical from here —
+ * so the two answers are "I have looked at this" and "this is normal for
+ * this ward", and neither of them decides anything about a report. The
+ * reports are in the list below, to be judged one at a time as ever.
+ *
+ * The escalation, if it is a campaign, is the municipality's kill switch in
+ * Settings. Deliberately not a button here: pausing a municipality's
+ * submissions is an act with a reason and a confirmation behind it.
+ */
+function Alerts({
+  alerts,
+  tenantKey,
+  onAnswered,
+}: {
+  alerts: VelocityAlert[];
+  tenantKey: string;
+  onAnswered: () => void;
+}) {
+  const [busy, setBusy] = useState<string | null>(null);
+
+  function answer(alert: VelocityAlert, state: 'acknowledged' | 'dismissed') {
+    setBusy(alert.id);
+
+    void (async () => {
+      const response = await answerAlert(tenantKey, alert.id, { state });
+
+      setBusy(null);
+
+      // Either way the list is reloaded: an answered alert leaves the banner,
+      // and a refusal is shown by the queue's own error path rather than
+      // guessed at here.
+      if (response.status === 200) {
+        onAnswered();
+      }
+    })();
+  }
+
+  return (
+    <div className="space-y-2">
+      {alerts.map((alert) => (
+        <Alert key={alert.id} variant="destructive">
+          <AlertTitle>
+            {alert.ward_number === null ? 'A ward' : `Ward ${alert.ward_number}`} is taking reports much faster than
+            usual
+          </AlertTitle>
+          <AlertDescription className="space-y-2">
+            <p>
+              {alert.reports} reports from {alert.distinct_reporters} different senders in the last{' '}
+              {windowHours(alert)} hours — about {alert.multiple.toFixed(1)}× this ward&rsquo;s own recent average of{' '}
+              {alert.baseline_per_hour.toFixed(2)} an hour.
+            </p>
+            <p>
+              This may be a coordinated run of reports, or it may be one real problem that many neighbours noticed.
+              Read them below before deciding. To pause this municipality&rsquo;s submissions entirely, use the kill
+              switch in Settings.
+            </p>
+            <div className="flex flex-wrap gap-2">
+              <Button
+                type="button"
+                variant="outline"
+                disabled={busy === alert.id}
+                onClick={() => answer(alert, 'acknowledged')}
+              >
+                I am dealing with this
+              </Button>
+              <Button
+                type="button"
+                variant="outline"
+                disabled={busy === alert.id}
+                onClick={() => answer(alert, 'dismissed')}
+              >
+                Normal for this ward
+              </Button>
+            </div>
+          </AlertDescription>
+        </Alert>
+      ))}
+    </div>
+  );
+}
+
+/** How long the window an alert measured actually was, in whole hours. */
+function windowHours(alert: VelocityAlert): number {
+  if (alert.window_started_at === null || alert.window_ended_at === null) {
+    return 0;
+  }
+
+  const ms = new Date(alert.window_ended_at).getTime() - new Date(alert.window_started_at).getTime();
+
+  return Math.max(1, Math.round(ms / 3_600_000));
+}
+
+/**
+ * The queues, as tabs (09 §6; `HW-E15-F02-T01`).
+ *
+ * "Everything" is first and is the default, because a municipality is two
+ * people and a queue each is how one of them goes unread. The tabs are for
+ * working one kind at a time, not for splitting the work up.
+ *
+ * Flags and promise evidence are not offered: nothing creates either yet, so
+ * a tab for them would be a tab that is always empty — which teaches a
+ * moderator that empty means nothing to do rather than nothing built.
+ *
+ * Buttons rather than links: the queue is one client screen with filter
+ * state, and a tab that navigated would throw away the ward and state a
+ * moderator had set.
+ *
+ * `aria-pressed` on a group rather than `role="tab"` on a tablist, though
+ * these look like tabs. A tab promises a `tabpanel` it controls and a roving
+ * tabindex to move between them; this list controls a filter, and the rows
+ * below are the same list either way. Claiming the role without the panel
+ * tells a screen-reader user to look for something that is not there — and
+ * the staff screens sit behind a sign-in, so the accessibility gate cannot
+ * catch that for us.
+ */
+function Queues({ queue, onChange }: { queue: Queue | undefined; onChange: (queue: Queue | undefined) => void }) {
+  const tabs: { label: string; value: Queue | undefined }[] = [
+    { label: 'Everything', value: undefined },
+    { label: 'Reports', value: 'issues' },
+    { label: 'Corrections', value: 'corrections' },
+  ];
+
+  return (
+    <div role="group" aria-label="Queue" className="flex flex-wrap gap-2">
+      {tabs.map((tab) => {
+        const current = tab.value === queue;
+
+        return (
+          <button
+            key={tab.label}
+            type="button"
+            aria-pressed={current}
+            onClick={() => onChange(tab.value)}
+            className={`rounded-control border px-3 py-1.5 text-sm ${
+              current
+                ? 'border-primary bg-primary text-primary-foreground font-medium'
+                : 'border-border bg-card text-foreground hover:border-primary/60'
+            }`}
+          >
+            {tab.label}
+          </button>
+        );
+      })}
     </div>
   );
 }
@@ -223,7 +416,7 @@ function Row({ row, tenantKey }: { row: QueueRow; tenantKey: string }) {
     <Card asChild className="space-y-1.5 p-3 hover:border-primary/60">
       <Link href={`/moderation/${tenantKey}/items/${row.id}`}>
         <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
-          <span className="font-medium">{row.title ?? (row.subject_type === 'issue' ? 'Reported issue' : row.subject_type)}</span>
+          <span className="font-medium">{row.title ?? SUBJECT_WORDS[row.subject_type] ?? row.subject_type}</span>
           <span className={`ml-auto text-sm ${row.overdue ? 'font-medium text-destructive' : 'text-muted-foreground'}`}>
             {row.overdue ? <AlertIcon /> : null}
             {waitingLabel(row)}

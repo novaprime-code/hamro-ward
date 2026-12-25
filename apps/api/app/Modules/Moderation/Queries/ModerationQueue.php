@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Modules\Moderation\Queries;
 
+use App\Modules\Corrections\Models\Correction;
 use App\Modules\Geography\Models\TenantAdminUnit;
 use App\Modules\Issues\Enums\ModerationState;
 use App\Modules\Issues\Models\Issue;
@@ -32,6 +33,9 @@ use Illuminate\Support\Collection;
 final class ModerationQueue
 {
     public const PAGE_SIZE = 25;
+
+    /** Characters of a correction's message that a queue row shows. */
+    private const HEADLINE_LENGTH = 80;
 
     /**
      * @param  array{
@@ -86,6 +90,26 @@ final class ModerationQueue
             ? []
             : Issue::query()->with('category')->whereIn('id', $issueIds)->get()->keyBy('id')->all();
 
+        $correctionIds = $items
+            ->filter(fn (ModerationItem $item): bool => $item->subject_type === ModerationSubject::Correction)
+            ->map(fn (ModerationItem $item): string => $item->subject_id)
+            ->values()
+            ->all();
+
+        /*
+         * Only the two columns a row shows. A correction's message runs to
+         * 2,000 characters and twenty-five of them is a megabyte of text to
+         * draw one line each from.
+         */
+        $corrections = $correctionIds === []
+            ? []
+            : Correction::query()
+                ->select(['id', 'message', 'page_url'])
+                ->whereIn('id', $correctionIds)
+                ->get()
+                ->keyBy('id')
+                ->all();
+
         $wardIds = $items
             ->map(fn (ModerationItem $item): ?string => $item->ward_id)
             ->filter()
@@ -101,18 +125,53 @@ final class ModerationQueue
 
         foreach ($items as $item) {
             $issue = $issues[$item->subject_id] ?? null;
+            $correction = $corrections[$item->subject_id] ?? null;
             $ward = $item->ward_id === null ? null : ($wards[$item->ward_id] ?? null);
 
             $previews[$item->id] = [
                 // A subject this deployment cannot read yet still gets a row,
                 // and the row says what it is rather than nothing at all.
-                'title' => $issue->title ?? $item->subject_type->value,
-                'category' => $issue->category->label_ne ?? $issue->category->label_en ?? $issue?->category_key,
+                'title' => $issue->title
+                    ?? ($correction === null ? null : self::headline($correction->message))
+                    ?? $item->subject_type->value,
+                /*
+                 * A correction has no category, so the column carries the
+                 * page it is about instead: that is the one thing that tells
+                 * two corrections apart at a glance, and the column is headed
+                 * by the subject type in any case.
+                 */
+                'category' => $issue->category->label_ne
+                    ?? $issue->category->label_en
+                    ?? $issue->category_key
+                    ?? $correction?->page_url,
                 'ward_number' => $ward?->getAttribute('ward_number'),
             ];
         }
 
         return $previews;
+    }
+
+    /**
+     * One line of a correction, for a queue row.
+     *
+     * Cut on a word where there is one to cut on, because a correction's
+     * first eighty characters are a sentence a moderator is reading, not a
+     * title somebody wrote to be truncated. Counted in characters rather
+     * than bytes: a Devanagari message cut at eighty bytes is twenty-six
+     * characters and a broken one at that.
+     */
+    private static function headline(string $message): string
+    {
+        $message = trim(preg_replace('/\s+/u', ' ', $message) ?? $message);
+
+        if (mb_strlen($message) <= self::HEADLINE_LENGTH) {
+            return $message;
+        }
+
+        $cut = mb_substr($message, 0, self::HEADLINE_LENGTH);
+        $space = mb_strrpos($cut, ' ');
+
+        return rtrim($space === false || $space < self::HEADLINE_LENGTH - 20 ? $cut : mb_substr($cut, 0, $space)).'…';
     }
 
     /**

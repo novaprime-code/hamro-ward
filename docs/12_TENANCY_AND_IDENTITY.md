@@ -419,7 +419,7 @@ This section updates `03` NFR-PRV and needs legal review under G5 (Individual Pr
 | Session confusion between citizen and staff | Host-only cookies with different names (`hw_staff_session`, `hw_session`); guard-per-host middleware; staff routes 404 on the public host |
 | Credential stuffing / fake accounts | Login throttles, Turnstile on register and forgot-password, verification required before reporting, per-user and per-IP limits, disposable-domain blocklist (optional) |
 | Account enumeration | Identical responses for register, forgot, and resend |
-| Mass political brigading (many accounts reporting one ward) | Relationship snapshot helps review; kill switch per tenant. **The velocity alert is not built** — the v0.2 security review (`15` `F-05`, medium) found nothing watching report rate, so a coordinated run arrives in the queue as ordinary volume; `HW-E14-F05-T01` |
+| Mass political brigading (many accounts reporting one ward) | Relationship snapshot helps review; kill switch per tenant; **per-ward velocity alert** (`HW-E14-F05-T01`) — `hw:moderation:velocity` measures each ward hourly against its own fortnight's average over a six-hour window and counts distinct senders, so one person filing twenty times is left to the rate limits and twenty people filing once is what raises the alert. It reaches moderators with the queue itself; it does not email anybody, so a municipality nobody opens is told nothing until somebody does |
 | Provisioner credential abuse | Provisioner role only used by CLI; not in the web container's environment |
 
 ---

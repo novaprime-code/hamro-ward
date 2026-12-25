@@ -41,3 +41,16 @@ Schedule::command('hw:accounts:purge')->dailyAt('03:17')->withoutOverlapping();
 | finds only the reports whose reporters asked for nothing.
 */
 Schedule::command('hw:accounts:purge-reporter-links')->dailyAt('03:47')->withoutOverlapping();
+
+/*
+|--------------------------------------------------------------------------
+| The brigading watch (HW-E14-F05-T01; FR-MOD-06, docs/12 §16)
+|--------------------------------------------------------------------------
+|
+| Hourly, against a six-hour window: often enough that a campaign is noticed
+| while it is still running, and not so often that the same jump is measured
+| a dozen times before anybody answers the first alert. An open alert
+| suppresses the next for its ward in any case, so the cost of running this
+| more often than alerts are answered is queries, not noise.
+*/
+Schedule::command('hw:moderation:velocity')->hourlyAt(23)->withoutOverlapping();

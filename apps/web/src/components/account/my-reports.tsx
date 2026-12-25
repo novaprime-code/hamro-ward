@@ -15,6 +15,7 @@ import { formatNumber } from '@/i18n/config';
 import type { Locale } from '@/i18n/config';
 import { interpret, waitMessage } from '@/lib/account-auth';
 import { relativeTime } from '@/lib/issues';
+import { refusalSentence } from '@/lib/refusals';
 import {
   groupByPlace,
   listMyReports,
@@ -69,13 +70,13 @@ export function MyReports({ copy, locale }: { copy: Copy; locale: Locale }) {
         } else if (outcome.kind === 'throttled') {
           setError(waitMessage(outcome.retryAfterSeconds, copy.wait));
         } else {
-          setError(outcome.message);
+          setError(refusalSentence(outcome.refusal, copy, locale));
         }
       } catch {
         setError(copy.offline);
       }
     },
-    [copy.offline, copy.wait],
+    [copy, locale],
   );
 
   useEffect(() => {

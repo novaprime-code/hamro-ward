@@ -61,7 +61,7 @@ worse than one that is honest, because it is read as assurance.
 | Session confusion between citizen and staff | Host-only cookies with different names; guard per host; staff routes 404 on the public host | **Holds.** `hw_staff_session` and `hw_session`, chosen by host before any session starts, and `EnsureAdminHost` 404s the staff API elsewhere before authentication can admit it exists. |
 | Credential stuffing / fake accounts | Login throttles, Turnstile on register and forgot-password, verification before reporting, per-user and per-IP limits | **Holds.** The disposable-domain blocklist `12` §16 marks optional is not built, which is what "optional" meant. |
 | Account enumeration | Identical responses for register, forgot and resend | **Holds, and it is tested three times over.** A taken address gets the same 201 as a free one and the existing owner is emailed instead. |
-| Mass political brigading | Per-ward report velocity alert to moderators | **Finding, ticketed.** See `F-05`. |
+| Mass political brigading | Per-ward report velocity alert to moderators | **Built** since this review, `HW-E14-F05-T01`. See `F-05`. |
 | Provisioner credential abuse | Provisioner role only used by the CLI | **Holds.** |
 
 ## 3. Findings
@@ -142,7 +142,7 @@ in CI; nothing was opening update pull requests for them to audit. Added
 and grouped — a two-person project with thirty open update branches reviews
 none of them.
 
-### `F-05` — no per-ward report velocity alert · **medium** · ticketed
+### `F-05` — no per-ward report velocity alert · **medium** · **fixed 23 Dec 2026**
 
 `12` §16 answers mass political brigading with "per-ward report velocity alert
 to moderators". Nothing watches report velocity. A coordinated run of reports
@@ -156,9 +156,22 @@ Ticketed as `HW-E14-F05-T01`. The mitigations §16 lists beside it are both
 built: the relationship snapshot is on every report, and the per-tenant kill
 switch is the escalation.
 
-This is the one finding that leaves a documented control unbuilt at v0.2. It
-is recorded here rather than quietly deferred so that Gate B
-(`HW-E01-F06-T02`) decides on it with its eyes open.
+**Fixed on 23 December 2026**, shortly after this review and before Gate B
+rather than at it. `hw:moderation:velocity` measures each ward hourly against
+its own fortnight's average over a six-hour window, and open alerts arrive
+with the queue itself (Phase AH). The threshold is relative, as this finding
+asked, with absolute floors beneath it so that a quiet ward's second report
+of the day does not wake the rota.
+
+What this does not do: email anybody. The alert reaches a moderator when they
+open the queue, which is what `HW-E14-F05-T01` asked for ("surfaced in the
+moderation queue, not only by email") but means a municipality nobody opens
+for a day is told nothing for a day. Out-of-band notification waits on the
+rota being real (`HW-E14-F03-T02`), and is noted here so Gate B sees the
+limit rather than only the fix.
+
+At the time of this review this was the one finding that left a documented
+control unbuilt at v0.2. There are now none.
 
 ## 4. What this review did not cover
 

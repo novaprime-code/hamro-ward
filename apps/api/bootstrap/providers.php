@@ -4,6 +4,7 @@ declare(strict_types=1);
 use App\Modules\Accounts\Providers\AccountsServiceProvider;
 use App\Modules\Demo\Providers\DemoServiceProvider;
 use App\Modules\Imports\Providers\ImportsServiceProvider;
+use App\Modules\Moderation\Providers\ModerationServiceProvider;
 use App\Modules\Offices\Providers\OfficesServiceProvider;
 use App\Modules\Provenance\Providers\ProvenanceServiceProvider;
 use App\Modules\Publishing\Providers\PublishingServiceProvider;
@@ -37,5 +38,6 @@ return [
     PublishingServiceProvider::class,
     StaffServiceProvider::class,
     AccountsServiceProvider::class,
+    ModerationServiceProvider::class,
     DemoServiceProvider::class,
 ];

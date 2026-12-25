@@ -62,6 +62,32 @@ export type QueueRow = {
 
 export type QueueSummary = { open: number; overdue: number; awaiting_confirmation: number };
 
+/**
+ * One ward's report rate having jumped (`HW-E14-F05-T01`; docs/12 §16).
+ *
+ * The numbers travel rather than a sentence built from them: a moderator
+ * reading "11 reports from 9 senders against a baseline of about 1 an hour"
+ * can judge the alert itself, where "unusual activity" asks them to trust a
+ * threshold they cannot see. The screen writes the sentence.
+ *
+ * There is no reporter and no report here, and the row behind it holds
+ * neither — an alert is a statement about a window of time.
+ */
+export type VelocityAlert = {
+  id: string;
+  ward_number: number | null;
+  reports: number;
+  distinct_reporters: number;
+  baseline_per_hour: number;
+  multiple: number;
+  window_started_at: string | null;
+  window_ended_at: string | null;
+  state: 'open' | 'acknowledged' | 'dismissed';
+  note: string | null;
+  answered_at: string | null;
+  raised_at: string | null;
+};
+
 export type IssueSubject = {
   type: 'issue';
   public_id: string;
@@ -83,6 +109,35 @@ export type IssueSubject = {
   submitted_at: string;
   published_at: string | null;
 };
+
+/**
+ * A correction, as the review screen receives it (`HW-E15-F02-T01`).
+ *
+ * No contact and no submitter: the API does not send them, and the reason is
+ * worth repeating where the type is read rather than only where it is built.
+ * Reading the queue is open to every role in a municipality, so an address
+ * left by a signed-out reader would reach the widest audience in the system
+ * to answer a question nothing is built to ask yet. `has_contact` says that
+ * somebody could be asked, which is what a moderator deciding whether to
+ * reject something unclear actually needs.
+ */
+export type CorrectionSubject = {
+  type: 'correction';
+  public_id: string;
+  page_url: string;
+  message: string;
+  suggested_source_url: string | null;
+  /** What the server made of the page URL, where it named a record. */
+  subject: { type: string; id: string } | null;
+  ward: { number: number | null; name: { ne: string | null; en: string | null } } | null;
+  has_contact: boolean;
+  from_account: boolean;
+  moderation_state: ModerationState;
+  resolution_note: string | null;
+  submitted_at: string;
+};
+
+export type Subject = IssueSubject | CorrectionSubject;
 
 export type DecisionRow = {
   id: string;
@@ -107,7 +162,7 @@ export type Authority = {
 };
 
 export type ItemDetail = QueueRow & {
-  subject: IssueSubject | null;
+  subject: Subject | null;
   decisions: DecisionRow[];
   authority: Authority;
   available_decisions: DecisionType[];
@@ -273,7 +328,12 @@ export function blockedReason(authority: Authority): string | null {
  | Calls
  * ---------------------------------------------------------------------- */
 
+/** The queues an item can sit in, as the API names them. */
+export type Queue = 'issues' | 'corrections' | 'flags' | 'evidence';
+
 export type QueueFilters = {
+  /** Undefined means every queue, which is the default a small team wants. */
+  queue?: Queue;
   state?: ModerationState[];
   ward?: number | null;
   assignment?: 'me' | 'unassigned' | 'any';
@@ -285,6 +345,10 @@ export type QueueFilters = {
 /** The query string for a set of filters, with the empty ones left out. */
 export function queueQuery(filters: QueueFilters): string {
   const params = new URLSearchParams();
+
+  if (filters.queue !== undefined) {
+    params.set('queue', filters.queue);
+  }
 
   for (const state of filters.state ?? []) {
     params.append('state[]', state);
@@ -334,6 +398,22 @@ export function sendDecision(
     decision: payload.decision,
     ...(payload.proposes ? { proposes: payload.proposes } : {}),
     ...(payload.reason_code ? { reason_code: payload.reason_code } : {}),
+    ...(payload.note ? { note: payload.note } : {}),
+  });
+}
+
+/**
+ * Answer an alert: acknowledged ("I have looked, the reports are being dealt
+ * with") or dismissed ("this is normal for this ward"). Neither touches a
+ * report; the reports are judged in the queue, one at a time, as ever.
+ */
+export function answerAlert(
+  tenantKey: string,
+  alertId: string,
+  payload: { state: 'acknowledged' | 'dismissed'; note?: string | null },
+): Promise<FortifyResponse> {
+  return fortifyRequest('PUT', `${base(tenantKey)}/moderation/alerts/${alertId}`, {
+    state: payload.state,
     ...(payload.note ? { note: payload.note } : {}),
   });
 }

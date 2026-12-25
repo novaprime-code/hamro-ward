@@ -27,6 +27,7 @@ import {
   reportStage,
   type MyReportDetail,
 } from '@/lib/my-reports';
+import { refusalSentence } from '@/lib/refusals';
 
 /**
  * One of the citizen's own reports in full (HW-E30-F03-T02; 12 §14).
@@ -96,7 +97,7 @@ export function MyReport({
           // what the wait is in the same words every other screen uses.
           setError(waitMessage(outcome.retryAfterSeconds, copy.wait));
         } else {
-          setError(outcome.message === '' ? copy.offline : outcome.message);
+          setError(refusalSentence(outcome.refusal, copy, locale) || copy.offline);
         }
       } catch {
         if (!cancelled) {
@@ -110,7 +111,7 @@ export function MyReport({
     return () => {
       cancelled = true;
     };
-  }, [code, copy.offline, copy.wait]);
+  }, [code, copy, locale]);
 
   const back = (
     <p>

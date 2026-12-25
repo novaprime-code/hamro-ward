@@ -231,8 +231,8 @@ Hamro Ward has no integration with Election Commission Nepal (ECN) systems. Offi
 
 | ID | Requirement | P | Ver |
 |---|---|---|---|
-| FR-COR-01 | Every public page shall offer a "Report an error" action (an email link in v0.1–v0.2; a form from v0.3) | M | v0.1 |
-| FR-COR-02 | Correction requests shall enter the moderation queue linked to the page and record | M | v0.3 |
+| FR-COR-01 | Every public page shall offer a "Report an error" action (an email link in v0.1–v0.2; a form from v0.3 — **built**, `HW-E15-F01-T02`) | M | v0.1 |
+| FR-COR-02 | Correction requests shall enter the moderation queue linked to the page and record (**built**, `HW-E15-F01`) | M | v0.3 |
 | FR-COR-03 | Corrected records should show a public "corrected on" note with a summary | S | v0.4 |
 
 ### 3.8 Staff access (STF)

@@ -155,10 +155,26 @@ describe('queueQuery', () => {
     expect(queueQuery({ restricted: true })).toBe('?restricted=1');
   });
 
+  it('names a queue when one tab is chosen, and none when it is not', () => {
+    // Undefined is "everything", which is the default: a municipality is two
+    // people, and a queue each is how one of them goes unread.
+    expect(queueQuery({ queue: 'corrections' })).toBe('?queue=corrections');
+    expect(queueQuery({ queue: undefined })).toBe('');
+  });
+
   it('builds a whole filter set', () => {
-    expect(queueQuery({ state: ['pending'], ward: 4, assignment: 'me', overdue: true, page: 3 })).toBe(
-      '?state%5B%5D=pending&ward=4&assignment=me&overdue=1&page=3',
-    );
+    expect(
+      queueQuery({ queue: 'corrections', state: ['pending'], ward: 4, assignment: 'me', overdue: true, page: 3 }),
+    ).toBe('?queue=corrections&state%5B%5D=pending&ward=4&assignment=me&overdue=1&page=3');
+  });
+});
+
+describe('queueQuery with a velocity filter present', () => {
+  it('does not invent a parameter for alerts, which are not filtered', () => {
+    // An alert about ward 4 is still true while somebody is looking at ward
+    // 9, so it rides along in the queue's meta rather than being filtered
+    // with the list.
+    expect(queueQuery({ ward: 9 })).toBe('?ward=9');
   });
 });
 

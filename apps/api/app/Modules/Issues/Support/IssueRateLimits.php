@@ -60,6 +60,7 @@ final class IssueRateLimits
             (int) $perUser['per_hour'],
             3600,
             'You have sent as many reports as an hour allows. You can send another in :minutes.',
+            'account_hourly',
         );
 
         $this->assertUnderCap(
@@ -67,6 +68,7 @@ final class IssueRateLimits
             (int) $perUser['per_day'],
             86400,
             'You have sent as many reports as a day allows. You can send another in :hours.',
+            'account_daily',
         );
 
         /*
@@ -80,6 +82,7 @@ final class IssueRateLimits
             (int) $perFingerprint['per_hour'],
             3600,
             'Too many reports have come from this connection in the last hour. Try again in :minutes.',
+            'connection_hourly',
         );
 
         $this->assertUnderCap(
@@ -87,6 +90,7 @@ final class IssueRateLimits
             (int) $perFingerprint['per_day'],
             86400,
             'Too many reports have come from this connection today. Try again in :hours.',
+            'connection_daily',
         );
     }
 
@@ -141,13 +145,15 @@ final class IssueRateLimits
             "You have sent {$max} reports about this ward today, which is the limit. You can send another in "
                 .$this->inWords($seconds).'.',
             $seconds,
+            'ward_daily',
+            $max,
         );
     }
 
     /**
      * @throws SubmissionRefused
      */
-    private function assertUnderCap(string $key, int $max, int $window, string $message): void
+    private function assertUnderCap(string $key, int $max, int $window, string $message, string $reason): void
     {
         if (! $this->limiter->tooManyAttempts($key, $max)) {
             return;
@@ -162,6 +168,8 @@ final class IssueRateLimits
                 $message,
             ),
             $seconds,
+            $reason,
+            $max,
         );
     }
 

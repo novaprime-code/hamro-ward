@@ -82,6 +82,15 @@ const PAGES = [
   { path: '/ne/account/wards', name: 'my wards, signed out (ne)' },
   { path: '/ne/account/reports', name: 'my reports, signed out (ne)' },
   { path: '/ne/account/settings', name: 'account settings, signed out (ne)' },
+  /*
+   * Both shapes of the corrections form (HW-E15-F01-T02): with a page, where
+   * the municipality is already known and the chooser is not drawn, and
+   * without one, where it is. They are different forms to a screen reader —
+   * one has a required select the other does not — so one of them passing
+   * says nothing about the other.
+   */
+  { path: '/ne/corrections?page=%2Fne%2Fward%2Fbagmati%2Fkathmandu%2Fhimal%2F4', name: 'report an error, page known (ne)' },
+  { path: '/en/corrections', name: 'report an error, choosing a municipality (en)' },
   { path: '/ne/nothing-here', name: 'not found (ne)', status: 404 },
   { path: '/', name: 'staff sign in', host: ADMIN_HOST },
 ];

@@ -19,6 +19,7 @@ import type { LocalLevelSummary } from '@/lib/api';
 import { fetchMe, type Me } from '@/lib/account-auth';
 import { listWards, readList, type SavedWard } from '@/lib/account-wards';
 import { ensureCsrfCookie } from '@/lib/fortify';
+import { refusalSentence } from '@/lib/refusals';
 import {
   type Draft,
   EMPTY_DRAFT,
@@ -248,7 +249,13 @@ export function ReportFlow({
           setStep('details');
           break;
         default:
-          setError(outcome.message);
+          /*
+           * A rate limit or a refusal this flow has no screen of its own for.
+           * The sentence is written here, from the refusal's code and
+           * numbers, rather than taken from the API's English `detail`
+           * (`D-106`): this is a Nepali form, and it was showing English.
+           */
+          setError(refusalSentence(outcome.refusal, copy, locale));
       }
     } catch {
       setError(copy.offline);
