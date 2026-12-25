@@ -13,6 +13,7 @@ import { Input } from '@/components/ui/input';
 import type { Locale } from '@/i18n/config';
 import { interpret, waitMessage } from '@/lib/account-auth';
 import { MAX_MESSAGE, municipalityFromPath, remainingMessage } from '@/lib/corrections';
+import { refusalSentence } from '@/lib/refusals';
 
 export type MunicipalityChoice = { path: string; label: string };
 
@@ -117,11 +118,11 @@ export function CorrectionForm({
           setCode(data?.public_id ?? '');
         } else if (outcome.kind === 'invalid') {
           setErrors(outcome.errors);
-          setError(outcome.message);
+          setError(refusalSentence(outcome.refusal, copy, locale));
         } else if (outcome.kind === 'throttled') {
           setError(waitMessage(outcome.retryAfterSeconds, copy.wait));
         } else {
-          setError(outcome.message);
+          setError(refusalSentence(outcome.refusal, copy, locale));
         }
       } catch {
         setError(copy.offline);

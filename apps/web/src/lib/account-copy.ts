@@ -14,6 +14,11 @@ import { getMessages } from '@/i18n/messages';
  *
  * The `account.` prefix is dropped, so a component asks for `signIn.title`.
  *
+ * The `refusal.` keys come along too, under their full names: an API refusal
+ * can land on the corrections form and on the report flow alike, and the
+ * sentence for "you have reached today's limit" should not exist twice in
+ * both languages with one copy going stale (`D-106`).
+ *
  * The `issue.` keys come along too, under their full names. My reports draws
  * the same StatusBadge and the same timeline as a ward page does
  * (HW-E30-F03-T02), and those components look a lifecycle state up as
@@ -30,7 +35,7 @@ export async function accountCopy(locale: Locale): Promise<Copy> {
       copy[key.slice('account.'.length)] = value;
     }
 
-    if (key.startsWith('issue.')) {
+    if (key.startsWith('issue.') || key.startsWith('refusal.')) {
       copy[key] = value;
     }
   }

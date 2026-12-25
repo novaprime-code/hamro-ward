@@ -28,6 +28,7 @@ import {
   type Relationship,
   type SavedWard,
 } from '@/lib/account-wards';
+import { refusalSentence } from '@/lib/refusals';
 
 /**
  * My wards (HW-E30-F02-T02; docs/09 §5.6, 12 §12).
@@ -81,9 +82,9 @@ export function MyWards({
     } else if (outcome.kind === 'throttled') {
       setError(waitMessage(outcome.retryAfterSeconds, copy.wait));
     } else {
-      setError(outcome.message);
+      setError(refusalSentence(outcome.refusal, copy, locale));
     }
-  }, [copy.offline, copy.wait]);
+  }, [copy, locale]);
 
   const run = useCallback(
     async (call: () => Promise<{ status: number; body: unknown; retryAfter: string | null }>) => {

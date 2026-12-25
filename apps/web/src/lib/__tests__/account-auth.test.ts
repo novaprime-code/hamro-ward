@@ -30,7 +30,10 @@ describe('interpret', () => {
       'fallback',
     );
 
-    expect(outcome).toEqual({
+    // toMatchObject, not toEqual: the outcome also carries a Refusal for the
+    // screens that render one sentence for every non-ok kind, and this test
+    // is about the field errors.
+    expect(outcome).toMatchObject({
       kind: 'invalid',
       message: 'The display name must be at least 2 characters.',
       errors: {
@@ -41,17 +44,24 @@ describe('interpret', () => {
   });
 
   it('reads a throttle, defaulting the wait when the header is missing', () => {
-    expect(interpret(429, {}, '150', 'fallback')).toEqual({ kind: 'throttled', retryAfterSeconds: 150 });
-    expect(interpret(429, {}, null, 'fallback')).toEqual({ kind: 'throttled', retryAfterSeconds: 60 });
-    expect(interpret(429, {}, 'soon', 'fallback')).toEqual({ kind: 'throttled', retryAfterSeconds: 60 });
+    expect(interpret(429, {}, '150', 'fallback')).toMatchObject({ kind: 'throttled', retryAfterSeconds: 150 });
+    expect(interpret(429, {}, null, 'fallback')).toMatchObject({ kind: 'throttled', retryAfterSeconds: 60 });
+    expect(interpret(429, {}, 'soon', 'fallback')).toMatchObject({ kind: 'throttled', retryAfterSeconds: 60 });
+
+    // The header is missing but the problem document carries the wait, which
+    // is how the report and correction endpoints answer.
+    expect(interpret(429, { retry_after: 900 }, null, 'fallback')).toMatchObject({
+      kind: 'throttled',
+      retryAfterSeconds: 900,
+    });
   });
 
   it('falls back to our own words when the API offers none', () => {
-    expect(interpret(500, null, null, 'Something went wrong.')).toEqual({
+    expect(interpret(500, null, null, 'Something went wrong.')).toMatchObject({
       kind: 'failed',
       message: 'Something went wrong.',
     });
-    expect(interpret(503, { message: 'Service unavailable' }, null, 'Something went wrong.')).toEqual({
+    expect(interpret(503, { message: 'Service unavailable' }, null, 'Something went wrong.')).toMatchObject({
       kind: 'failed',
       message: 'Service unavailable',
     });

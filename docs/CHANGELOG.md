@@ -2,6 +2,61 @@
 
 Project documentation and architecture changes. Newest first.
 
+## 2026-12-23 — Phase AI: a refusal in the language it is read in
+
+The platform's premise is that Nepali comes first. Its refusals were in
+English: a citizen who hit the daily limit on an otherwise Nepali report form
+read "You have sent 3 reports about this ward today, which is the limit."
+
+Every problem document writes its `detail` in English — RFC 9457 asks for a
+human-readable sentence, and the logs and non-browser clients are better for
+having one. The screens then showed that sentence, because it was the only
+thing they had. A sentence cannot be translated in the browser; a code and its
+numbers can.
+
+**Decision numbers start at `D-106`.**
+
+### Changed
+
+* **The rate limits carry `reason` and `limit`** alongside `retry_after`, so
+  the four of them stay four. A ward limit is about this ward, an account
+  limit about this person, and a connection limit about neither — "the person
+  at this screen may not be the person who spent it" is the case those limits
+  exist for, and a sentence that accused them of it would be worse than the
+  English.
+* **`lib/refusals.ts`** turns a problem document into a copy key and writes the
+  sentence from it, checking every member rather than trusting the shape: a
+  `limit` arriving as a string must not reach a template as "NaN".
+* **Both copy helpers carry `refusal.*`** under full names, as `accountCopy`
+  already did for `issue.*`. A refusal lands on the report flow and the
+  corrections form alike, and the sentence for "you have reached today's limit"
+  should not exist twice in both languages with one copy going stale.
+* **Ten screens** now write their own sentence instead of printing the API's:
+  the report flow, the corrections form, and the eight account screens.
+
+### Decisions
+
+* **`D-106` — the API keeps its English, and the browser writes the sentence.**
+  The alternative is a `Accept-Language` on every request and a translated
+  `detail`, which puts the catalogue in two places and gives a non-browser
+  client a sentence it did not ask for. The code and its numbers travel; the
+  screen that knows the reader's language writes the words.
+* **`D-107` — the English `detail` stays as the fallback.** A refusal this
+  build has no key for — a newer API, or one of the refusals not yet swept
+  into the pattern — shows the API's English. A sentence that says what
+  happened beats a translated one that says "something went wrong".
+* **`D-108` — a refusal's numbers go through `formatNumber` too.** "करिब 30
+  मिनेट" is the same inconsistency as the English sentence, only smaller.
+
+### Not done
+
+Laravel's validator. A 422's per-field messages are the framework's own and
+have no problem type to key on; a Nepali form still shows them in English.
+Fixing it means translating the validator or giving each rule a code, and it is
+its own piece of work (docs/14 §7).
+
+---
+
 ## 2026-12-23 — Phase AH: somebody is watching the report rate
 
 `HW-E14-F05-T01`, which closes the v0.2 security review's last open finding

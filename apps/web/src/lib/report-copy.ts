@@ -26,6 +26,12 @@ export async function reportCopy(locale: Locale): Promise<Record<string, string>
       copy[key.slice('report.'.length)] = value;
     }
 
+    // Shared with every other screen that shows an API refusal; see
+    // account-copy.ts.
+    if (key.startsWith('refusal.')) {
+      copy[key] = value;
+    }
+
     if (key.startsWith('account.wards.')) {
       copy[key.slice('account.'.length)] = value;
     }

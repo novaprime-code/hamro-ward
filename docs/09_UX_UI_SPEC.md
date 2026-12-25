@@ -497,10 +497,16 @@ status emails.
 **Submissions paused state:** the gatehouse again — "New reports are paused for
 now. Existing reports are still visible." No form is shown.
 
-**Errors are specific**, and the ones from the API are shown in its own words
-rather than replaced with a generic sentence: "You have sent 3 reports about
-this ward today, which is the limit. You can send another in about 8 hours."
-Those sentences are still **English on a Nepali page**; see §8.
+**Errors are specific** rather than replaced with a generic sentence: "आज यस
+वडाबारे तपाईंले ३ वटा उजुरी पठाइसक्नुभयो, जुन सीमा हो। करिब ८ घण्टामा अर्को
+पठाउन सक्नुहुन्छ।" The API sends a code (`reason`) and the numbers, and the
+screen writes the sentence in the language of the page (`D-106`), with the
+numbers in the page's own script (`D-108`). A refusal this build has no copy
+for falls back to the API's English, which says more than "something went
+wrong" would (`D-107`).
+
+Laravel's per-field validation messages are still English on a Nepali page; see
+§8 and docs/14 §7.
 
 Photographs are accepted in step 3 (up to three, downscaled in the browser, and
 uploaded as chosen). The public issue page shows them only after approval;

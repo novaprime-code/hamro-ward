@@ -188,7 +188,9 @@ describe('interpretSubmission', () => {
 
     expect(
       interpretSubmission(429, { type: '/problems/too-many-reports', detail: 'Too many reports.', retry_after: 900 }, fallback),
-    ).toEqual({ kind: 'throttled', retryAfterSeconds: 900, message: 'Too many reports.' });
+      // toMatchObject: the outcome also carries the Refusal the screen
+      // renders its sentence from. That is its own test, below.
+    ).toMatchObject({ kind: 'throttled', retryAfterSeconds: 900, message: 'Too many reports.' });
 
     expect(interpretSubmission(401, {}, fallback)).toEqual({ kind: 'signed-out' });
   });
@@ -208,8 +210,8 @@ describe('interpretSubmission', () => {
   });
 
   it('has something to say when the answer is not a problem document', () => {
-    expect(interpretSubmission(500, null, fallback)).toEqual({ kind: 'refused', message: fallback });
-    expect(interpretSubmission(429, { detail: '   ' }, fallback)).toEqual({
+    expect(interpretSubmission(500, null, fallback)).toMatchObject({ kind: 'refused', message: fallback });
+    expect(interpretSubmission(429, { detail: '   ' }, fallback)).toMatchObject({
       kind: 'throttled',
       retryAfterSeconds: 3600,
       message: fallback,

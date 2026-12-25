@@ -119,15 +119,32 @@ final class SubmissionRefused extends RuntimeException
      * header because the screen says when the citizen may try again, and a
      * fetch wrapper that only reads JSON should not have to reach for headers
      * to render that sentence.
+     *
+     * `reason` names *which* limit, and `limit` how many it allows, because
+     * `detail` is English and most of the people reading it are not reading
+     * English (`D-106`). One type cannot carry five different sentences, and
+     * the browser cannot translate a sentence — only a code and its numbers.
+     * The four limits say materially different things: a ward limit is about
+     * this ward, an account limit about this person, and a connection limit
+     * about neither ("the person at this screen may not be the person who
+     * spent it"), so collapsing them into one translated string would lose
+     * the distinction the English already makes.
      */
-    public static function rateLimited(string $detail, int $retryAfterSeconds): self
-    {
+    public static function rateLimited(
+        string $detail,
+        int $retryAfterSeconds,
+        string $reason,
+        ?int $limit = null,
+    ): self {
         return new self(
             type: 'too-many-reports',
             title: 'Too many reports',
             status: 429,
             detail: $detail,
-            extensions: ['retry_after' => $retryAfterSeconds],
+            extensions: array_filter(
+                ['retry_after' => $retryAfterSeconds, 'reason' => $reason, 'limit' => $limit],
+                static fn (int|string|null $value): bool => $value !== null,
+            ),
             headers: ['Retry-After' => (string) $retryAfterSeconds],
         );
     }

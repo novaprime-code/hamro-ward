@@ -41,14 +41,19 @@ final class CorrectionRefused extends RuntimeException
         parent::__construct($detail);
     }
 
-    public static function rateLimited(string $detail, int $retryAfterSeconds): self
+    /**
+     * `reason` names which limit, for the same reason SubmissionRefused
+     * carries one (`D-106`): `detail` is English, and the page it lands on
+     * is usually Nepali.
+     */
+    public static function rateLimited(string $detail, int $retryAfterSeconds, string $reason): self
     {
         return new self(
             type: 'too-many-corrections',
             title: 'Too many corrections',
             status: 429,
             detail: $detail,
-            extensions: ['retry_after' => $retryAfterSeconds],
+            extensions: ['retry_after' => $retryAfterSeconds, 'reason' => $reason],
             headers: ['Retry-After' => (string) $retryAfterSeconds],
         );
     }

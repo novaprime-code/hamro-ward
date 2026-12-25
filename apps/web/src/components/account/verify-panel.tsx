@@ -12,6 +12,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import type { Locale } from '@/i18n/config';
 import { fetchMe, fortifyRequest, interpret, waitMessage } from '@/lib/account-auth';
+import { refusalSentence } from '@/lib/refusals';
 
 /**
  * "Check your inbox", and where a verification link lands
@@ -63,7 +64,7 @@ export function VerifyPanel({ copy, locale }: { copy: Copy; locale: Locale }) {
         } else if (outcome.kind === 'throttled') {
           setError(waitMessage(outcome.retryAfterSeconds, copy.wait));
         } else {
-          setError(outcome.message);
+          setError(refusalSentence(outcome.refusal, copy, locale));
         }
       } catch {
         setError(copy.offline);

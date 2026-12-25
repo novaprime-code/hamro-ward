@@ -1,4 +1,5 @@
 import { fieldErrors, firstError, fortifyRequest } from '@/lib/fortify';
+import { type Refusal, readRefusal } from '@/lib/refusals';
 
 /**
  * The citizen account screens' side of Fortify (HW-E30-F01-T03; docs/12 §11).
@@ -27,15 +28,20 @@ export async function fetchMe(): Promise<Me | null> {
 /** What a form submission came back as. */
 export type FormOutcome =
   | { kind: 'ok'; body: unknown }
-  | { kind: 'invalid'; errors: Record<string, string>; message: string }
-  | { kind: 'throttled'; retryAfterSeconds: number }
-  | { kind: 'failed'; message: string };
+  | { kind: 'invalid'; errors: Record<string, string>; message: string; refusal: Refusal }
+  | { kind: 'throttled'; retryAfterSeconds: number; refusal: Refusal }
+  | { kind: 'failed'; message: string; refusal: Refusal };
 
 /**
  * One reading of a Fortify answer, used by every form on these screens.
  *
  * `fallback` is what to say when the API gives no message of its own, which
  * happens on a 500 or a dropped connection.
+ *
+ * Both refusal kinds carry a `Refusal` as well as a sentence, so a screen can
+ * say what happened in the reader's language (`D-106`). `message` is still
+ * the API's English and is still what `refusalSentence` falls back to, so a
+ * screen that has not been moved over shows exactly what it showed before.
  */
 export function interpret(
   status: number,
@@ -48,18 +54,37 @@ export function interpret(
   }
 
   if (status === 422) {
+    const message = firstError(body) ?? fallback;
+
+    /*
+     * A validation error carries a refusal too, so that a screen handling
+     * "anything but ok and throttled" in one branch needs no second path. It
+     * resolves to this same `message`, because a 422 has no problem type to
+     * key on: the sentence is Laravel's own per-field text, and translating
+     * the validator is a larger piece of work than this one (docs/14 §7).
+     */
     return {
       kind: 'invalid',
       errors: fieldErrors(body),
-      message: firstError(body) ?? fallback,
+      message,
+      refusal: readRefusal(body, message),
     };
   }
 
   if (status === 429) {
-    return { kind: 'throttled', retryAfterSeconds: Number(retryAfter ?? 60) || 60 };
+    const refusal = readRefusal(body, fallback);
+
+    // The header wins over the body here, unlike in the report flow: these
+    // are Fortify's own limits, and Fortify sends Retry-After without a
+    // problem document to put it in.
+    return {
+      kind: 'throttled',
+      retryAfterSeconds: Number(retryAfter ?? 0) || refusal.retryAfterSeconds || 60,
+      refusal,
+    };
   }
 
-  return { kind: 'failed', message: firstError(body) ?? fallback };
+  return { kind: 'failed', message: firstError(body) ?? fallback, refusal: readRefusal(body, fallback) };
 }
 
 /** "Wait about 3 minutes and try again." — rounded up, never "0 minutes". */

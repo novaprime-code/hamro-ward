@@ -246,6 +246,10 @@ it('stops a flood from one connection and says when it clears', function (): voi
 
         $refused->assertStatus(429)
             ->assertJsonPath('type', '/problems/too-many-corrections')
+            // The connection's limit, not the account's: the sentence must
+            // not accuse the person at the screen of spending a limit that
+            // somebody else on a shared connection spent (D-106).
+            ->assertJsonPath('reason', 'connection_hourly')
             ->assertHeader('Retry-After');
 
         // The wait is in the body as well as the header: a fetch wrapper

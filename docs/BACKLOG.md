@@ -1002,6 +1002,27 @@ Task hours use due dates; feature hours (v0.3+) are spread evenly over their pla
   - [ ] `HW-E15-F02-T03` Appeals against a rejected report — 2 h · nova
     - AC: FR-ISS-15
 
+#### `HW-E15-F03` Refusals a citizen can read
+
+- **`HW-E15-F03` Refusals in the reader's language** — 3 h · weeks: W13 · reqs: NFR-I18N-01
+  - [x] `HW-E15-F03-T01` Every refusal carries a code the browser can translate — 3 h · nova
+    - AC: A refusal reaching a Nepali page is written in Nepali, not in the
+      API's English
+    - AC: One problem `type` that covers several cases carries a `reason`, so
+      a ward limit, an account limit and a connection limit stay three
+      different sentences
+    - Done 23 Dec 2026 (Phase AI, `D-106`–`D-108`), which closes the §7 debt
+      item. The API keeps its English `detail` and the browser writes the
+      sentence from `type`, `reason` and the numbers; the fallback for a
+      refusal with no copy is that English, which says more than "something
+      went wrong"
+  - [ ] `HW-E15-F03-T02` A validation error in the reader's language — 4 h · nova
+    - AC: Laravel's per-field messages ("The title must be at least 10
+      characters") reach a Nepali form in Nepali
+    - Not built. A 422 has no problem type to key on, so this needs either
+      the validator translated or a code per rule — its own piece of work,
+      not a corner of `T01`
+
 #### `HW-E16` Maps
 
 - **`HW-E16-F01` Ward boundaries** — 8 h · weeks: W12 · reqs: FR-ISS-12

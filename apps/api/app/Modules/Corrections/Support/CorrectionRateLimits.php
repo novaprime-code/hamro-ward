@@ -43,6 +43,7 @@ final class CorrectionRateLimits
             (int) $perFingerprint['per_hour'],
             3600,
             'Several corrections have already come from this connection in the last hour. You can send another in :minutes.',
+            'connection_hourly',
         );
 
         $this->assertUnderCap(
@@ -50,6 +51,7 @@ final class CorrectionRateLimits
             (int) $perFingerprint['per_day'],
             86400,
             'Several corrections have already come from this connection today. You can send another in :hours.',
+            'connection_daily',
         );
 
         if ($userId !== null) {
@@ -58,6 +60,7 @@ final class CorrectionRateLimits
                 (int) ((array) config('corrections.per_user'))['per_day'],
                 86400,
                 'You have sent as many corrections as a day allows. You can send another in :hours.',
+                'account_daily',
             );
         }
     }
@@ -85,7 +88,7 @@ final class CorrectionRateLimits
     /**
      * @throws CorrectionRefused
      */
-    private function assertUnderCap(string $key, int $max, int $window, string $message): void
+    private function assertUnderCap(string $key, int $max, int $window, string $message, string $reason): void
     {
         if (! $this->limiter->tooManyAttempts($key, $max)) {
             return;
@@ -100,6 +103,7 @@ final class CorrectionRateLimits
                 $message,
             ),
             retryAfterSeconds: $seconds,
+            reason: $reason,
         );
     }
 

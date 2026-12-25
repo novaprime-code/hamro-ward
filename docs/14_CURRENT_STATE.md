@@ -362,6 +362,16 @@ the page and the record the server resolved from it, and says whether a reply
 would be possible without showing the address that would make it (`D-098`).
 Replying is not built (`HW-E15-F02-T02`).
 
+**Refusals in the reader's language** (Phase AI) — every problem document
+carries `type`, and the rate limits now carry `reason`, `limit` and
+`retry_after` besides, so the browser writes the sentence from a code instead
+of showing the API's English. `lib/refusals.ts` turns a problem document into a
+key, both copy helpers carry the shared `refusal.*` strings, and the numbers go
+through `formatNumber`, so a Nepali reader gets "करिब ३० मिनेट" rather than
+"about 30 minutes" or "करिब 30 मिनेट". The English `detail` remains the
+fallback for a refusal a build has no key for. Not covered: Laravel's
+validator; see §7.
+
 **The brigading watch** (Phase AH) — `hw:moderation:velocity`, hourly over a
 six-hour window, measures each ward against its own fortnight's average and
 counts distinct senders, so one person filing twenty times stays the rate
@@ -456,13 +466,13 @@ the rota being real (`HW-E14-F03-T02`).
   staff session, are unchecked. Reaching them needs the API in the web job or a
   stub of it, and `09` §9.1 says so in place so nobody reads the green tick as
   "the site is accessible".
-* **An API refusal reaches a Nepali page in English.** Every problem document
-  writes its `detail` in English, and the screens show it: a citizen over the
-  daily report limit reads "You have sent 3 reports about this ward today" on
-  an otherwise Nepali form. The scope refusals added in Phase Y are translated
-  in the browser from their `reason` code, which is the pattern to follow, but
-  the older refusals are not. Fixing it properly means every problem document
-  carrying a code the client can translate.
+* **Laravel's validator still answers in English.** A 422's per-field messages
+  ("The title must be at least 10 characters") are the framework's own, and a
+  Nepali form shows them as they come. The refusals proper were fixed in Phase
+  AI — every problem document now carries a code and its numbers, and the
+  browser writes the sentence (`D-106`) — but a validation error has no problem
+  type to key on. Fixing it means either translating the validator or giving
+  each rule a code, and it is a piece of work in its own right.
 * **`SeedDemoData` does not recover a tenant stuck in `maintenance`** with no
   database; the row has to be deleted by hand before a re-seed.
 * **Provisioner credentials sit on the `app` container**, which both serves
@@ -602,7 +612,10 @@ subject nothing creates yet · `D-101` the velocity threshold is relative with
 absolute floors beneath it · `D-102` distinct senders, not reports ·
 `D-103` the window judged is excluded from its own baseline ·
 `D-104` answering an alert is not a moderation decision ·
-`D-105` an alert cannot pause a municipality.
+`D-105` an alert cannot pause a municipality ·
+`D-106` a refusal carries a code and its numbers, and the browser writes the
+sentence · `D-107` the API's English stays as the fallback ·
+`D-108` a refusal's numbers go through formatNumber too.
 
 Full text and reasoning in `DECISIONS.md` up to `D-016`; from `D-017` on, under
 "Decided" in `CHANGELOG.md`.

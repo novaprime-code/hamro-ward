@@ -19,6 +19,7 @@ import {
   waitMessage,
   type Me,
 } from '@/lib/account-auth';
+import { refusalSentence } from '@/lib/refusals';
 
 /**
  * Sign in (HW-E30-F01-T03; docs/09 §5.6).
@@ -101,7 +102,7 @@ export function SignInForm({ copy, locale, next }: { copy: Copy; locale: Locale;
       } else if (outcome.kind === 'throttled') {
         setError(waitMessage(outcome.retryAfterSeconds, copy.wait));
       } else {
-        setError(outcome.message);
+        setError(refusalSentence(outcome.refusal, copy, locale));
       }
     });
   }

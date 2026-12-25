@@ -352,7 +352,12 @@ it('allows three reports about one ward in a day and refuses the fourth', functi
             // The refusal says when it clears: "try again later" on a daily
             // limit means a citizen checking every ten minutes for an hour.
             ->and($response->json('retry_after'))->toBeGreaterThan(0)
-            ->and($response->headers->get('Retry-After'))->not->toBeNull();
+            ->and($response->headers->get('Retry-After'))->not->toBeNull()
+            // `reason` and `limit` are what lets the browser say this in
+            // Nepali (D-106): `detail` is English, and most of the people
+            // reading it are not reading English.
+            ->and($response->json('reason'))->toBe('ward_daily')
+            ->and($response->json('limit'))->toBe(3);
 
         expect(storedIssues($tenant))->toHaveCount(3);
 
@@ -388,7 +393,11 @@ it('stops one account at five reports an hour across municipalities', function (
         $response = sendReport($user, $path, 2)->assertStatus(429);
 
         expect($response->json('type'))->toBe('/problems/too-many-reports')
-            ->and($response->json('detail'))->toContain('an hour');
+            ->and($response->json('detail'))->toContain('an hour')
+            // Not 'ward_daily': the four limits say materially different
+            // things, and the screen must tell them apart.
+            ->and($response->json('reason'))->toBe('account_hourly')
+            ->and($response->json('limit'))->toBe(5);
 
         // Another account from the same client is not stopped by a limit
         // spent by somebody else: the per-user limits are per user.

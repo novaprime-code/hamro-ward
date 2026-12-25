@@ -11,6 +11,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import type { Locale } from '@/i18n/config';
 import { ensureCsrfCookie, fortifyRequest, interpret, waitMessage } from '@/lib/account-auth';
+import { refusalSentence } from '@/lib/refusals';
 
 /**
  * Ask for a reset link (HW-E30-F01-T03; docs/09 §5.6).
@@ -47,7 +48,7 @@ export function ForgotPasswordForm({ copy, locale }: { copy: Copy; locale: Local
         } else if (outcome.kind === 'throttled') {
           setError(waitMessage(outcome.retryAfterSeconds, copy.wait));
         } else {
-          setError(outcome.message);
+          setError(refusalSentence(outcome.refusal, copy, locale));
         }
       } catch {
         setError(copy.offline);

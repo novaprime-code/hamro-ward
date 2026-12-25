@@ -17,6 +17,7 @@ import { formatNumber, type Locale } from '@/i18n/config';
 import type { SavedWard } from '@/lib/account-wards';
 import { fortifyRequest, type FortifyResponse } from '@/lib/fortify';
 import { type DraftPhoto, readyIds } from '@/lib/photos';
+import { type Refusal, readRefusal } from '@/lib/refusals';
 
 export type CategoryKey = string;
 
@@ -357,10 +358,10 @@ export type Outcome =
   | { kind: 'paused' }
   | { kind: 'not-verified' }
   | { kind: 'signed-out' }
-  | { kind: 'throttled'; retryAfterSeconds: number; message: string }
+  | { kind: 'throttled'; retryAfterSeconds: number; message: string; refusal: Refusal }
   | { kind: 'out-of-scope'; reason: 'not-saved' | 'in-cooldown'; availableFrom: string | null; message: string }
   | { kind: 'invalid'; errors: Record<string, string>; message: string }
-  | { kind: 'refused'; message: string };
+  | { kind: 'refused'; message: string; refusal: Refusal };
 
 /**
  * What the API's answer means for the screen.
@@ -422,11 +423,21 @@ export function interpretSubmission(status: number, body: unknown, fallback: str
     };
   }
 
+  /*
+   * A rate limit, which is the refusal a citizen is most likely to meet and
+   * the one that was most plainly broken: the screen showed the API's English
+   * sentence on a Nepali form. `refusal` carries the code and the numbers so
+   * the screen can write that sentence itself; `message` stays as the English
+   * the screen falls back to for a limit this build has no key for.
+   */
   if (status === 429) {
+    const refusal = readRefusal(body, fallback);
+
     return {
       kind: 'throttled',
-      retryAfterSeconds: typeof payload.retry_after === 'number' ? payload.retry_after : 3600,
+      retryAfterSeconds: refusal.retryAfterSeconds ?? 3600,
       message: detail,
+      refusal,
     };
   }
 
@@ -444,7 +455,7 @@ export function interpretSubmission(status: number, body: unknown, fallback: str
     return { kind: 'invalid', errors, message: detail };
   }
 
-  return { kind: 'refused', message: detail };
+  return { kind: 'refused', message: detail, refusal: readRefusal(body, fallback) };
 }
 
 /* -------------------------------------------------------------------------
