@@ -66,7 +66,14 @@ function storedReport(Tenant $tenant, array $overrides = [], int $wardNumber = 1
         // The overrides land after the insert rather than spread into it, so
         // the written columns stay a literal list that analysis can check.
         if ($overrides !== []) {
-            $issue->forceFill($overrides)->save();
+            // setAttribute, not forceFill: the overrides are built by the
+            // caller, and Larastan 3.16 types forceFill's argument as the
+            // model's own properties.
+            foreach ($overrides as $column => $value) {
+                $issue->setAttribute($column, $value);
+            }
+
+            $issue->save();
         }
 
         IssueStatusEvent::query()->create([

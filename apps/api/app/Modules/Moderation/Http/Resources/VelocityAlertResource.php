@@ -32,8 +32,10 @@ final class VelocityAlertResource
             'distinct_reporters' => $alert->distinct_reporters,
             'baseline_per_hour' => $alert->baseline_per_hour,
             'multiple' => $alert->multiple,
-            'window_started_at' => $alert->window_started_at?->toIso8601String(),
-            'window_ended_at' => $alert->window_ended_at?->toIso8601String(),
+            // Not nullsafe: both window columns are NOT NULL, and a CHECK
+            // keeps them ordered, so there is no alert without a window.
+            'window_started_at' => $alert->window_started_at->toIso8601String(),
+            'window_ended_at' => $alert->window_ended_at->toIso8601String(),
             'state' => $alert->state->value,
             'note' => $alert->note,
             'answered_at' => $alert->answered_at?->toIso8601String(),
