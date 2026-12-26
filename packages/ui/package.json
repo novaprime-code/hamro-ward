@@ -1,0 +1,41 @@
+{
+  "name": "@workspace/ui",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "lint": "eslint .",
+    "typecheck": "tsc --noEmit"
+  },
+  "exports": {
+    "./components/*": "./src/components/*.tsx",
+    "./lib/*": "./src/lib/*.ts"
+  },
+  "peerDependencies": {
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1"
+  },
+  "dependencies": {
+    "@radix-ui/react-checkbox": "^1.4.7",
+    "@radix-ui/react-dropdown-menu": "^2.3.2",
+    "@radix-ui/react-label": "^2.1.22",
+    "@radix-ui/react-radio-group": "^1.5.7",
+    "@radix-ui/react-separator": "^1.2.4",
+    "@radix-ui/react-slot": "^1.5.4",
+    "@radix-ui/react-toggle": "^1.2.6",
+    "class-variance-authority": "^0.7.1",
+    "clsx": "^2.1.1",
+    "lucide-react": "^1.95.0",
+    "tailwind-merge": "^3.7.3"
+  },
+  "devDependencies": {
+    "@types/react": "^19.3.4",
+    "@types/react-dom": "^19.0.0",
+    "eslint": "^10.17.0",
+    "eslint-plugin-react-hooks": "^7.0.0",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "typescript": "^5.7.0",
+    "typescript-eslint": "^8.0.0"
+  }
+}

@@ -1,7 +1,7 @@
 import Link from 'next/link';
 
+import { Separator } from '@workspace/ui/components/separator';
 import { CorrectionsLink } from '@/components/layout/corrections-link';
-import { Separator } from '@/components/ui/separator';
 
 /**
  * The footer, and the one place on every page that says "tell us we got it

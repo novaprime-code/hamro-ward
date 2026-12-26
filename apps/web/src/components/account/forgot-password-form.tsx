@@ -4,11 +4,12 @@ import Link from 'next/link';
 import { useState } from 'react';
 import type { FormEvent } from 'react';
 
-import { AccountPanel, Field, FormError } from '@/components/account/account-panel';
+import { Alert, AlertDescription } from '@workspace/ui/components/alert';
+import { Button } from '@workspace/ui/components/button';
+import { Input } from '@workspace/ui/components/input';
+import { AccountPanel, FormError } from '@/components/account/account-panel';
+import { FormField } from '@/components/form/form-field';
 import type { Copy } from '@/components/account/account-panel';
-import { Alert, AlertDescription } from '@/components/ui/alert';
-import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
 import type { Locale } from '@/i18n/config';
 import { ensureCsrfCookie, fortifyRequest, interpret, waitMessage } from '@/lib/account-auth';
 import { refusalSentence } from '@/lib/refusals';
@@ -68,9 +69,9 @@ export function ForgotPasswordForm({ copy, locale }: { copy: Copy; locale: Local
         </Alert>
       ) : (
         <form onSubmit={submit} className="space-y-4">
-          <Field label={copy.email} htmlFor="email">
+          <FormField label={copy.email} htmlFor="email">
             <Input id="email" name="email" type="email" autoComplete="username" required autoFocus />
-          </Field>
+          </FormField>
           <Button type="submit" className="w-full" disabled={busy}>
             {busy ? copy.working : copy['forgot.submit']}
           </Button>

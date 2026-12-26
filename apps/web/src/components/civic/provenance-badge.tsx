@@ -10,9 +10,9 @@ import {
 import type { LucideIcon } from 'lucide-react';
 import Link from 'next/link';
 
-import { Badge } from '@/components/ui/badge';
-import type { badgeVariants } from '@/components/ui/badge';
-import { cn } from '@/lib/utils';
+import { Badge } from '@workspace/ui/components/badge';
+import type { badgeVariants } from '@workspace/ui/components/badge';
+import { cn } from '@workspace/ui/lib/utils';
 
 /**
  * The eight trust categories (project instructions §3, FR-SRC-04).

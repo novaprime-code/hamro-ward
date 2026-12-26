@@ -1,6 +1,11 @@
 @import "tailwindcss";
 @import "../../styles/tokens.css";
 
+/* The shadcn primitives live in packages/ui. Tailwind scans this app on its
+   own, but not a workspace package it reaches through node_modules: without
+   this line a class used only in a primitive is never generated. */
+@source "../../../../../packages/ui/src";
+
 /* =============================================================================
    Dark palette
    =============================================================================
@@ -148,7 +153,9 @@ h1, h2, h3, h4 {
 }
 
 /* Every interactive element clears the minimum tap target (NFR-ACC-01) */
-button, a[role="button"], input[type="submit"] {
+/* ...except the box of a checkbox or radio, which Radix also renders as a
+   <button>: its target is the Label around it, not the 20px box. */
+button:not([role="checkbox"], [role="radio"]), a[role="button"], input[type="submit"] {
   min-height: var(--tap-target);
 }
 

@@ -119,13 +119,13 @@ sync-reference: ## Refresh catalogue and geography replicas in every tenant
 
 test: ## Run all tests
 	$(PHP) ./vendor/bin/pest
-	pnpm --filter web test -- --run
+	pnpm test
 
 lint: ## Style and static analysis
 	$(PHP_ISO) ./vendor/bin/pint --test
 	$(PHP_ISO) ./vendor/bin/phpstan analyse --memory-limit=1G
-	pnpm --filter web lint
-	pnpm --filter web exec tsc --noEmit
+	pnpm lint
+	pnpm typecheck
 
 format: ## Fix formatting
 	$(PHP_ISO) ./vendor/bin/pint
@@ -136,7 +136,7 @@ format: ## Fix formatting
 # would otherwise have surfaced in a Docker build minutes later.
 check: ## Everything CI runs. Do this before pushing
 	@$(MAKE) --no-print-directory lint
-	pnpm --filter web build
+	pnpm build
 	@$(MAKE) --no-print-directory test
 
 types: ## Regenerate the OpenAPI client (HW-E01-F04-T02)

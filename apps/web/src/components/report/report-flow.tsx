@@ -1,18 +1,15 @@
 'use client';
 
+import dynamic from 'next/dynamic';
 import Link from 'next/link';
 import Script from 'next/script';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 
-import { CategoryGrid } from '@/components/report/category-grid';
-import { DetailsStep } from '@/components/report/details-step';
+import { Alert, AlertDescription, AlertTitle } from '@workspace/ui/components/alert';
+import { Button } from '@workspace/ui/components/button';
+import { Card, CardContent } from '@workspace/ui/components/card';
+import { Skeleton } from '@workspace/ui/components/skeleton';
 import { Receipt } from '@/components/report/receipt';
-import { ReviewStep } from '@/components/report/review-step';
-import { WardStep } from '@/components/report/ward-step';
-import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
-import { Button } from '@/components/ui/button';
-import { Card, CardContent } from '@/components/ui/card';
-import { Skeleton } from '@/components/ui/skeleton';
 import { formatNumber } from '@/i18n/config';
 import type { Locale } from '@/i18n/config';
 import type { LocalLevelSummary } from '@/lib/api';
@@ -38,6 +35,33 @@ import {
   wardBlock,
   type WardChoice,
 } from '@/lib/report';
+
+/*
+ * The gate is always drawn first, and somebody signed out never gets past it,
+ * so the form's controls are not part of the page's first load. All four come
+ * from one module on purpose — see steps.ts.
+ */
+const loadSteps = () => import('@/components/report/steps');
+const StepLoading = () => <Skeleton className="h-40 w-full" />;
+
+// The options are repeated because Next reads them at build time and accepts
+// only a literal.
+const WardStep = dynamic(() => loadSteps().then((steps) => steps.WardStep), {
+  ssr: false,
+  loading: StepLoading,
+});
+const CategoryGrid = dynamic(() => loadSteps().then((steps) => steps.CategoryGrid), {
+  ssr: false,
+  loading: StepLoading,
+});
+const DetailsStep = dynamic(() => loadSteps().then((steps) => steps.DetailsStep), {
+  ssr: false,
+  loading: StepLoading,
+});
+const ReviewStep = dynamic(() => loadSteps().then((steps) => steps.ReviewStep), {
+  ssr: false,
+  loading: StepLoading,
+});
 
 /**
  * Reporting an issue (HW-E11-F02-T01, T02; docs/09 §5.5).
@@ -429,7 +453,7 @@ export function ReportFlow({
         </CardContent>
       </Card>
 
-      <nav className="flex items-center justify-between gap-3">
+      <div className="flex items-center justify-between gap-3">
         <Button
           type="button"
           variant="outline"
@@ -450,7 +474,7 @@ export function ReportFlow({
             {copy.next}
           </Button>
         )}
-      </nav>
+      </div>
 
       {turnstileSiteKey === null ? null : (
         <Script src="https://challenges.cloudflare.com/turnstile/v0/api.js" strategy="lazyOnload" />

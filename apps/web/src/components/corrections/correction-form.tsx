@@ -5,11 +5,14 @@ import Script from 'next/script';
 import { useState } from 'react';
 import type { FormEvent } from 'react';
 
-import { AccountPanel, Field, FormError } from '@/components/account/account-panel';
+import { Alert, AlertDescription } from '@workspace/ui/components/alert';
+import { Button } from '@workspace/ui/components/button';
+import { Input } from '@workspace/ui/components/input';
+import { NativeSelect, NativeSelectOption } from '@workspace/ui/components/native-select';
+import { Textarea } from '@workspace/ui/components/textarea';
+import { AccountPanel, FormError } from '@/components/account/account-panel';
+import { FormField } from '@/components/form/form-field';
 import type { Copy } from '@/components/account/account-panel';
-import { Alert, AlertDescription } from '@/components/ui/alert';
-import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
 import type { Locale } from '@/i18n/config';
 import { interpret, waitMessage } from '@/lib/account-auth';
 import { MAX_MESSAGE, municipalityFromPath, remainingMessage } from '@/lib/corrections';
@@ -174,46 +177,42 @@ export function CorrectionForm({
 
       <form onSubmit={send} className="space-y-4">
         {fromPage === null ? (
-          <Field
+          <FormField
             label={copy['corrections.municipality']}
             htmlFor="municipality"
             help={copy['corrections.municipalityHelp']}
             error={errors.municipality}
           >
             {/*
-              A plain select rather than the shadcn one: this is the only
+              The native select rather than the Radix one: this is the only
               control on the page that a reader on a slow connection must be
               able to use before any JavaScript settles, and the native
               control is also the one their phone already knows how to open.
             */}
-            <select
+            <NativeSelect
               id="municipality"
               name="municipality"
               required
               value={municipality}
               onChange={(event) => setMunicipality(event.target.value)}
-              className="flex h-12 w-full rounded-control border border-input bg-card px-3 py-2 text-base text-foreground"
             >
-              <option value="">{copy['corrections.municipalityChoose']}</option>
+              <NativeSelectOption value="">{copy['corrections.municipalityChoose']}</NativeSelectOption>
               {municipalities.map((choice) => (
-                <option key={choice.path} value={choice.path}>
+                <NativeSelectOption key={choice.path} value={choice.path}>
                   {choice.label}
-                </option>
+                </NativeSelectOption>
               ))}
-            </select>
-          </Field>
+            </NativeSelect>
+          </FormField>
         ) : null}
 
-        <Field
+        <FormField
           label={copy['corrections.message']}
           htmlFor="message"
           help={copy['corrections.messageHelp']}
           error={errors.message}
         >
-          {/* The same plain textarea and the same classes the report
-              form's description box uses (details-step.tsx): one control
-              styled in two places is one that drifts. */}
-          <textarea
+          <Textarea
             id="message"
             name="message"
             required
@@ -221,9 +220,8 @@ export function CorrectionForm({
             maxLength={MAX_MESSAGE}
             value={message}
             onChange={(event) => setMessage(event.target.value)}
-            className="flex min-h-32 w-full rounded-control border border-input bg-card px-3 py-2 text-base text-foreground"
           />
-        </Field>
+        </FormField>
 
         {/*
           aria-live, so a reader using a screen reader hears the count change
@@ -234,23 +232,23 @@ export function CorrectionForm({
           {copy['corrections.remaining'].replaceAll('{count}', String(left))}
         </p>
 
-        <Field
+        <FormField
           label={copy['corrections.source']}
           htmlFor="suggested_source_url"
           help={copy['corrections.sourceHelp']}
           error={errors.suggested_source_url}
         >
           <Input id="suggested_source_url" name="suggested_source_url" type="url" inputMode="url" />
-        </Field>
+        </FormField>
 
-        <Field
+        <FormField
           label={copy['corrections.contact']}
           htmlFor="reporter_contact"
           help={copy['corrections.contactHelp']}
           error={errors.reporter_contact}
         >
           <Input id="reporter_contact" name="reporter_contact" type="text" autoComplete="email" />
-        </Field>
+        </FormField>
 
         {turnstileSiteKey === null ? null : (
           <div>

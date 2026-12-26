@@ -651,7 +651,9 @@ absolute floors beneath it · `D-102` distinct senders, not reports ·
 sentence · `D-107` the API's English stays as the fallback ·
 `D-108` a refusal's numbers go through formatNumber too ·
 `D-109` page weight is measured in a browser and ratcheted, and next/font's
-preload is off because it defeats unicode-range.
+preload is off because it defeats unicode-range ·
+`D-111` the primitives are a workspace package run through Turborepo ·
+`D-112` a heavy primitive is loaded when it is needed.
 
 Full text and reasoning in `DECISIONS.md` up to `D-016`; from `D-017` on, under
 "Decided" in `CHANGELOG.md`.

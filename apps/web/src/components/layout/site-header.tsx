@@ -1,9 +1,9 @@
 import { Search } from 'lucide-react';
 import Link from 'next/link';
 
+import { buttonVariants } from '@workspace/ui/components/button';
 import { AccountArea } from '@/components/layout/account-area';
 import { BetaBanner } from '@/components/layout/beta-banner';
-import { buttonVariants } from '@/components/ui/button';
 import type { Locale } from '@/i18n/config';
 
 export function SiteHeader({

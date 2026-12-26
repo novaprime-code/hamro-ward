@@ -5,11 +5,12 @@ import { useRouter } from 'next/navigation';
 import { useCallback, useEffect, useState } from 'react';
 import type { FormEvent } from 'react';
 
-import { AccountPanel, Field, FormError, PasswordField } from '@/components/account/account-panel';
+import { Alert, AlertDescription } from '@workspace/ui/components/alert';
+import { Button } from '@workspace/ui/components/button';
+import { Input } from '@workspace/ui/components/input';
+import { AccountPanel, FormError, PasswordField } from '@/components/account/account-panel';
+import { FormField } from '@/components/form/form-field';
 import type { Copy } from '@/components/account/account-panel';
-import { Alert, AlertDescription } from '@/components/ui/alert';
-import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
 import type { Locale } from '@/i18n/config';
 import {
   ensureCsrfCookie,
@@ -147,9 +148,9 @@ export function SignInForm({ copy, locale, next }: { copy: Copy; locale: Locale;
       {notice === null ? null : <p className="mb-4 text-sm text-muted-foreground">{notice}</p>}
 
       <form onSubmit={signIn} className="space-y-4">
-        <Field label={copy.email} htmlFor="email">
+        <FormField label={copy.email} htmlFor="email">
           <Input id="email" name="email" type="email" autoComplete="username" required />
-        </Field>
+        </FormField>
 
         <PasswordField label={copy.password} name="password" copy={copy} />
 

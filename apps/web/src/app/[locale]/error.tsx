@@ -4,10 +4,10 @@ import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { useEffect } from 'react';
 
+import { Button, buttonVariants } from '@workspace/ui/components/button';
+import { cn } from '@workspace/ui/lib/utils';
 import { StateNotice } from '@/components/civic/state-notice';
-import { Button, buttonVariants } from '@/components/ui/button';
 import { clientTranslator, localeFromPathname } from '@/i18n/client-messages';
-import { cn } from '@/lib/utils';
 
 /**
  * The error boundary for everything under a locale.

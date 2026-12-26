@@ -5,12 +5,17 @@ import Link from 'next/link';
 import { useCallback, useEffect, useState } from 'react';
 import type { FormEvent } from 'react';
 
-import { AccountPanel, Field, FormError } from '@/components/account/account-panel';
+import { Alert, AlertDescription } from '@workspace/ui/components/alert';
+import { Badge } from '@workspace/ui/components/badge';
+import { Button } from '@workspace/ui/components/button';
+import { Card, CardContent } from '@workspace/ui/components/card';
+import { FieldLegend, FieldSet } from '@workspace/ui/components/field';
+import { Label } from '@workspace/ui/components/label';
+import { NativeSelect, NativeSelectOption } from '@workspace/ui/components/native-select';
+import { RadioGroup, RadioGroupItem } from '@workspace/ui/components/radio-group';
+import { AccountPanel, FormError } from '@/components/account/account-panel';
+import { FormField } from '@/components/form/form-field';
 import type { Copy } from '@/components/account/account-panel';
-import { Alert, AlertDescription } from '@/components/ui/alert';
-import { Badge } from '@/components/ui/badge';
-import { Button } from '@/components/ui/button';
-import { Card, CardContent } from '@/components/ui/card';
 import { formatNumber } from '@/i18n/config';
 import type { Locale } from '@/i18n/config';
 import { pick } from '@/lib/api';
@@ -186,58 +191,54 @@ export function MyWards({
           </Alert>
         ) : (
           <form onSubmit={add} className="space-y-4">
-            <Field label={copy['wards.municipality']} htmlFor="slug_path">
-              <select
+            <FormField label={copy['wards.municipality']} htmlFor="slug_path">
+              <NativeSelect
                 id="slug_path"
                 value={slugPath}
                 onChange={(event) => {
                   setSlugPath(event.target.value);
                   setWardNumber('');
                 }}
-                className="flex h-12 w-full rounded-control border border-input bg-card px-3 py-2 text-base text-foreground"
                 required
               >
-                <option value="">{copy['wards.choose']}</option>
+                <NativeSelectOption value="">{copy['wards.choose']}</NativeSelectOption>
                 {localLevels.map((level) => (
-                  <option key={level.slug_path} value={level.slug_path}>
+                  <NativeSelectOption key={level.slug_path} value={level.slug_path}>
                     {pick(level.name, locale)}
                     {level.type === null ? '' : ` · ${typeLabels[level.type] ?? ''}`}
-                  </option>
+                  </NativeSelectOption>
                 ))}
-              </select>
-            </Field>
+              </NativeSelect>
+            </FormField>
 
-            <Field label={copy['wards.wardNumber']} htmlFor="ward_number">
-              <select
+            <FormField label={copy['wards.wardNumber']} htmlFor="ward_number">
+              <NativeSelect
                 id="ward_number"
                 value={wardNumber}
                 onChange={(event) => setWardNumber(event.target.value)}
                 disabled={chosen === null}
-                className="flex h-12 w-full rounded-control border border-input bg-card px-3 py-2 text-base text-foreground disabled:opacity-50"
                 required
               >
-                <option value="">{copy['wards.choose']}</option>
+                <NativeSelectOption value="">{copy['wards.choose']}</NativeSelectOption>
                 {wardNumbers(chosen?.wards ?? 0).map((number) => (
-                  <option key={number} value={number}>
+                  <NativeSelectOption key={number} value={number}>
                     {formatNumber(number, locale)}
-                  </option>
+                  </NativeSelectOption>
                 ))}
-              </select>
-            </Field>
+              </NativeSelect>
+            </FormField>
 
-            <fieldset className="space-y-1.5">
-              <legend className="block text-sm font-medium">{copy['wards.relationship']}</legend>
-              <div className="space-y-2">
+            <FieldSet>
+              <FieldLegend id="relationship-legend">{copy['wards.relationship']}</FieldLegend>
+              <RadioGroup
+                name="relationship"
+                aria-labelledby="relationship-legend"
+                value={relationship}
+                onValueChange={(value) => setRelationship(value as Relationship)}
+              >
                 {RELATIONSHIPS.map((option) => (
-                  <label key={option} className="flex items-start gap-3 text-base">
-                    <input
-                      type="radio"
-                      name="relationship"
-                      value={option}
-                      checked={relationship === option}
-                      onChange={() => setRelationship(option)}
-                      className="mt-1 size-5"
-                    />
+                  <Label key={option} className="items-start gap-3 text-base font-normal">
+                    <RadioGroupItem value={option} className="mt-0.5" />
                     <span>
                       {copy[`wards.relationship.${option}`]}
                       {canBePrimary(option) ? null : (
@@ -246,10 +247,10 @@ export function MyWards({
                         </span>
                       )}
                     </span>
-                  </label>
+                  </Label>
                 ))}
-              </div>
-            </fieldset>
+              </RadioGroup>
+            </FieldSet>
 
             <Button type="submit" className="w-full" disabled={busy || chosen === null || wardNumber === ''}>
               {busy ? copy.working : copy['wards.add']}

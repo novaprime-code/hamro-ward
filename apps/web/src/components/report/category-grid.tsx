@@ -1,5 +1,6 @@
 'use client';
 
+import { Toggle } from '@workspace/ui/components/toggle';
 import { iconFor } from '@/components/civic/category-icon';
 import type { Locale } from '@/i18n/config';
 import { type Category, type CategoryKey, named } from '@/lib/report';
@@ -39,17 +40,15 @@ export function CategoryGrid({
 
           return (
             <li key={category.key}>
-              <button
-                type="button"
-                aria-pressed={chosen === category.key}
-                onClick={() => onChoose(category.key)}
-                className={`flex size-full min-h-24 flex-col items-center justify-center gap-2 rounded-control border p-3 text-center text-base ${
-                  chosen === category.key ? 'border-primary bg-muted font-medium' : 'border-border bg-card'
-                }`}
+              <Toggle
+                variant="outline"
+                pressed={chosen === category.key}
+                onPressedChange={() => onChoose(category.key)}
+                className="size-full min-h-24 flex-col p-3 text-center"
               >
                 {Icon === null ? null : <Icon aria-hidden="true" className="size-6" />}
                 <span>{named(category.label, locale)}</span>
-              </button>
+              </Toggle>
             </li>
           );
         })}

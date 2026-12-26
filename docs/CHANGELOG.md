@@ -2,6 +2,49 @@
 
 Project documentation and architecture changes. Newest first.
 
+## 2026-12-26 — Phase AL: one set of controls, in a shared package
+
+`D-017` adopted shadcn/ui, but only seven primitives were ever added, so every
+select, textarea, checkbox, radio, menu and toggle was still written by hand
+where it was used — the same class string for a select existed in five places.
+
+### Decided
+
+* **`D-111` — the primitives are a workspace package, and Turborepo runs the
+  checks.** `packages/ui` (`@workspace/ui`) follows shadcn's own monorepo
+  layout. The palettes and `globals.css` stay in `apps/web`: they are the
+  product's identity, and there is one app.
+* **`D-112` — a heavy primitive is loaded when it is needed.** Radix's menu
+  loads only for somebody signed in, and the report form's four steps load as
+  one chunk after the sign-in gate. One chunk rather than four, so a dropped
+  connection cannot strand somebody between steps.
+
+### Changed
+
+* Added from the registry, edited as `D-017` requires: `Label`, `Field`,
+  `Textarea`, `NativeSelect`, `Checkbox`, `RadioGroup`, `Toggle`,
+  `InputGroup`, `DropdownMenu`. Every hand-written control now uses them.
+* The account menu gained arrow-key movement and focus handling, which its
+  `role="menu"` had promised and not delivered.
+* Staff filters now clear the 44px target; they were about 30px.
+
+### Fixed
+
+* The report form's Back/Continue row was a second unnamed `<nav>`. It is a
+  `<div>`: those are form buttons, not navigation.
+* The report form's file input was off-screen but still focusable: a second,
+  unnamed tab stop beside its own button. Both of these sit behind sign-in,
+  where the accessibility gate does not look.
+* `apps/web/pnpm-workspace.yaml` is gone. It was a generated placeholder that
+  made pnpm treat `apps/web` as its own workspace.
+
+### Measured
+
+JavaScript on first visit, signed out: the report page went from 193.6 to
+188.7 KB, and the others rose by between 0.8 and 1.6 KB. Somebody signed in
+who opens the form downloads the steps on top of that, so the whole form costs
+more than it did. The gate does not see that, because it has no API.
+
 ## 2026-12-26 — Phase AK: taking the four open dependency bumps
 
 Four Dependabot pull requests, taken together because they all rewrite

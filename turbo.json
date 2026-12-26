@@ -1,0 +1,34 @@
+{
+  "$schema": "https://turbo.build/schema.json",
+  "tasks": {
+    "build": {
+      "dependsOn": ["^build"],
+      "inputs": ["$TURBO_DEFAULT$", ".env*"],
+      "env": [
+        "API_INTERNAL_URL",
+        "HW_ADMIN_HOST",
+        "HW_RATE_LIMIT_PER_MINUTE",
+        "HW_SITE_URL",
+        "HW_THEME",
+        "MEDIA_PUBLIC_ORIGIN",
+        "NEXT_PUBLIC_*",
+        "TURNSTILE_SITE_KEY"
+      ],
+      "outputs": [".next/**", "!.next/cache/**", "!.next/dev/**"]
+    },
+    "dev": {
+      "cache": false,
+      "persistent": true,
+      "passThroughEnv": ["*"]
+    },
+    "lint": {
+      "dependsOn": ["^lint"]
+    },
+    "typecheck": {
+      "dependsOn": ["^typecheck"]
+    },
+    "test": {
+      "inputs": ["$TURBO_DEFAULT$", "$TURBO_ROOT$/packages/ui/src/**"]
+    }
+  }
+}
