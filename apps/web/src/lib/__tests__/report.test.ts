@@ -196,17 +196,44 @@ describe('interpretSubmission', () => {
   });
 
   it('puts a validation error beside its field', () => {
+    // toMatchObject, not toEqual: an invalid outcome also carries the machine-
+    // readable rules (HW-E15-F03-T02), which the next test is about.
     expect(
       interpretSubmission(
         422,
         { message: 'The given data was invalid.', errors: { title: ['The title must be at least 5 characters.'] } },
         fallback,
       ),
-    ).toEqual({
+    ).toMatchObject({
       kind: 'invalid',
       errors: { title: 'The title must be at least 5 characters.' },
       message: 'The given data was invalid.',
     });
+  });
+
+  it('carries the rules a field failed, so the browser can say it in Nepali', () => {
+    const outcome = interpretSubmission(
+      422,
+      {
+        message: 'The given data was invalid.',
+        errors: { title: ['The title must be at least 5 characters.'] },
+        rules: { title: [{ rule: 'min', parameters: ['5'], type: 'string' }] },
+      },
+      fallback,
+    );
+
+    expect(outcome).toMatchObject({
+      kind: 'invalid',
+      rules: { title: [{ rule: 'min', parameters: ['5'], type: 'string' }] },
+    });
+  });
+
+  it('still reads a 422 from an API that sends no rules', () => {
+    // The member was added without taking anything away, so a response from
+    // before it existed still puts the English beside the field.
+    const outcome = interpretSubmission(422, { message: 'Invalid.', errors: { title: ['Too short.'] } }, fallback);
+
+    expect(outcome).toMatchObject({ kind: 'invalid', errors: { title: 'Too short.' }, rules: {} });
   });
 
   it('has something to say when the answer is not a problem document', () => {
