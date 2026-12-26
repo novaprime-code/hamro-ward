@@ -59,7 +59,13 @@ export function PhotographPicker({
    * kilobytes and nothing else.
    */
   const live = useRef<string[]>([]);
-  live.current = photos.map((photo) => photo.preview);
+
+  // Synced in an effect, not written during render: a render can be thrown
+  // away or replayed, and a ref written in one that never commits leaves this
+  // list describing photographs the user does not have.
+  useEffect(() => {
+    live.current = photos.map((photo) => photo.preview);
+  }, [photos]);
 
   useEffect(
     () => () => {

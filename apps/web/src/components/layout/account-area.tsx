@@ -85,9 +85,15 @@ export function AccountArea({
     await fortifyRequest('POST', '/logout');
     setOpen(false);
     setMe(null);
-    // A full reload, not a router refresh: signing out changes nothing that
-    // is rendered on the server, and the pages this visitor has cached in
-    // the client router were never user-specific to begin with.
+    /*
+     * A full reload, not a router refresh: signing out changes nothing that
+     * is rendered on the server, and the pages this visitor has cached in
+     * the client router were never user-specific to begin with.
+     *
+     * The rule below wants router.push, which keeps that client cache — the
+     * one thing a sign-out should not keep. Discarding it is the point.
+     */
+    // eslint-disable-next-line @next/next/no-location-assign-relative-destination -- see above
     window.location.assign(`/${locale}`);
   }
 

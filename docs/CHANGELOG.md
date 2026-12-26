@@ -2,6 +2,45 @@
 
 Project documentation and architecture changes. Newest first.
 
+## 2026-12-26 — Phase AK: taking the four open dependency bumps
+
+Four Dependabot pull requests, taken together because they all rewrite
+`pnpm-lock.yaml` and two of them touch the same ESLint config.
+
+**No new decision numbers:** nothing here is a choice about the product.
+
+### Taken
+
+* **The minor and patch group** (293): two Radix primitives, `tailwind-merge`,
+  `@tailwindcss/postcss`, `tailwindcss`, and a Playwright patch. The gates
+  drive the container's pre-installed Chromium by path rather than a browser
+  Playwright fetches, so 1.66.1 changes nothing for them.
+* **`lucide-react` 0.454 → 1.96** (296): a major only because the library left
+  `0.x`. All 24 icons this codebase imports exist under the same names,
+  checked against the installed package.
+* **`eslint` 9 → 10 and `eslint-config-next` 15 → 16** (294 and 295), which had
+  to go together: 295 is the half of the Next 16 move that was left behind, and
+  294 alone leaves `eslint-plugin-react` on a peer range that stops at 9.
+
+### Fixed
+
+* **`photograph-picker` wrote a ref during render.** It tracked the object URLs
+  of chosen photographs so they could be revoked at unmount. A render can be
+  discarded or replayed, and a ref written by one that never commits leaves
+  that list naming photographs the user does not have. It syncs in an effect
+  now. This was the one real finding of twelve that the new rules reported;
+  `14` §7 records the other eleven and why each does not hold.
+
+### Noted
+
+* **`FlatCompat` is gone from `eslint.config.mjs`.** `eslint-config-next` 16
+  ships native flat configs, and loading them through the compat layer fails
+  outright: the eslintrc schema validator cannot serialise a config whose
+  plugin reference closes a circle.
+* **The weight gate recorded its first drift.** The heaviest page went from
+  191.7 to 193.6 KB of JavaScript across these bumps — well inside the 210 KB
+  budget, and exactly the kind of movement that was invisible before `D-109`.
+
 ## 2026-12-25 — Phase AJ: weighing what a page actually costs
 
 `09` §9 promised four checks and, until today, ran one. This is the second:

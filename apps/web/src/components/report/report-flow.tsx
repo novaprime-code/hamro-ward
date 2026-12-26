@@ -176,6 +176,7 @@ export function ReportFlow({
 
   useEffect(() => {
     if (prefilled !== null && gate.name === 'ready') {
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- the state is set after an await, not synchronously; see docs/14 §7
       chooseWard(prefilled);
     }
   }, [prefilled, gate.name, chooseWard]);

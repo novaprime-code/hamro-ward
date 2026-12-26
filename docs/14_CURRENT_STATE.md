@@ -458,6 +458,28 @@ the rota being real (`HW-E14-F03-T02`).
 
 ## 7. Known debt
 
+* **Eleven React Compiler lint findings are suppressed per line, with the
+  reason at each site.** `eslint-config-next` 16 turns these rules on, and each
+  of the eleven was checked rather than waved away:
+  * *Eight* `react-hooks/set-state-in-effect` on the load-on-mount effects
+    (`my-reports`, `my-wards`, `sign-in-form`, `report-flow`, `audit-log`,
+    `moderation-queue`, `moderation-review`, `staff-sign-in`). The state is set
+    after an `await`, in a later microtask, so it is not synchronous. Verified
+    by writing both shapes into a scratch file: the rule reports an awaited
+    `setState` identically to a bare one in an effect body.
+  * *Two* `react-hooks/static-components` at the icon call sites in
+    `issue/[code]/page.tsx` and `my-report.tsx`. `iconFor` looks up a
+    module-level table and returns the same `LucideIcon` reference every
+    render, so nothing is created and no subtree can remount. Two of its four
+    call sites are reported and two are not.
+  * *One* `@next/next/no-location-assign-relative-destination` on sign-out,
+    which suggests `router.push`. That keeps the client router cache, which is
+    the one thing a sign-out must not keep.
+
+  They are suppressed per line rather than switched off in the config, so a
+  genuine violation of either rule in new code still fails. If a later release
+  teaches these rules about `await` boundaries and stable references, the
+  directives will report as unused and can go.
 * **`ci-api.yml` has no `docker build` smoke check.** The web workflow already
   runs `pnpm --filter web build`; the API image is only built after merge.
 * **`09` §6 and `12` §12.3 disagree about the reporter on the review screen.**

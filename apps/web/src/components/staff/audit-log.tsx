@@ -66,6 +66,7 @@ function AuditBody({ tenantKey }: { tenantKey: string }) {
   );
 
   useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- the state is set after an await, not synchronously; see docs/14 §7
     void read(null, false);
   }, [read]);
 
