@@ -74,6 +74,28 @@
   --font-display: var(--font-anek-deva), var(--font-anek-latin), system-ui, sans-serif;
   --font-sans: var(--font-noto-deva), var(--font-noto-latin), system-ui, sans-serif;
 
+  /*
+   * For a word of Devanagari on an otherwise Latin page (`D-109`).
+   *
+   * A webfont is downloaded when it is used to render something, however
+   * little: the one word "नेपाली" in the report form's language chooser was
+   * costing every English page 370 KB of Devanagari subsets — more than the
+   * rest of the page put together, for six glyphs of UI chrome. The
+   * page-weight gate found it on its first run; docs/09 had recorded an
+   * English page as ~69 KB, which it had never been.
+   *
+   * The device's own Devanagari comes first here, so that word renders
+   * without a download. The webfonts stay at the end rather than being
+   * dropped: a device with no Devanagari at all still gets the glyphs instead
+   * of empty boxes, and pays the 370 KB only then — which is the one case
+   * where the 370 KB buys something.
+   *
+   * Not for body text. A Nepali page is set in the real typeface; this is for
+   * the few places where a script appears outside its own page.
+   */
+  --font-incidental: 'Noto Sans Devanagari', 'Nirmala UI', 'Kohinoor Devanagari', 'Devanagari Sangam MN',
+    'Mangal', system-ui, var(--font-noto-deva), var(--font-noto-latin), sans-serif;
+
   /* --- radius ------------------------------------------------------------- */
   /* shadcn components use rounded-sm/md/lg/xl; these derive from the card
      radius so a palette or shape change still happens in one place. */

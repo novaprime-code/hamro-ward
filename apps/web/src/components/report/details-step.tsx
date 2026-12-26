@@ -7,6 +7,12 @@ import type { Locale } from '@/i18n/config';
 import type { DraftPhoto } from '@/lib/photos';
 import { type Draft, fill, type Limits, problemMessage, problems, remaining } from '@/lib/report';
 
+/*
+ * The one place a script appears outside its own page: an English reader
+ * still picks "नेपाली" by its own name. font-incidental renders it with the
+ * device's Devanagari rather than downloading 370 KB of webfont for six
+ * glyphs (`D-109`, globals.css).
+ */
 const LANGUAGE_NAMES: Record<Locale, string> = { ne: 'नेपाली', en: 'English' };
 
 /**
@@ -103,10 +109,10 @@ export function DetailsStep({
           id="report_language"
           value={draft.language}
           onChange={(event) => onChange({ language: event.target.value as Locale })}
-          className="flex h-12 w-full rounded-control border border-input bg-card px-3 py-2 text-base text-foreground"
+          className="flex h-12 w-full rounded-control border border-input bg-card px-3 py-2 text-base font-incidental text-foreground"
         >
           {LOCALES.map((option) => (
-            <option key={option} value={option}>
+            <option key={option} value={option} lang={option}>
               {LANGUAGE_NAMES[option]}
             </option>
           ))}

@@ -49,7 +49,17 @@ export async function POST(request: Request): Promise<Response> {
   }
 
   for (const tag of tags) {
-    revalidateTag(tag);
+    /*
+     * `{ expire: 0 }` is Next 16's spelling of what `revalidateTag(tag)`
+     * meant in Next 15, which is what this route has always wanted: the API
+     * says a ward's data changed, and the cached page should stop being
+     * served, not keep being served while it refreshes. Next treats a missing
+     * profile and an `expire` of 0 identically, so this preserves the
+     * behaviour exactly rather than choosing a new one — the signature gained
+     * a required argument in Next 16, it did not change its mind about the
+     * default.
+     */
+    revalidateTag(tag, { expire: 0 });
   }
 
   return Response.json({ revalidated: tags });

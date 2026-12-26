@@ -178,7 +178,20 @@ final class SeedDemoGeography
     {
         $unit = AdminUnit::query()->find($id) ?? new AdminUnit;
 
-        $unit->forceFill(['id' => $id, ...$attributes])->save();
+        /*
+         * setAttribute rather than forceFill: these keys are built at runtime,
+         * and Larastan 3.16 types forceFill's argument as the model's own
+         * properties, which a runtime-built array cannot prove. This writes
+         * the same columns, past the fillable guard just the same, and says
+         * so in a way analysis can follow.
+         */
+        $unit->setAttribute('id', $id);
+
+        foreach ($attributes as $column => $value) {
+            $unit->setAttribute($column, $value);
+        }
+
+        $unit->save();
 
         return $unit;
     }

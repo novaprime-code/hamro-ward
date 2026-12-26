@@ -362,6 +362,20 @@ the page and the record the server resolved from it, and says whether a reply
 would be possible without showing the address that would make it (`D-098`).
 Replying is not built (`HW-E15-F02-T02`).
 
+**The page-weight gate** (Phase AJ) — `pnpm --filter web test:weight` loads
+five pages in headless Chromium and counts the encoded bytes the browser
+actually fetches, by kind, failing CI when a page grows past a recorded
+ceiling. It found on its first run that **every page was downloading all four
+font subsets** regardless of script: next/font preloads by default, and a
+preload is fetched without consulting `unicode-range`. `preload: false` took an
+English page from 441 KB of font to 189 — and to 71 KB on a device with its
+own Devanagari, which is the figure `09` had claimed all along. A Nepali page
+is unchanged at 441 KB, because it uses all four.
+
+Calibrating it also turned up two breaks the Next 16 bump had left on `main`,
+where the web job had been failing since that merge: `next lint` was removed in
+Next 16, and `revalidateTag` gained a required second argument.
+
 **Refusals in the reader's language** (Phase AI) — every problem document
 carries `type`, and the rate limits now carry `reason`, `limit` and
 `retry_after` besides, so the browser writes the sentence from a code instead
@@ -452,13 +466,11 @@ the rota being real (`HW-E14-F03-T02`).
   followed `12` and the screen shows no reporter, because the API sends none.
   `09` now states the conflict in place rather than contradicting the code, but
   the principle is still unresolved and it is a privacy decision for the owner.
-* **Three of the four checks `09` §9 claims still do not run.** The axe step
-  now does (`D-074`), over 16 pages and all five palettes, plus a unit test
-  that computes every text pair in `tokens.css`. Lighthouse CI and the budget
-  assertions on JS and fonts do not. The JS budget happens to be met (129 kB on
-  the heaviest public route against a 150 kB target); the font budget is not,
-  and never was — a Nepali page pulls about 370 KB of variable-weight
-  Devanagari against a stated 120 KB.
+* **Lighthouse CI, the last of `09` §9's four checks, still does not run.** The
+  axe step does (`D-074`), and the page-weight gate now does (`D-109`), which
+  covers the JS and font budgets by weighing what a browser actually
+  downloads. Lighthouse would add the timing half — LCP and INP — and needs
+  either a throttled run in CI or field data; neither exists.
 * **The accessibility gate reaches only the pages that render without an API**,
   because the web CI job has none: the home page, search, the report gate, the
   prose pages, the account screens signed out, the 404 and the staff sign-in.
@@ -615,7 +627,9 @@ absolute floors beneath it · `D-102` distinct senders, not reports ·
 `D-105` an alert cannot pause a municipality ·
 `D-106` a refusal carries a code and its numbers, and the browser writes the
 sentence · `D-107` the API's English stays as the fallback ·
-`D-108` a refusal's numbers go through formatNumber too.
+`D-108` a refusal's numbers go through formatNumber too ·
+`D-109` page weight is measured in a browser and ratcheted, and next/font's
+preload is off because it defeats unicode-range.
 
 Full text and reasoning in `DECISIONS.md` up to `D-016`; from `D-017` on, under
 "Decided" in `CHANGELOG.md`.

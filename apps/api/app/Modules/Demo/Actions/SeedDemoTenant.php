@@ -125,7 +125,20 @@ final class SeedDemoTenant
         /** @var TModel $row */
         $row = $model::query()->find($id) ?? new $model;
 
-        $row->forceFill(['id' => $id, ...$attributes])->save();
+        /*
+         * setAttribute rather than forceFill: these keys are built at runtime,
+         * and Larastan 3.16 types forceFill's argument as the model's own
+         * properties, which a runtime-built array cannot prove. This writes
+         * the same columns, past the fillable guard just the same, and says
+         * so in a way analysis can follow.
+         */
+        $row->setAttribute('id', $id);
+
+        foreach ($attributes as $column => $value) {
+            $row->setAttribute($column, $value);
+        }
+
+        $row->save();
 
         return $row;
     }
