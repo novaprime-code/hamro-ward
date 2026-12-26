@@ -18,6 +18,7 @@ import type { SavedWard } from '@/lib/account-wards';
 import { fortifyRequest, type FortifyResponse } from '@/lib/fortify';
 import { type DraftPhoto, readyIds } from '@/lib/photos';
 import { type Refusal, readRefusal } from '@/lib/refusals';
+import { type FieldRule, readFieldRules } from '@/lib/validation';
 
 export type CategoryKey = string;
 
@@ -360,7 +361,7 @@ export type Outcome =
   | { kind: 'signed-out' }
   | { kind: 'throttled'; retryAfterSeconds: number; message: string; refusal: Refusal }
   | { kind: 'out-of-scope'; reason: 'not-saved' | 'in-cooldown'; availableFrom: string | null; message: string }
-  | { kind: 'invalid'; errors: Record<string, string>; message: string }
+  | { kind: 'invalid'; errors: Record<string, string>; rules: Record<string, FieldRule[]>; message: string }
   | { kind: 'refused'; message: string; refusal: Refusal };
 
 /**
@@ -452,7 +453,7 @@ export function interpretSubmission(status: number, body: unknown, fallback: str
       }
     }
 
-    return { kind: 'invalid', errors, message: detail };
+    return { kind: 'invalid', errors, rules: readFieldRules(body), message: detail };
   }
 
   return { kind: 'refused', message: detail, refusal: readRefusal(body, fallback) };

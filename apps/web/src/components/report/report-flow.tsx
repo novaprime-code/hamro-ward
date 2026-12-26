@@ -17,6 +17,7 @@ import { fetchMe, type Me } from '@/lib/account-auth';
 import { listWards, readList, type SavedWard } from '@/lib/account-wards';
 import { ensureCsrfCookie } from '@/lib/fortify';
 import { refusalSentence } from '@/lib/refusals';
+import { fieldSentences } from '@/lib/validation';
 import {
   type Draft,
   EMPTY_DRAFT,
@@ -267,7 +268,20 @@ export function ReportFlow({
           setStep('ward');
           break;
         case 'invalid':
-          setFieldErrors(outcome.errors);
+          // Named with the same words the labels on step 3 use.
+          setFieldErrors(
+            fieldSentences(
+              outcome.rules,
+              outcome.errors,
+              {
+                title: copy['details.titleLabel'],
+                description: copy['details.descriptionLabel'],
+                media_ids: copy['details.photosLabel'],
+              },
+              copy,
+              locale,
+            ),
+          );
           setError(outcome.message);
           // The offending field is back on step 3, and sitting on the review
           // screen with an error about a field that is not on it is a dead end.

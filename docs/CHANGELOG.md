@@ -2,6 +2,58 @@
 
 Project documentation and architecture changes. Newest first.
 
+## 2026-12-26 — Phase AM: a rejected field in the reader's language
+
+Phase AI gave every refusal a code the browser could translate, and left one
+thing in English: Laravel's per-field validation text. `14` §7 carried it as
+debt and `06` §16 as the exception to its own rule. This closes both
+(`HW-E15-F03-T02`).
+
+**Decision numbers start at `D-113`.**
+
+### Built
+
+* **A 422 under `api/v1` now carries `rules`.** Alongside `errors`, which is
+  Laravel's English, each rejected field names what it failed, with which
+  arguments, and — for the size rules — which kind of value is being measured.
+* **`lib/validation.ts`** turns a rule into a catalogue key and writes the
+  sentence. The three forms with messages under their inputs use it — the
+  report flow, the correction form and register — and reset password uses it
+  for its form-level error, that screen having no per-field slot: a new
+  password too short for the policy had been falling through to the refusal
+  sentence, which for a 422 is Laravel's English.
+* **30 `validation.*` keys in both catalogues**, covering the sixteen rules
+  this API actually validates against, with the size rules spelled out per
+  kind. Both catalogues hold 476 keys, and the key sets are identical.
+
+### Decisions
+
+* **`D-113` — the field is named with the label the form already shows.** Not
+  with a `validation.field.*` catalogue of its own, and not with the API's
+  attribute name. A sentence under an input should call that input what the
+  label above it calls it; a second translation of every field name is a
+  second thing to keep in step, and the one that goes stale is the one nobody
+  reads. A field the form gives no label for falls back to the English.
+* **`D-114` — the fallback is per field, not per form.** A rule this build has
+  no copy for leaves that one field in Laravel's English and leaves the rest
+  of the form in Nepali. Falling the whole form back would punish every field
+  for one unknown rule.
+* **`D-115` — a 422 stays Laravel's shape, and is not swept into problem+json.**
+  `errors` is what every form in the web tier reads and what forty-seven tests
+  assert. This adds a member and takes nothing away, so a client that has
+  never heard of `rules` keeps working and keeps showing the English. Sweeping
+  the API's remaining errors into problem+json is still its own task.
+
+### Noted
+
+* **An object rule is reported by its class name.** `Rule::enum` and friends
+  come back from Laravel's `failed()` as a fully qualified class, so only the
+  last segment is kept — a client should not have to know that `enum` lives in
+  `Illuminate\Validation\Rules` to say something about it. The end-to-end
+  test found this; the unit tests had all used string rules.
+* **The whole-form `message` is still English.** It is the framework's summary
+  of a form ("The given data was invalid"), and what a person reads is the
+  sentence under the input.
 ## 2026-12-26 — Phase AL: one set of controls, in a shared package
 
 `D-017` adopted shadcn/ui, but only seven primitives were ever added, so every

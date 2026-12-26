@@ -18,6 +18,7 @@ import { LOCALES } from '@/i18n/config';
 import type { Locale } from '@/i18n/config';
 import { ensureCsrfCookie, fortifyRequest, interpret, waitMessage } from '@/lib/account-auth';
 import { refusalSentence } from '@/lib/refusals';
+import { fieldSentences } from '@/lib/validation';
 
 /*
  * The one place a script appears outside its own page: an English reader
@@ -78,7 +79,24 @@ export function RegisterForm({
         if (outcome.kind === 'ok') {
           setSent(true);
         } else if (outcome.kind === 'invalid') {
-          setErrors(outcome.errors);
+          /*
+           * The labels, not a second catalogue of field names: the sentence
+           * under an input should name it with the same word printed above it.
+           */
+          setErrors(
+            fieldSentences(
+              outcome.rules,
+              outcome.errors,
+              {
+                display_name: copy['register.displayName'],
+                email: copy.email,
+                password: copy.password,
+                password_confirmation: copy.passwordConfirm,
+              },
+              copy,
+              locale,
+            ),
+          );
           setError(refusalSentence(outcome.refusal, copy, locale));
         } else if (outcome.kind === 'throttled') {
           setError(waitMessage(outcome.retryAfterSeconds, copy.wait));
