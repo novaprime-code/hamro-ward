@@ -175,6 +175,7 @@ export function MyReport({
           <div className="space-y-2">
             <div className="flex flex-wrap items-center gap-2">
               <Badge variant="outline" lang={locale}>
+                {/* eslint-disable-next-line react-hooks/static-components -- iconFor is a table lookup returning a stable reference, not a new component; see docs/14 §7 */}
                 {CategoryIcon === null ? null : <CategoryIcon aria-hidden="true" />}
                 {categoryLabel === '' ? report.category.key : categoryLabel}
               </Badge>

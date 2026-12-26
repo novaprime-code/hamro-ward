@@ -150,6 +150,7 @@ export default async function IssuePage({ params }: { params: Promise<PageParams
 
       <header className="space-y-3">
         <div className="flex flex-wrap items-center gap-2 text-sm text-muted-foreground">
+          {/* eslint-disable-next-line react-hooks/static-components -- iconFor is a table lookup returning a stable reference, not a new component; see docs/14 §7 */}
           {Icon === null ? null : <Icon aria-hidden="true" className="size-4 shrink-0" />}
           <span>{pick(issue.category.label, locale)}</span>
           <span aria-hidden="true">·</span>
