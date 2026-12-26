@@ -35,6 +35,7 @@ RUN corepack enable
 WORKDIR /repo
 COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
 COPY apps/web/package.json apps/web/
+COPY packages/ui/package.json packages/ui/
 RUN pnpm install --frozen-lockfile --filter web...
 
 # ---- 2. Build ---------------------------------------------------------------
@@ -49,6 +50,7 @@ ENV API_INTERNAL_URL=http://app:8080 \
 
 COPY --from=deps /repo/node_modules ./node_modules
 COPY --from=deps /repo/apps/web/node_modules ./apps/web/node_modules
+COPY --from=deps /repo/packages/ui/node_modules ./packages/ui/node_modules
 COPY . .
 
 RUN pnpm --filter web build

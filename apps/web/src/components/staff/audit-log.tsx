@@ -2,11 +2,13 @@
 
 import { useCallback, useEffect, useState } from 'react';
 
+import { Alert, AlertDescription, AlertTitle } from '@workspace/ui/components/alert';
+import { Button } from '@workspace/ui/components/button';
+import { Card } from '@workspace/ui/components/card';
+import { Input } from '@workspace/ui/components/input';
+import { Skeleton } from '@workspace/ui/components/skeleton';
 import { StaffShell } from '@/components/staff/staff-shell';
-import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
-import { Button } from '@/components/ui/button';
-import { Card } from '@/components/ui/card';
-import { Skeleton } from '@/components/ui/skeleton';
+import { FormField } from '@/components/form/form-field';
 import { type AuditRow, fetchAudit, refusalMessage } from '@/lib/moderation';
 
 /**
@@ -74,17 +76,18 @@ function AuditBody({ tenantKey }: { tenantKey: string }) {
 
   return (
     <div className="space-y-4">
-      <label className="flex flex-col gap-1 text-sm sm:max-w-sm">
-        <span className="text-muted-foreground">Filter by action (e.g. moderation.item.decided)</span>
-        <input
-          className="rounded-control border border-border bg-background px-2 py-1"
-          // The API refuses an action longer than this, so the field does too.
-          maxLength={60}
-          value={action}
-          placeholder="any action"
-          onChange={(event) => setAction(event.target.value)}
-        />
-      </label>
+      <div className="sm:max-w-sm">
+        <FormField label="Filter by action (e.g. moderation.item.decided)" htmlFor="audit-action">
+          <Input
+            id="audit-action"
+            // The API refuses an action longer than this, so the field does too.
+            maxLength={60}
+            value={action}
+            placeholder="any action"
+            onChange={(event) => setAction(event.target.value)}
+          />
+        </FormField>
+      </div>
 
       {load.name === 'error' ? (
         <Alert variant="destructive">

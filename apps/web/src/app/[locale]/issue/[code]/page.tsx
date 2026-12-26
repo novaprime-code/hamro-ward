@@ -1,13 +1,13 @@
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 
+import { Badge } from '@workspace/ui/components/badge';
 import { iconFor } from '@/components/civic/category-icon';
 import { IssueTimeline } from '@/components/civic/issue-timeline';
 import { Photographs } from '@/components/civic/photographs';
 import { ShareButton } from '@/components/civic/share-button';
 import { StateNotice } from '@/components/civic/state-notice';
 import { StatusBadge } from '@/components/civic/status-badge';
-import { Badge } from '@/components/ui/badge';
 import { isLocale } from '@/i18n/config';
 import { getMessages, translator } from '@/i18n/messages';
 import { fetchIssueByCode, pick } from '@/lib/api';

@@ -3,7 +3,7 @@
 import { ImagePlus, Loader2, TriangleAlert, X } from 'lucide-react';
 import { useEffect, useRef } from 'react';
 
-import { Button } from '@/components/ui/button';
+import { Button } from '@workspace/ui/components/button';
 import { formatNumber } from '@/i18n/config';
 import type { Locale } from '@/i18n/config';
 import { type DraftPhoto, MAX_PHOTOS, uploadPhotograph } from '@/lib/photos';
@@ -154,14 +154,16 @@ export function PhotographPicker({
                 </span>
               )}
 
-              <button
+              <Button
                 type="button"
+                variant="ghost"
+                size="icon"
                 onClick={() => onChange((current) => current.filter((candidate) => candidate.key !== photo.key))}
                 aria-label={copy['details.photoRemove'].replace('{name}', photo.name)}
-                className="absolute right-1 top-1 rounded-full bg-background/90 p-1 text-foreground"
+                className="absolute right-1 top-1 rounded-full bg-background/90"
               >
-                <X aria-hidden className="size-4" />
-              </button>
+                <X aria-hidden />
+              </Button>
 
               {photo.error !== null && <p className="p-1 text-xs text-destructive">{photo.error}</p>}
             </li>
@@ -174,7 +176,9 @@ export function PhotographPicker({
         type="file"
         accept="image/jpeg,image/png,image/webp,image/heic,image/heif"
         multiple
-        className="sr-only"
+        // Hidden from everyone: the button below is the control, and an
+        // off-screen input was a second, unnamed stop for a keyboard.
+        hidden
         onChange={(event) => {
           void add(event.target.files);
           // Cleared so choosing the same file again still fires a change.

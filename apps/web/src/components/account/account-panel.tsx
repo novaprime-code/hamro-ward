@@ -4,9 +4,11 @@ import { Eye, EyeOff } from 'lucide-react';
 import { useId, useState } from 'react';
 import type { ReactNode } from 'react';
 
-import { Alert, AlertDescription } from '@/components/ui/alert';
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
-import { Input } from '@/components/ui/input';
+import { Alert, AlertDescription } from '@workspace/ui/components/alert';
+import { Button } from '@workspace/ui/components/button';
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@workspace/ui/components/card';
+import { InputGroup, InputGroupAddon, InputGroupInput } from '@workspace/ui/components/input-group';
+import { FormField } from '@/components/form/form-field';
 
 /**
  * The frame every account screen shares (HW-E30-F01-T03; docs/09 §5.6).
@@ -50,36 +52,6 @@ export function AccountPanel({
   );
 }
 
-/** A label, its control, and the API's complaint about it. */
-export function Field({
-  label,
-  htmlFor,
-  help,
-  error,
-  children,
-}: {
-  label: string;
-  htmlFor: string;
-  help?: string;
-  error?: string;
-  children: ReactNode;
-}) {
-  return (
-    <div className="space-y-1.5">
-      <label htmlFor={htmlFor} className="block text-sm font-medium">
-        {label}
-      </label>
-      {children}
-      {help === undefined ? null : <p className="text-sm text-muted-foreground">{help}</p>}
-      {error === undefined ? null : (
-        <p id={`${htmlFor}-error`} className="text-sm font-medium text-destructive">
-          {error}
-        </p>
-      )}
-    </div>
-  );
-}
-
 /**
  * A password box with a show/hide toggle (09 §5.6).
  *
@@ -106,31 +78,33 @@ export function PasswordField({
   const [shown, setShown] = useState(false);
 
   return (
-    <Field label={label} htmlFor={id} help={help} error={error}>
-      <div className="relative">
-        <Input
+    <FormField label={label} htmlFor={id} help={help} error={error}>
+      <InputGroup>
+        <InputGroupInput
           id={id}
           name={name}
           type={shown ? 'text' : 'password'}
           autoComplete={autoComplete}
           aria-describedby={error === undefined ? undefined : `${id}-error`}
           aria-invalid={error === undefined ? undefined : true}
-          className="pe-11"
           required
         />
-        <button
-          type="button"
-          onClick={() => setShown((was) => !was)}
-          // Labelled, not titled: a title is invisible to a touch screen, and
-          // the icon alone says nothing to a screen reader.
-          aria-label={shown ? copy.hidePassword : copy.showPassword}
-          aria-pressed={shown}
-          className="absolute inset-y-0 end-0 flex w-11 items-center justify-center rounded-e-control text-muted-foreground hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
-        >
-          {shown ? <EyeOff aria-hidden="true" className="size-5" /> : <Eye aria-hidden="true" className="size-5" />}
-        </button>
-      </div>
-    </Field>
+        <InputGroupAddon>
+          <Button
+            type="button"
+            variant="ghost"
+            size="icon"
+            onClick={() => setShown((was) => !was)}
+            // Labelled, not titled: a title is invisible to a touch screen, and
+            // the icon alone says nothing to a screen reader.
+            aria-label={shown ? copy.hidePassword : copy.showPassword}
+            aria-pressed={shown}
+          >
+            {shown ? <EyeOff aria-hidden="true" /> : <Eye aria-hidden="true" />}
+          </Button>
+        </InputGroupAddon>
+      </InputGroup>
+    </FormField>
   );
 }
 

@@ -4,9 +4,9 @@ import { ChevronRight, Search } from 'lucide-react';
 import Link from 'next/link';
 import { useMemo, useState } from 'react';
 
-import { Badge } from '@/components/ui/badge';
-import { Card, CardContent } from '@/components/ui/card';
-import { Input } from '@/components/ui/input';
+import { Badge } from '@workspace/ui/components/badge';
+import { Card, CardContent } from '@workspace/ui/components/card';
+import { InputGroup, InputGroupAddon, InputGroupInput } from '@workspace/ui/components/input-group';
 import { formatNumber } from '@/i18n/config';
 import type { Locale } from '@/i18n/config';
 import { pick } from '@/lib/api';
@@ -59,20 +59,18 @@ export function MunicipalityPicker({
 
   return (
     <div>
-      <label className="relative block">
-        <span className="sr-only">{labels.search}</span>
-        <Search
-          className="pointer-events-none absolute left-3 top-1/2 size-5 -translate-y-1/2 text-muted-foreground"
-          aria-hidden="true"
-        />
-        <Input
+      <InputGroup>
+        <InputGroupAddon>
+          <Search aria-hidden="true" />
+        </InputGroupAddon>
+        <InputGroupInput
           type="search"
+          aria-label={labels.search}
           value={query}
           onChange={(event) => setQuery(event.target.value)}
           placeholder={labels.search}
-          className="pl-10"
         />
-      </label>
+      </InputGroup>
 
       {matches.length === 0 ? (
         <p className="mt-6 text-muted-foreground">{labels.empty}</p>

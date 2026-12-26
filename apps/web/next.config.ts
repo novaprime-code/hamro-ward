@@ -6,6 +6,8 @@ const nextConfig: NextConfig = {
   output: 'standalone',
   reactStrictMode: true,
   poweredByHeader: false,
+  // packages/ui ships TypeScript source, with no build step of its own.
+  transpilePackages: ['@workspace/ui'],
 
   /**
    * Same-origin API (docs/12 §11.2): the browser talks to /api and /sanctum on

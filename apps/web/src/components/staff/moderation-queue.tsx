@@ -1,14 +1,21 @@
 'use client';
 
+import { Lock, TriangleAlert } from 'lucide-react';
 import Link from 'next/link';
 import { useCallback, useEffect, useState } from 'react';
 
+import { Alert, AlertDescription, AlertTitle } from '@workspace/ui/components/alert';
+import { Badge } from '@workspace/ui/components/badge';
+import { Button } from '@workspace/ui/components/button';
+import { Card } from '@workspace/ui/components/card';
+import { Checkbox } from '@workspace/ui/components/checkbox';
+import { Input } from '@workspace/ui/components/input';
+import { Label } from '@workspace/ui/components/label';
+import { NativeSelect, NativeSelectOption } from '@workspace/ui/components/native-select';
+import { Skeleton } from '@workspace/ui/components/skeleton';
+import { Toggle } from '@workspace/ui/components/toggle';
 import { StaffShell } from '@/components/staff/staff-shell';
-import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
-import { Badge } from '@/components/ui/badge';
-import { Button } from '@/components/ui/button';
-import { Card } from '@/components/ui/card';
-import { Skeleton } from '@/components/ui/skeleton';
+import { FormField } from '@/components/form/form-field';
 import {
   answerAlert,
   fetchQueue,
@@ -311,19 +318,15 @@ function Queues({ queue, onChange }: { queue: Queue | undefined; onChange: (queu
         const current = tab.value === queue;
 
         return (
-          <button
+          <Toggle
             key={tab.label}
-            type="button"
-            aria-pressed={current}
-            onClick={() => onChange(tab.value)}
-            className={`rounded-control border px-3 py-1.5 text-sm ${
-              current
-                ? 'border-primary bg-primary text-primary-foreground font-medium'
-                : 'border-border bg-card text-foreground hover:border-primary/60'
-            }`}
+            variant="outline"
+            size="sm"
+            pressed={current}
+            onPressedChange={() => onChange(tab.value)}
           >
             {tab.label}
-          </button>
+          </Toggle>
         );
       })}
     </div>
@@ -353,41 +356,41 @@ function Filters({ filters, onChange }: { filters: QueueFilters; onChange: (chan
 
   return (
     <Card className="flex flex-wrap items-end gap-3 p-3 text-sm">
-      <label className="flex flex-col gap-1">
-        <span className="text-muted-foreground">State</span>
-        <select
-          className="rounded-control border border-border bg-background px-2 py-1"
+      <FormField label="State" htmlFor="filter-state">
+        <NativeSelect
+          id="filter-state"
+          size="sm"
           value={filters.state?.length === 1 ? filters.state[0] : 'open'}
           onChange={(event) =>
             onChange({ state: event.target.value === 'open' ? OPEN_STATES : [event.target.value as ModerationState] })
           }
         >
-          <option value="open">Open</option>
+          <NativeSelectOption value="open">Open</NativeSelectOption>
           {(['pending', 'needs_review', 'flagged', 'approved', 'rejected', 'archived'] as ModerationState[]).map((state) => (
-            <option key={state} value={state}>
+            <NativeSelectOption key={state} value={state}>
               {stateLabel(state)}
-            </option>
+            </NativeSelectOption>
           ))}
-        </select>
-      </label>
+        </NativeSelect>
+      </FormField>
 
-      <label className="flex flex-col gap-1">
-        <span className="text-muted-foreground">Assigned</span>
-        <select
-          className="rounded-control border border-border bg-background px-2 py-1"
+      <FormField label="Assigned" htmlFor="filter-assigned">
+        <NativeSelect
+          id="filter-assigned"
+          size="sm"
           value={filters.assignment ?? 'any'}
           onChange={(event) => onChange({ assignment: event.target.value as QueueFilters['assignment'] })}
         >
-          <option value="any">Anyone</option>
-          <option value="me">Me</option>
-          <option value="unassigned">Nobody</option>
-        </select>
-      </label>
+          <NativeSelectOption value="any">Anyone</NativeSelectOption>
+          <NativeSelectOption value="me">Me</NativeSelectOption>
+          <NativeSelectOption value="unassigned">Nobody</NativeSelectOption>
+        </NativeSelect>
+      </FormField>
 
-      <label className="flex flex-col gap-1">
-        <span className="text-muted-foreground">Ward</span>
-        <input
-          className="w-20 rounded-control border border-border bg-background px-2 py-1"
+      <FormField label="Ward" htmlFor="filter-ward">
+        <Input
+          id="filter-ward"
+          className="h-11 w-20 text-sm"
           inputMode="numeric"
           value={ward}
           placeholder="any"
@@ -398,16 +401,15 @@ function Filters({ filters, onChange }: { filters: QueueFilters; onChange: (chan
             onChange({ ward: value === '' ? null : Number(value) });
           }}
         />
-      </label>
+      </FormField>
 
-      <label className="flex items-center gap-2">
-        <input
-          type="checkbox"
+      <Label className="h-11 font-normal">
+        <Checkbox
           checked={filters.overdue === true}
-          onChange={(event) => onChange({ overdue: event.target.checked })}
+          onCheckedChange={(checked) => onChange({ overdue: checked === true })}
         />
-        <span>Past target only</span>
-      </label>
+        Past target only
+      </Label>
     </Card>
   );
 }
@@ -419,7 +421,7 @@ function Row({ row, tenantKey }: { row: QueueRow; tenantKey: string }) {
         <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
           <span className="font-medium">{row.title ?? SUBJECT_WORDS[row.subject_type] ?? row.subject_type}</span>
           <span className={`ml-auto text-sm ${row.overdue ? 'font-medium text-destructive' : 'text-muted-foreground'}`}>
-            {row.overdue ? <AlertIcon /> : null}
+            {row.overdue ? <TriangleAlert aria-hidden="true" className="mr-1 inline size-3.5" /> : null}
             {waitingLabel(row)}
           </span>
         </div>
@@ -432,7 +434,7 @@ function Row({ row, tenantKey }: { row: QueueRow; tenantKey: string }) {
 
           {row.is_restricted ? (
             <Badge variant="neutral" title="Needs a second approval">
-              <LockIcon /> Restricted
+              <Lock aria-hidden="true" /> Restricted
             </Badge>
           ) : null}
 
@@ -472,23 +474,5 @@ function Pager({
         Next
       </Button>
     </div>
-  );
-}
-
-/* Icons are inline so that colour is never the only signal (NFR-ACC-01). */
-
-function AlertIcon() {
-  return (
-    <svg aria-hidden="true" viewBox="0 0 16 16" className="mr-1 inline size-3.5" fill="currentColor">
-      <path d="M8 1.5 15 14H1L8 1.5Zm0 4.25a.75.75 0 0 0-.75.75v2.5a.75.75 0 0 0 1.5 0v-2.5A.75.75 0 0 0 8 5.75Zm0 5a.9.9 0 1 0 0 1.8.9.9 0 0 0 0-1.8Z" />
-    </svg>
-  );
-}
-
-function LockIcon() {
-  return (
-    <svg aria-hidden="true" viewBox="0 0 16 16" className="size-3.5" fill="currentColor">
-      <path d="M8 1a3 3 0 0 0-3 3v2H4.5A1.5 1.5 0 0 0 3 7.5v6A1.5 1.5 0 0 0 4.5 15h7a1.5 1.5 0 0 0 1.5-1.5v-6A1.5 1.5 0 0 0 11.5 6H11V4a3 3 0 0 0-3-3Zm1.5 5h-3V4a1.5 1.5 0 0 1 3 0v2Z" />
-    </svg>
   );
 }

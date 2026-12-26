@@ -4,13 +4,13 @@ import { ChevronLeft, ChevronRight, Clock, FileText } from 'lucide-react';
 import Link from 'next/link';
 import { useCallback, useEffect, useState } from 'react';
 
+import { Alert, AlertDescription } from '@workspace/ui/components/alert';
+import { Badge } from '@workspace/ui/components/badge';
+import { Button } from '@workspace/ui/components/button';
+import { Card, CardContent } from '@workspace/ui/components/card';
 import { AccountPanel, FormError } from '@/components/account/account-panel';
 import type { Copy } from '@/components/account/account-panel';
 import { StatusBadge } from '@/components/civic/status-badge';
-import { Alert, AlertDescription } from '@/components/ui/alert';
-import { Badge } from '@/components/ui/badge';
-import { Button } from '@/components/ui/button';
-import { Card, CardContent } from '@/components/ui/card';
 import { formatNumber } from '@/i18n/config';
 import type { Locale } from '@/i18n/config';
 import { interpret, waitMessage } from '@/lib/account-auth';

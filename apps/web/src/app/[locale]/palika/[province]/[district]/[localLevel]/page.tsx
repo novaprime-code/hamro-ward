@@ -1,16 +1,16 @@
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 
+import { buttonVariants } from '@workspace/ui/components/button';
+import { cn } from '@workspace/ui/lib/utils';
 import { CoverageLine } from '@/components/civic/coverage-line';
 import { SeatList } from '@/components/civic/seat-list';
 import { ShareButton } from '@/components/civic/share-button';
 import { StateNotice } from '@/components/civic/state-notice';
-import { buttonVariants } from '@/components/ui/button';
 import { formatNumber, isLocale } from '@/i18n/config';
 import { getMessages, translator } from '@/i18n/messages';
 import { fetchLocalLevel, pick } from '@/lib/api';
 import { shareMetadata } from '@/lib/share-metadata';
-import { cn } from '@/lib/utils';
 
 type PageParams = {
   locale: string;

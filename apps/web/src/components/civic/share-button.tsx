@@ -3,7 +3,8 @@
 import { Share2 } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 
-import { Button } from '@/components/ui/button';
+import { Button } from '@workspace/ui/components/button';
+import { Input } from '@workspace/ui/components/input';
 import { shareLink } from '@/lib/share';
 import type { ShareOutcome } from '@/lib/share';
 
@@ -70,12 +71,12 @@ export function ShareButton({
       </p>
 
       {outcome === 'failed' ? (
-        <input
+        <Input
           ref={field}
           readOnly
           value={url}
           aria-label={labels.share}
-          className="w-full max-w-xs rounded-control border border-border bg-card px-2 py-1 text-sm"
+          className="max-w-xs text-sm"
           onFocus={(event) => event.currentTarget.select()}
         />
       ) : null}

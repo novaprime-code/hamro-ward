@@ -1,6 +1,6 @@
+import { Card } from '@workspace/ui/components/card';
 import { ProvenanceBadge } from '@/components/civic/provenance-badge';
 import type { ProvenanceType } from '@/components/civic/provenance-badge';
-import { Card } from '@/components/ui/card';
 import type { Locale } from '@/i18n/config';
 import type { EvidenceSource } from '@/lib/api';
 import { pick } from '@/lib/api';

@@ -2,13 +2,14 @@
 
 import { useCallback, useEffect, useState } from 'react';
 
+import { Alert, AlertDescription, AlertTitle } from '@workspace/ui/components/alert';
+import { Badge } from '@workspace/ui/components/badge';
+import { Button } from '@workspace/ui/components/button';
+import { Card, CardContent } from '@workspace/ui/components/card';
+import { Input } from '@workspace/ui/components/input';
+import { Skeleton } from '@workspace/ui/components/skeleton';
 import { StaffShell } from '@/components/staff/staff-shell';
-import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
-import { Badge } from '@/components/ui/badge';
-import { Button } from '@/components/ui/button';
-import { Card, CardContent } from '@/components/ui/card';
-import { Input } from '@/components/ui/input';
-import { Skeleton } from '@/components/ui/skeleton';
+import { FormField } from '@/components/form/form-field';
 import { ensureCsrfCookie, type StaffMe } from '@/lib/staff-auth';
 import {
   changePlatformSetting,
@@ -340,18 +341,18 @@ function Confirm({
           </AlertDescription>
         </Alert>
 
-        <label className="block space-y-1">
-          <span className="text-sm font-medium">Why are you making this change?</span>
-          <Input value={reason} onChange={(event) => setReason(event.target.value)} />
-          {/*
-            One line, which says what is wrong once something is: two hints
-            saying "audit trail" in different words is how a form teaches
-            people to stop reading its hints.
-          */}
-          <span className="block text-sm text-muted-foreground">
-            {problem ?? 'Kept in the audit trail with your name and the time.'}
-          </span>
-        </label>
+        {/*
+          One line, which says what is wrong once something is: two hints
+          saying "audit trail" in different words is how a form teaches
+          people to stop reading its hints.
+        */}
+        <FormField
+          label="Why are you making this change?"
+          htmlFor="change-reason"
+          help={problem ?? 'Kept in the audit trail with your name and the time.'}
+        >
+          <Input id="change-reason" value={reason} onChange={(event) => setReason(event.target.value)} />
+        </FormField>
 
         {error === null ? null : (
           <Alert variant="destructive">
