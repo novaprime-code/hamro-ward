@@ -1,7 +1,7 @@
 import type { LucideIcon } from 'lucide-react';
 import { CircleCheck, CircleDot, Eye, Hammer, Send, Users } from 'lucide-react';
 
-import { Badge } from '@/components/ui/badge';
+import { Badge } from '@workspace/ui/components/badge';
 import type { Locale } from '@/i18n/config';
 import { type LifecycleStatus, statusLabel, statusTone } from '@/lib/issues';
 

@@ -27,6 +27,9 @@ import { describe, expect, it } from 'vitest';
 
 const SRC = fileURLToPath(new URL('../..', import.meta.url));
 
+/** The shared primitives. They render on every page, so the rule covers them too. */
+const UI = fileURLToPath(new URL('../../../../../packages/ui/src/', import.meta.url));
+
 /**
  * Where a colour may legitimately live.
  *
@@ -109,8 +112,11 @@ type Offence = { file: string; line: number; found: string };
 function offences(): Offence[] {
   const found: Offence[] = [];
 
-  for (const path of sourceFiles(SRC)) {
-    const relative = path.slice(SRC.length).replace(/\\/g, '/');
+  for (const path of [...sourceFiles(SRC), ...sourceFiles(UI)]) {
+    const relative = (path.startsWith(UI) ? `packages/ui/${path.slice(UI.length)}` : path.slice(SRC.length)).replace(
+      /\\/g,
+      '/',
+    );
 
     if (ALLOWED_FILES.includes(relative)) {
       continue;
@@ -146,6 +152,7 @@ describe('colour tokens', () => {
      * fails if the directory layout moves out from under it.
      */
     expect(sourceFiles(SRC).length).toBeGreaterThan(50);
+    expect(sourceFiles(UI).length).toBeGreaterThan(10);
   });
 
   it('still recognises a fixed colour when it sees one', () => {

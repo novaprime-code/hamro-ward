@@ -1,8 +1,8 @@
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 
+import { Badge } from '@workspace/ui/components/badge';
 import { ProseSection } from '@/components/layout/prose-section';
-import { Badge } from '@/components/ui/badge';
 import { isLocale } from '@/i18n/config';
 import { getMessages, translator } from '@/i18n/messages';
 import { operator } from '@/lib/operator';

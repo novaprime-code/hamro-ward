@@ -3,10 +3,10 @@
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 
+import { buttonVariants } from '@workspace/ui/components/button';
+import { cn } from '@workspace/ui/lib/utils';
 import { StateNotice } from '@/components/civic/state-notice';
-import { buttonVariants } from '@/components/ui/button';
 import { clientTranslator, localeFromPathname } from '@/i18n/client-messages';
-import { cn } from '@/lib/utils';
 
 /**
  * The body of the locale 404 page (`app/[locale]/not-found.tsx`).

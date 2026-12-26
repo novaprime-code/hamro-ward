@@ -1,7 +1,10 @@
 'use client';
 
+import { Field, FieldError, FieldLabel } from '@workspace/ui/components/field';
+import { Input } from '@workspace/ui/components/input';
+import { NativeSelect, NativeSelectOption } from '@workspace/ui/components/native-select';
+import { Textarea } from '@workspace/ui/components/textarea';
 import { PhotographPicker } from '@/components/report/photograph-picker';
-import { Input } from '@/components/ui/input';
 import { formatNumber, LOCALES } from '@/i18n/config';
 import type { Locale } from '@/i18n/config';
 import type { DraftPhoto } from '@/lib/photos';
@@ -62,10 +65,10 @@ export function DetailsStep({
       <h2 className="font-display text-[20px] font-bold">{copy['details.title']}</h2>
       <p className="text-sm text-muted-foreground">{copy['details.guidance']}</p>
 
-      <div className="space-y-1.5">
-        <label htmlFor="report_title" className="block text-sm font-medium">
+      <Field>
+        <FieldLabel htmlFor="report_title">
           {copy['details.titleLabel']}
-        </label>
+        </FieldLabel>
         <Input
           id="report_title"
           value={draft.title}
@@ -79,19 +82,18 @@ export function DetailsStep({
           left={remaining(draft.title, limits.title_max)}
           error={messageFor('title')}
         />
-      </div>
+      </Field>
 
-      <div className="space-y-1.5">
-        <label htmlFor="report_description" className="block text-sm font-medium">
+      <Field>
+        <FieldLabel htmlFor="report_description">
           {copy['details.descriptionLabel']}
-        </label>
-        <textarea
+        </FieldLabel>
+        <Textarea
           id="report_description"
           value={draft.description}
           maxLength={limits.description_max}
           placeholder={copy['details.descriptionPlaceholder']}
           onChange={(event) => onChange({ description: event.target.value })}
-          className="flex min-h-32 w-full rounded-control border border-input bg-card px-3 py-2 text-base text-foreground"
         />
         <Counter
           copy={copy}
@@ -99,25 +101,25 @@ export function DetailsStep({
           left={remaining(draft.description, limits.description_max)}
           error={messageFor('description')}
         />
-      </div>
+      </Field>
 
-      <div className="space-y-1.5">
-        <label htmlFor="report_language" className="block text-sm font-medium">
+      <Field>
+        <FieldLabel htmlFor="report_language">
           {copy['details.language']}
-        </label>
-        <select
+        </FieldLabel>
+        <NativeSelect
           id="report_language"
           value={draft.language}
           onChange={(event) => onChange({ language: event.target.value as Locale })}
-          className="flex h-12 w-full rounded-control border border-input bg-card px-3 py-2 text-base font-incidental text-foreground"
+          className="font-incidental"
         >
           {LOCALES.map((option) => (
-            <option key={option} value={option} lang={option}>
+            <NativeSelectOption key={option} value={option} lang={option}>
               {LANGUAGE_NAMES[option]}
-            </option>
+            </NativeSelectOption>
           ))}
-        </select>
-      </div>
+        </NativeSelect>
+      </Field>
 
       {/*
         Photographs — §5.5's third field (HW-E12). The municipality's path,
@@ -132,9 +134,7 @@ export function DetailsStep({
         onChange={onPhotos}
       />
 
-      {fieldErrors.media_ids !== undefined && (
-        <p className="text-sm text-destructive">{fieldErrors.media_ids}</p>
-      )}
+      <FieldError>{fieldErrors.media_ids}</FieldError>
     </div>
   );
 }
@@ -152,7 +152,7 @@ function Counter({
 }) {
   return (
     <div className="flex items-baseline justify-between gap-3">
-      {error === null ? <span /> : <p className="text-sm font-medium text-destructive">{error}</p>}
+      {error === null ? <span /> : <FieldError>{error}</FieldError>}
       <p className="text-sm text-muted-foreground" aria-live="polite">
         {fill(copy['details.remaining'], { n: formatNumber(Math.max(0, left), locale) })}
       </p>

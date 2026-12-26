@@ -5,10 +5,10 @@ import { useSearchParams } from 'next/navigation';
 import { useState } from 'react';
 import type { FormEvent } from 'react';
 
+import { Alert, AlertDescription } from '@workspace/ui/components/alert';
+import { Button } from '@workspace/ui/components/button';
 import { AccountPanel, FormError, PasswordField } from '@/components/account/account-panel';
 import type { Copy } from '@/components/account/account-panel';
-import { Alert, AlertDescription } from '@/components/ui/alert';
-import { Button } from '@/components/ui/button';
 import type { Locale } from '@/i18n/config';
 import {
   ensureCsrfCookie,

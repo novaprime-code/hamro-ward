@@ -5,9 +5,11 @@ import { usePathname, useRouter } from 'next/navigation';
 import { useCallback, useEffect, useState } from 'react';
 import type { ReactNode } from 'react';
 
-import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
-import { Badge } from '@/components/ui/badge';
-import { Skeleton } from '@/components/ui/skeleton';
+import { Alert, AlertDescription, AlertTitle } from '@workspace/ui/components/alert';
+import { Badge } from '@workspace/ui/components/badge';
+import { Label } from '@workspace/ui/components/label';
+import { NativeSelect, NativeSelectOption } from '@workspace/ui/components/native-select';
+import { Skeleton } from '@workspace/ui/components/skeleton';
 import { mayModerate, staffRequest, tenantName, type StaffMe, type StaffTenant } from '@/lib/staff-auth';
 
 /**
@@ -195,21 +197,21 @@ function MunicipalitySwitcher({
   }
 
   return (
-    <label className="flex items-center gap-2 text-sm">
+    <Label className="font-normal">
       <span className="text-muted-foreground">Municipality</span>
-      <select
-        className="rounded-control border border-border bg-card px-2 py-1 text-sm"
+      <NativeSelect
+        size="sm"
         value={current ?? ''}
         onChange={(event) => onSwitch(event.target.value)}
       >
-        {current === null ? <option value="">Choose…</option> : null}
+        {current === null ? <NativeSelectOption value="">Choose…</NativeSelectOption> : null}
         {tenants.map((tenant) => (
-          <option key={tenant.tenant_key} value={tenant.tenant_key}>
+          <NativeSelectOption key={tenant.tenant_key} value={tenant.tenant_key}>
             {tenantName(tenant)}
             {tenant.role === null ? '' : ` · ${tenant.role.replace('_', ' ')}`}
-          </option>
+          </NativeSelectOption>
         ))}
-      </select>
-    </label>
+      </NativeSelect>
+    </Label>
   );
 }

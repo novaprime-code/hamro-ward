@@ -6,6 +6,7 @@ apps/api/vendor/
 apps/web/.next/
 apps/web/out/
 apps/web/next-env.d.ts
+.turbo/
 
 # env & secrets
 .env

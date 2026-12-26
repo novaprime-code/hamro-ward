@@ -4,11 +4,14 @@ import Link from 'next/link';
 import { useCallback, useEffect, useState } from 'react';
 import type { FormEvent, ReactNode } from 'react';
 
-import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
-import { Badge } from '@/components/ui/badge';
-import { Button } from '@/components/ui/button';
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
-import { Input } from '@/components/ui/input';
+import { Alert, AlertDescription, AlertTitle } from '@workspace/ui/components/alert';
+import { Badge } from '@workspace/ui/components/badge';
+import { Button } from '@workspace/ui/components/button';
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@workspace/ui/components/card';
+import { Checkbox } from '@workspace/ui/components/checkbox';
+import { Input } from '@workspace/ui/components/input';
+import { Label } from '@workspace/ui/components/label';
+import { FormField } from '@/components/form/form-field';
 import {
   ensureCsrfCookie,
   firstError,
@@ -195,12 +198,12 @@ export function StaffSignIn() {
       {step.name === 'sign-in' ? (
         <form onSubmit={signIn} className="space-y-4">
           {step.notice ? <p className="text-sm text-muted-foreground">{step.notice}</p> : null}
-          <Field label="Email" htmlFor="email">
+          <FormField label="Email" htmlFor="email">
             <Input id="email" name="email" type="email" autoComplete="username" required />
-          </Field>
-          <Field label="Password" htmlFor="password">
+          </FormField>
+          <FormField label="Password" htmlFor="password">
             <Input id="password" name="password" type="password" autoComplete="current-password" required />
-          </Field>
+          </FormField>
           <Button type="submit" className="w-full" disabled={busy}>
             Sign in
           </Button>
@@ -213,9 +216,9 @@ export function StaffSignIn() {
             Enter the six-digit code from your authenticator app. Lost your phone? Enter one of your recovery codes
             instead.
           </p>
-          <Field label="Code" htmlFor="code">
+          <FormField label="Code" htmlFor="code">
             <Input id="code" name="code" inputMode="text" autoComplete="one-time-code" autoFocus required />
-          </Field>
+          </FormField>
           <Button type="submit" className="w-full" disabled={busy}>
             Verify
           </Button>
@@ -227,9 +230,9 @@ export function StaffSignIn() {
           <p className="text-sm text-muted-foreground">
             Staff accounts need two-step verification before anything else opens. Confirm your password to start.
           </p>
-          <Field label="Password" htmlFor="confirm-password">
+          <FormField label="Password" htmlFor="confirm-password">
             <Input id="confirm-password" name="password" type="password" autoComplete="current-password" required />
-          </Field>
+          </FormField>
           <Button type="submit" className="w-full" disabled={busy}>
             Continue
           </Button>
@@ -269,9 +272,9 @@ export function StaffSignIn() {
               Can’t scan? Enter this key: <code className="break-all font-mono text-foreground">{step.secret}</code>
             </p>
           )}
-          <Field label="Code from the app" htmlFor="enrol-code">
+          <FormField label="Code from the app" htmlFor="enrol-code">
             <Input id="enrol-code" name="code" inputMode="numeric" autoComplete="one-time-code" required />
-          </Field>
+          </FormField>
           <Button type="submit" className="w-full" disabled={busy}>
             Turn on two-step verification
           </Button>
@@ -336,10 +339,10 @@ function RecoveryCodes({ codes, onDone }: { codes: string[]; onDone: () => void 
           <li key={code}>{code}</li>
         ))}
       </ul>
-      <label className="flex items-start gap-3 text-sm">
-        <input type="checkbox" className="mt-1 size-5" checked={saved} onChange={(event) => setSaved(event.target.checked)} />
-        <span>I have saved these codes somewhere safe.</span>
-      </label>
+      <Label className="gap-3 font-normal">
+        <Checkbox checked={saved} onCheckedChange={(checked) => setSaved(checked === true)} />
+        I have saved these codes somewhere safe.
+      </Label>
       <Button type="button" className="w-full" disabled={!saved} onClick={onDone}>
         Continue
       </Button>
@@ -370,16 +373,5 @@ function Panel({ step, children }: { step: Step['name']; children: ReactNode }) 
       </CardHeader>
       <CardContent>{children}</CardContent>
     </Card>
-  );
-}
-
-function Field({ label, htmlFor, children }: { label: string; htmlFor: string; children: ReactNode }) {
-  return (
-    <div className="space-y-1.5">
-      <label htmlFor={htmlFor} className="block text-sm font-medium">
-        {label}
-      </label>
-      {children}
-    </div>
   );
 }

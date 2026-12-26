@@ -5,11 +5,15 @@ import Script from 'next/script';
 import { useState } from 'react';
 import type { FormEvent } from 'react';
 
-import { AccountPanel, Field, FormError, PasswordField } from '@/components/account/account-panel';
+import { Alert, AlertDescription } from '@workspace/ui/components/alert';
+import { Button } from '@workspace/ui/components/button';
+import { FieldLegend, FieldSet } from '@workspace/ui/components/field';
+import { Input } from '@workspace/ui/components/input';
+import { Label } from '@workspace/ui/components/label';
+import { RadioGroup, RadioGroupItem } from '@workspace/ui/components/radio-group';
+import { AccountPanel, FormError, PasswordField } from '@/components/account/account-panel';
+import { FormField } from '@/components/form/form-field';
 import type { Copy } from '@/components/account/account-panel';
-import { Alert, AlertDescription } from '@/components/ui/alert';
-import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
 import { LOCALES } from '@/i18n/config';
 import type { Locale } from '@/i18n/config';
 import { ensureCsrfCookie, fortifyRequest, interpret, waitMessage } from '@/lib/account-auth';
@@ -131,18 +135,18 @@ export function RegisterForm({
       <FormError message={error} />
 
       <form onSubmit={register} className="space-y-4">
-        <Field
+        <FormField
           label={copy['register.displayName']}
           htmlFor="display_name"
           help={copy['register.displayNameHelp']}
           error={errors.display_name}
         >
           <Input id="display_name" name="display_name" autoComplete="name" maxLength={60} required />
-        </Field>
+        </FormField>
 
-        <Field label={copy.email} htmlFor="email" error={errors.email}>
+        <FormField label={copy.email} htmlFor="email" error={errors.email}>
           <Input id="email" name="email" type="email" autoComplete="email" required />
-        </Field>
+        </FormField>
 
         <PasswordField
           label={copy.password}
@@ -160,25 +164,24 @@ export function RegisterForm({
           autoComplete="new-password"
         />
 
-        <fieldset className="space-y-1.5">
-          <legend className="block text-sm font-medium">{copy['register.language']}</legend>
-          <div className="flex gap-4">
+        <FieldSet>
+          <FieldLegend id="language-legend">{copy['register.language']}</FieldLegend>
+          <RadioGroup
+            name="preferred_locale"
+            aria-labelledby="language-legend"
+            defaultValue={locale}
+            className="flex gap-4"
+          >
             {LOCALES.map((option) => (
-              <label key={option} className="flex items-center gap-2 text-base">
-                <input
-                  type="radio"
-                  name="preferred_locale"
-                  value={option}
-                  defaultChecked={option === locale}
-                  className="size-5"
-                />
+              <Label key={option} className="text-base font-normal">
+                <RadioGroupItem value={option} />
                 <span lang={option} className="font-incidental">
                   {LANGUAGE_NAMES[option]}
                 </span>
-              </label>
+              </Label>
             ))}
-          </div>
-        </fieldset>
+          </RadioGroup>
+        </FieldSet>
 
         {turnstileSiteKey === null ? null : (
           <div className="space-y-1.5">

@@ -5,11 +5,11 @@ import Link from 'next/link';
 import { useEffect, useState } from 'react';
 import type { FormEvent } from 'react';
 
+import { Alert, AlertDescription, AlertTitle } from '@workspace/ui/components/alert';
+import { Button } from '@workspace/ui/components/button';
+import { Card, CardContent } from '@workspace/ui/components/card';
 import { AccountPanel, FormError, PasswordField } from '@/components/account/account-panel';
 import type { Copy } from '@/components/account/account-panel';
-import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
-import { Button } from '@/components/ui/button';
-import { Card, CardContent } from '@/components/ui/card';
 import type { Locale } from '@/i18n/config';
 import { fetchMe, interpret, waitMessage } from '@/lib/account-auth';
 import { deleteAccount, downloadExport, readDeletionState, refusalReason } from '@/lib/account-settings';

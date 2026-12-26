@@ -3,14 +3,17 @@
 import Link from 'next/link';
 import { useCallback, useEffect, useState } from 'react';
 
+import { Alert, AlertDescription, AlertTitle } from '@workspace/ui/components/alert';
+import { Badge } from '@workspace/ui/components/badge';
+import { Button } from '@workspace/ui/components/button';
+import { Card } from '@workspace/ui/components/card';
+import { NativeSelect, NativeSelectOption } from '@workspace/ui/components/native-select';
+import { Separator } from '@workspace/ui/components/separator';
+import { Skeleton } from '@workspace/ui/components/skeleton';
+import { Textarea } from '@workspace/ui/components/textarea';
 import { PendingPhotographs } from '@/components/civic/photographs';
 import { StaffShell } from '@/components/staff/staff-shell';
-import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
-import { Badge } from '@/components/ui/badge';
-import { Button } from '@/components/ui/button';
-import { Card } from '@/components/ui/card';
-import { Separator } from '@/components/ui/separator';
-import { Skeleton } from '@/components/ui/skeleton';
+import { FormField } from '@/components/form/form-field';
 import {
   blockedReason,
   type CorrectionSubject,
@@ -522,10 +525,9 @@ function DecisionPanel({
             </div>
 
             {decision === 'request_second_approval' ? (
-              <label className="flex flex-col gap-1 text-sm">
-                <span className="text-muted-foreground">What are you proposing?</span>
-                <select
-                  className="rounded-control border border-border bg-background px-2 py-1"
+              <FormField label="What are you proposing?" htmlFor="proposes">
+                <NativeSelect
+                  id="proposes"
                   value={proposes ?? 'approve'}
                   onChange={(event) => {
                     setProposes(event.target.value as DecisionType);
@@ -533,44 +535,41 @@ function DecisionPanel({
                   }}
                 >
                   {PROPOSABLE.map((option) => (
-                    <option key={option} value={option}>
+                    <NativeSelectOption key={option} value={option}>
                       {decisionLabel(option)}
-                    </option>
+                    </NativeSelectOption>
                   ))}
-                </select>
-              </label>
+                </NativeSelect>
+              </FormField>
             ) : null}
 
             {reasonRequired ? (
-              <label className="flex flex-col gap-1 text-sm">
-                <span className="text-muted-foreground">Reason (required)</span>
-                <select
-                  className="rounded-control border border-border bg-background px-2 py-1"
+              <FormField label="Reason (required)" htmlFor="reason">
+                <NativeSelect
+                  id="reason"
                   value={reason ?? ''}
                   onChange={(event) => setReason((event.target.value || null) as ReasonCode | null)}
                 >
-                  <option value="">Choose a reason…</option>
+                  <NativeSelectOption value="">Choose a reason…</NativeSelectOption>
                   {REASON_CODES.map((code) => (
-                    <option key={code} value={code}>
+                    <NativeSelectOption key={code} value={code}>
                       {reasonLabel(code)}
-                    </option>
+                    </NativeSelectOption>
                   ))}
-                </select>
-              </label>
+                </NativeSelect>
+              </FormField>
             ) : null}
 
             {decision === null ? null : (
-              <label className="flex flex-col gap-1 text-sm">
-                <span className="text-muted-foreground">
-                  Note {noteRequired ? '(required)' : '(optional)'} — kept in the decision log, never shown publicly
-                </span>
-                <textarea
-                  className="min-h-20 rounded-control border border-border bg-background px-2 py-1"
+              <FormField label={`Note ${noteRequired ? '(required)' : '(optional)'} — kept in the decision log, never shown publicly`} htmlFor="note">
+                <Textarea
+                  id="note"
+                  className="min-h-20"
                   maxLength={2000}
                   value={note}
                   onChange={(event) => setNote(event.target.value)}
                 />
-              </label>
+              </FormField>
             )}
 
             {error === null ? null : <p className="text-sm text-destructive">{error}</p>}

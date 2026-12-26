@@ -42,7 +42,7 @@ apps/
   api/              Laravel 11 — modular monolith, central + per-tenant databases
   web/              Next.js 15 (App Router, RSC) — public site and, later, staff
 packages/
-  api-client/       generated TypeScript client
+  ui/               shadcn/ui primitives, shared through the Turborepo workspace
 infra/
   postgres/         one-time server scripts: roles, template, central databases
   stacks/           Portainer compose files, one directory per environment

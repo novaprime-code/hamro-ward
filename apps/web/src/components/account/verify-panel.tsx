@@ -5,11 +5,12 @@ import { useSearchParams } from 'next/navigation';
 import { useEffect, useState } from 'react';
 import type { FormEvent } from 'react';
 
-import { AccountPanel, Field, FormError } from '@/components/account/account-panel';
+import { Alert, AlertDescription } from '@workspace/ui/components/alert';
+import { Button } from '@workspace/ui/components/button';
+import { Input } from '@workspace/ui/components/input';
+import { AccountPanel, FormError } from '@/components/account/account-panel';
+import { FormField } from '@/components/form/form-field';
 import type { Copy } from '@/components/account/account-panel';
-import { Alert, AlertDescription } from '@/components/ui/alert';
-import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
 import type { Locale } from '@/i18n/config';
 import { fetchMe, fortifyRequest, interpret, waitMessage } from '@/lib/account-auth';
 import { refusalSentence } from '@/lib/refusals';
@@ -103,9 +104,9 @@ export function VerifyPanel({ copy, locale }: { copy: Copy; locale: Locale }) {
         <p className="text-sm">{copy['verify.resent']}</p>
       ) : (
         <form onSubmit={resend} className="space-y-4">
-          <Field label={copy['verify.resendLabel']} htmlFor="email">
+          <FormField label={copy['verify.resendLabel']} htmlFor="email">
             <Input id="email" name="email" type="email" autoComplete="email" required />
-          </Field>
+          </FormField>
           <Button type="submit" variant="outline" className="w-full" disabled={busy}>
             {busy ? copy.working : copy['verify.resend']}
           </Button>

@@ -384,9 +384,9 @@ key, both copy helpers carry the shared `refusal.*` strings, and the numbers go
 through `formatNumber`, so a Nepali reader gets "करिब ३० मिनेट" rather than
 "about 30 minutes" or "करिब 30 मिनेट". The English `detail` remains the
 fallback for a refusal a build has no key for. Laravel's per-field validation
-text followed in Phase AL.
+text followed in Phase AM.
 
-**A rejected field in the reader's language** (Phase AL) — a 422 under
+**A rejected field in the reader's language** (Phase AM) — a 422 under
 `api/v1` keeps Laravel's shape and gains `rules`: the same facts as a rule
 name, its arguments, and for the size rules which kind of value is being
 measured, since "at least 10 characters" and "at least 10" are different
@@ -656,7 +656,9 @@ absolute floors beneath it · `D-102` distinct senders, not reports ·
 sentence · `D-107` the API's English stays as the fallback ·
 `D-108` a refusal's numbers go through formatNumber too ·
 `D-109` page weight is measured in a browser and ratcheted, and next/font's
-preload is off because it defeats unicode-range.
+preload is off because it defeats unicode-range ·
+`D-111` the primitives are a workspace package run through Turborepo ·
+`D-112` a heavy primitive is loaded when it is needed.
 
 Full text and reasoning in `DECISIONS.md` up to `D-016`; from `D-017` on, under
 "Decided" in `CHANGELOG.md`.

@@ -1039,7 +1039,7 @@ Task hours use due dates; feature hours (v0.3+) are spread evenly over their pla
   - [x] `HW-E15-F03-T02` A validation error in the reader's language — 4 h · nova
     - AC: Laravel's per-field messages ("The title must be at least 10
       characters") reach a Nepali form in Nepali
-    - Done 26 Dec 2026 (Phase AL, `D-111`–`D-113`), which closes the last `06`
+    - Done 26 Dec 2026 (Phase AM, `D-113`–`D-115`), which closes the last `06`
       §16 exception. A code per rule, not a translated validator: a 422 keeps
       Laravel's shape and gains `rules`, and the browser writes the sentence
       naming the field with the label the form already shows

@@ -671,14 +671,19 @@ the focus ring is replaced by an outline (§3.1), and the `Badge` and `Alert`
 variant lists are extended with this product's own vocabulary. Those are
 deliberate edits, and a `npx shadcn add` that overwrites them is a regression.
 
-### 7.1 Primitives (`components/ui/`)
+### 7.1 Primitives (`packages/ui`)
 
 | Component | Variants |
 |---|---|
 | `Alert` | `default`, `destructive`, `unverified` (the dashed edge), `paused` |
 | `Badge` | `default`, `secondary`, `destructive`, `outline`, `verified`, `unverified`, `neutral`, `ai` |
 | `Button` | the registry's set |
-| `Card`, `Input`, `Separator`, `Skeleton` | — |
+| `Card`, `Input`, `Textarea`, `Separator`, `Skeleton` | — |
+| `NativeSelect` | `default`, `sm`. The browser's own picker, not Radix's `Select` |
+| `Checkbox`, `RadioGroup` | Always inside a `Label`, which is the tap target |
+| `Toggle` | `default`, `outline`; `default`, `sm` |
+| `Field`, `Label`, `InputGroup` | Form layout. `components/form/form-field.tsx` is the usual arrangement |
+| `DropdownMenu` | Load through `next/dynamic` on a public page (`D-112`) |
 
 **There is no `success` variant**, and adding one would be a mistake: a second
 green beside `verified` is a second answer to a settled question. `verified` is

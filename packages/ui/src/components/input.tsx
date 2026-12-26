@@ -1,6 +1,6 @@
 import * as React from 'react';
 
-import { cn } from '@/lib/utils';
+import { cn } from '@workspace/ui/lib/utils';
 
 /**
  * h-12 rather than the registry's h-9: a search field is the first thing a

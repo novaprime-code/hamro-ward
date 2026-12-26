@@ -2,9 +2,15 @@
 
 import { useState } from 'react';
 
-import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
-import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
+import { Alert, AlertDescription, AlertTitle } from '@workspace/ui/components/alert';
+import { Button } from '@workspace/ui/components/button';
+import { Checkbox } from '@workspace/ui/components/checkbox';
+import { FieldLegend, FieldSet } from '@workspace/ui/components/field';
+import { Input } from '@workspace/ui/components/input';
+import { Label } from '@workspace/ui/components/label';
+import { NativeSelect, NativeSelectOption } from '@workspace/ui/components/native-select';
+import { RadioGroup, RadioGroupItem } from '@workspace/ui/components/radio-group';
+import { cn } from '@workspace/ui/lib/utils';
 import { formatNumber } from '@/i18n/config';
 import type { Locale } from '@/i18n/config';
 import { pick } from '@/lib/api';
@@ -24,6 +30,16 @@ import {
   wardLabel,
   whenAvailable,
 } from '@/lib/report';
+
+/** A saved ward as the draft stores it. Only for wards with a path and a number (`usable`). */
+function choiceOf(ward: SavedWard): WardChoice {
+  return {
+    slugPath: ward.slug_path as string,
+    wardNumber: ward.ward_number as number,
+    localLevelName: ward.local_level.name,
+    relationship: ward.relationship,
+  };
+}
 
 /**
  * Step 1 — which ward, and where in it (09 §5.5).
@@ -96,6 +112,9 @@ export function WardStep({
 
   const chosenLevel = localLevels.find((level) => level.slug_path === slugPath) ?? null;
   const usable = saved.filter((ward) => ward.slug_path !== null && ward.ward_number !== null);
+  const chosenSaved = usable.find(
+    (ward) => ward.slug_path === draft.ward?.slugPath && ward.ward_number === draft.ward?.wardNumber,
+  );
 
   function askForLocation() {
     setLocating(true);
@@ -152,63 +171,62 @@ export function WardStep({
       {usable.length === 0 ? (
         <p className="text-sm text-muted-foreground">{copy['ward.none']}</p>
       ) : (
-        <fieldset className="space-y-2">
-          <legend className="mb-2 text-sm font-medium">{copy['ward.saved']}</legend>
-          {usable.map((ward) => {
-            const choice: WardChoice = {
-              slugPath: ward.slug_path as string,
-              wardNumber: ward.ward_number as number,
-              localLevelName: ward.local_level.name,
-              relationship: ward.relationship,
-            };
-            const chosen =
-              draft.ward?.slugPath === choice.slugPath && draft.ward?.wardNumber === choice.wardNumber;
+        <FieldSet>
+          <FieldLegend id="saved-ward-legend">{copy['ward.saved']}</FieldLegend>
+          <RadioGroup
+            aria-labelledby="saved-ward-legend"
+            value={chosenSaved?.id ?? ''}
+            onValueChange={(id) => {
+              const ward = usable.find((candidate) => candidate.id === id);
 
-            /*
-             * Only rows in the municipality whose rule we have. The flow
-             * fetched it for the chosen ward, so it is the right rule for
-             * its neighbours and a guess anywhere else.
-             */
-            const sameMunicipality = reporting !== null && choice.slugPath === draft.ward?.slugPath;
-            const cooling = sameMunicipality ? wardBlock(choice, saved, reporting) : null;
-            const waiting = cooling?.code === 'in-cooldown' ? cooling.availableFrom : null;
-            const selectable = ward.open && waiting === null;
+              if (ward !== undefined) {
+                onChoose(choiceOf(ward));
+              }
+            }}
+          >
+            {usable.map((ward) => {
+              const choice = choiceOf(ward);
 
-            return (
-              <label
-                key={ward.id}
-                className={`flex items-start gap-3 rounded-control border p-3 text-base ${
-                  selectable ? 'border-border' : 'border-dashed border-border opacity-70'
-                }`}
-              >
-                <input
-                  type="radio"
-                  name="saved_ward"
-                  className="mt-1 size-5"
-                  checked={chosen}
-                  disabled={!selectable}
-                  onChange={() => onChoose(choice)}
-                />
-                <span>
-                  {wardLabel(choice, locale, copy)}
-                  {ward.open ? null : (
-                    <span className="block text-sm text-muted-foreground">{copy['ward.notOpen']}</span>
+              /*
+               * Only rows in the municipality whose rule we have. The flow
+               * fetched it for the chosen ward, so it is the right rule for
+               * its neighbours and a guess anywhere else.
+               */
+              const sameMunicipality = reporting !== null && choice.slugPath === draft.ward?.slugPath;
+              const cooling = sameMunicipality ? wardBlock(choice, saved, reporting) : null;
+              const waiting = cooling?.code === 'in-cooldown' ? cooling.availableFrom : null;
+              const selectable = ward.open && waiting === null;
+
+              return (
+                <Label
+                  key={ward.id}
+                  className={cn(
+                    'items-start gap-3 rounded-control border border-border p-3 text-base font-normal',
+                    !selectable && 'border-dashed opacity-70',
                   )}
-                  {/*
-                    §5.5: "greyed out with Available from [date, time]". The
-                    date, not "later": a citizen told to come back at some
-                    point does not come back.
-                  */}
-                  {waiting === null ? null : (
-                    <span className="block text-sm text-muted-foreground">
-                      {fill(copy['scope.inCooldown'], { when: whenAvailable(waiting, locale) })}
-                    </span>
-                  )}
-                </span>
-              </label>
-            );
-          })}
-        </fieldset>
+                >
+                  <RadioGroupItem value={ward.id} disabled={!selectable} className="mt-0.5" />
+                  <span>
+                    {wardLabel(choice, locale, copy)}
+                    {ward.open ? null : (
+                      <span className="block text-sm text-muted-foreground">{copy['ward.notOpen']}</span>
+                    )}
+                    {/*
+                      §5.5: "greyed out with Available from [date, time]". The
+                      date, not "later": a citizen told to come back at some
+                      point does not come back.
+                    */}
+                    {waiting === null ? null : (
+                      <span className="block text-sm text-muted-foreground">
+                        {fill(copy['scope.inCooldown'], { when: whenAvailable(waiting, locale) })}
+                      </span>
+                    )}
+                  </span>
+                </Label>
+              );
+            })}
+          </RadioGroup>
+        </FieldSet>
       )}
 
       <div className="space-y-2 border-t border-border pt-4">
@@ -216,24 +234,23 @@ export function WardStep({
         <p className="text-sm text-muted-foreground">{copy['ward.anotherHelp']}</p>
 
         <div className="grid gap-2 sm:grid-cols-2">
-          <select
+          <NativeSelect
             aria-label={copy['wards.municipality']}
             value={slugPath}
             onChange={(event) => {
               setPendingLevel(event.target.value);
               onChoose(null);
             }}
-            className="flex h-12 w-full rounded-control border border-input bg-card px-3 py-2 text-base text-foreground"
           >
-            <option value="">{copy['wards.choose']}</option>
+            <NativeSelectOption value="">{copy['wards.choose']}</NativeSelectOption>
             {localLevels.map((level) => (
-              <option key={level.slug_path} value={level.slug_path}>
+              <NativeSelectOption key={level.slug_path} value={level.slug_path}>
                 {pick(level.name, locale)}
-              </option>
+              </NativeSelectOption>
             ))}
-          </select>
+          </NativeSelect>
 
-          <select
+          <NativeSelect
             aria-label={copy['wards.wardNumber']}
             value={wardNumber}
             disabled={chosenLevel === null}
@@ -250,15 +267,14 @@ export function WardStep({
                 localLevelName: chosenLevel.name,
               });
             }}
-            className="flex h-12 w-full rounded-control border border-input bg-card px-3 py-2 text-base text-foreground disabled:opacity-50"
           >
-            <option value="">{copy['wards.choose']}</option>
+            <NativeSelectOption value="">{copy['wards.choose']}</NativeSelectOption>
             {wardNumbers(chosenLevel?.wards ?? 0).map((number) => (
-              <option key={number} value={number}>
+              <NativeSelectOption key={number} value={number}>
                 {formatNumber(number, locale)}
-              </option>
+              </NativeSelectOption>
             ))}
-          </select>
+          </NativeSelect>
         </div>
       </div>
 
@@ -304,15 +320,14 @@ export function WardStep({
           {locationNote === null ? null : <p className="text-sm text-muted-foreground">{locationNote}</p>}
 
           {draft.location.kind === 'coordinates' ? (
-            <label className="flex items-start gap-3 text-base">
-              <input
-                type="checkbox"
-                className="mt-1 size-5"
+            <Label className="items-start gap-3 text-base font-normal">
+              <Checkbox
+                className="mt-0.5"
                 checked={draft.location.precise}
-                onChange={(event) =>
+                onCheckedChange={(checked) =>
                   onLocation(
                     draft.location.kind === 'coordinates'
-                      ? { ...draft.location, precise: event.target.checked }
+                      ? { ...draft.location, precise: checked === true }
                       : draft.location,
                   )
                 }
@@ -321,7 +336,7 @@ export function WardStep({
                 {copy['ward.precise']}
                 <span className="block text-sm text-muted-foreground">{copy['ward.preciseHelp']}</span>
               </span>
-            </label>
+            </Label>
           ) : (
             <Input
               aria-label={copy['ward.describe']}

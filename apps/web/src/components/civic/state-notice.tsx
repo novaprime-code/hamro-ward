@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react';
 
-import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
-import { cn } from '@/lib/utils';
+import { Alert, AlertDescription, AlertTitle } from '@workspace/ui/components/alert';
+import { cn } from '@workspace/ui/lib/utils';
 
 /**
  * "Not yet verified" and "Vacant" are answers, not errors (docs/09 §2).

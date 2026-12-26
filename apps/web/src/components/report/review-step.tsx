@@ -2,8 +2,8 @@
 
 import type { FormEvent } from 'react';
 
-import { Alert, AlertDescription } from '@/components/ui/alert';
-import { Button } from '@/components/ui/button';
+import { Alert, AlertDescription } from '@workspace/ui/components/alert';
+import { Button } from '@workspace/ui/components/button';
 import { formatNumber, type Locale } from '@/i18n/config';
 import { uploading } from '@/lib/photos';
 import { type Draft, named, type ReportForm, type Step, wardLabel } from '@/lib/report';

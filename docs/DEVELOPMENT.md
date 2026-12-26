@@ -148,13 +148,17 @@ shadcn/ui primitives.
 ```
 src/
   app/[locale]/…        pages; every one is a server component
-  components/ui/        shadcn primitives — owned, editable, not a dependency
   components/civic/     the product's own vocabulary: seats, provenance, states
   components/layout/    header, footer, beta banner
   i18n/                 locale config and the message loader
   lib/                  api client, theme resolution, cn()
   styles/tokens.css     THE only file containing a colour value
 ```
+
+The shadcn primitives are a workspace package, `packages/ui`, imported as
+`@workspace/ui/components/button`. They are owned and editable, not a
+dependency. Look there before writing a control: a screen should not contain a
+bare `<button>`, `<select>`, `<textarea>` or `<input>`.
 
 **Colour.** Five palettes (`himal` default, `sal`, `aaba`, `raat`, `kagaj`) live
 in `tokens.css` as CSS custom properties, selected by `data-theme` on `<html>`
@@ -164,8 +168,10 @@ to `background-color: var(--accent)` and an unmodified shadcn component follows
 whichever palette is active. Adding a palette is a block in `tokens.css` plus a
 name in `lib/theme.ts`.
 
-**shadcn.** `components.json` is configured, so `pnpm dlx shadcn@latest add
-dialog` works. Never run `shadcn init` — it rewrites `globals.css` and would
+**shadcn.** `components.json` is configured in both places, so from `apps/web`,
+`pnpm dlx shadcn@latest add dialog` writes into `packages/ui`. Then make the
+edits the others carry: no ring classes, 44px targets, and imports from the
+single `@radix-ui/react-*` package. Never run `shadcn init` — it rewrites `globals.css` and would
 flatten the palette mapping.
 
 **Client components.** There is currently exactly one (`MunicipalityPicker`),
@@ -181,9 +187,14 @@ cd apps/api && ./vendor/bin/pest          # creates and drops real tenant databa
 cd apps/api && ./vendor/bin/pint --test   # formatting
 cd apps/api && ./vendor/bin/phpstan analyse
 
-cd apps/web && pnpm test                  # vitest
-cd apps/web && pnpm build                 # ← run this before every push
+pnpm lint && pnpm typecheck               # through Turborepo: the app and packages/ui
+pnpm test                                 # vitest
+pnpm build                                # ← run this before every push
 ```
+
+`turbo.json` lists the environment variables a build depends on. A new one has
+to be added there, or Turborepo hides it from the build and may replay a cached
+result made with a different value.
 
 `pnpm --filter web build` takes about twenty seconds and has so far caught
 unresolved imports, a type-predicate error, a server/client boundary violation

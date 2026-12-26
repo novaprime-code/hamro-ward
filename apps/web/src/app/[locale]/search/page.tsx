@@ -1,10 +1,10 @@
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 
+import { Button } from '@workspace/ui/components/button';
+import { Card } from '@workspace/ui/components/card';
+import { Input } from '@workspace/ui/components/input';
 import { StateNotice } from '@/components/civic/state-notice';
-import { Card } from '@/components/ui/card';
-import { Input } from '@/components/ui/input';
-import { Button } from '@/components/ui/button';
 import { formatNumber, isLocale } from '@/i18n/config';
 import type { Locale } from '@/i18n/config';
 import { getMessages, translator } from '@/i18n/messages';

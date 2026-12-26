@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from 'react';
 
-import { Alert, AlertDescription } from '@/components/ui/alert';
+import { Alert, AlertDescription } from '@workspace/ui/components/alert';
 import { fetchReportForm, type ReportForm } from '@/lib/report';
 
 /**

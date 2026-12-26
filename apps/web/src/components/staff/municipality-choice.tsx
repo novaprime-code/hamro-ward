@@ -4,8 +4,8 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useEffect } from 'react';
 
+import { Button } from '@workspace/ui/components/button';
 import { StaffShell } from '@/components/staff/staff-shell';
-import { Button } from '@/components/ui/button';
 import { tenantName, type StaffTenant } from '@/lib/staff-auth';
 
 /**
