@@ -17,8 +17,11 @@ debt and `06` §16 as the exception to its own rule. This closes both
   Laravel's English, each rejected field names what it failed, with which
   arguments, and — for the size rules — which kind of value is being measured.
 * **`lib/validation.ts`** turns a rule into a catalogue key and writes the
-  sentence. The four forms that show messages under their inputs use it: the
-  report flow, the correction form, register, and reset password.
+  sentence. The three forms with messages under their inputs use it — the
+  report flow, the correction form and register — and reset password uses it
+  for its form-level error, that screen having no per-field slot: a new
+  password too short for the policy had been falling through to the refusal
+  sentence, which for a 422 is Laravel's English.
 * **30 `validation.*` keys in both catalogues**, covering the sixteen rules
   this API actually validates against, with the size rules spelled out per
   kind. Both catalogues hold 476 keys, and the key sets are identical.
