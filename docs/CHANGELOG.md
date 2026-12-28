@@ -2,6 +2,23 @@
 
 Project documentation and architecture changes. Newest first.
 
+## 2026-12-28 — The staff screens, checked in a browser
+
+The moderation decision panel, settings and audit log were only type-checked
+when their controls moved to shadcn. They have now been driven at desktop and
+phone widths in all five palettes, against a mock API. Two faults turned up,
+both older than that move.
+
+### Fixed
+
+* **A hovered button in the `sal` palette fell to 3.85:1.** Hover faded the
+  fill to 90%, towards the page and away from the label. It now mixes in a
+  little of the text colour, which raises the contrast in every palette, and
+  the contrast test covers it.
+* **"Record: Propose, for a colleague to confirm" ran out of its card**, and
+  pushed the review page sideways on a phone. The panel's buttons now wrap.
+* The chosen decision was marked by colour alone; it carries `aria-pressed`.
+
 ## 2026-12-26 — Phase AL: one set of controls, in a shared package
 
 `D-017` adopted shadcn/ui, but only seven primitives were ever added, so every
