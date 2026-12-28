@@ -12,13 +12,16 @@ import type { PublishedPhotograph } from '@/lib/photographs';
  * browser. The fetching is in lib/api.ts with every other read.
  */
 
-export type LifecycleStatus =
-  | 'open'
-  | 'community_confirmed'
-  | 'reported_to_authority'
-  | 'acknowledged'
-  | 'in_progress'
-  | 'resolved';
+export const LIFECYCLE_STATUSES = [
+  'open',
+  'community_confirmed',
+  'reported_to_authority',
+  'acknowledged',
+  'in_progress',
+  'resolved',
+] as const;
+
+export type LifecycleStatus = (typeof LIFECYCLE_STATUSES)[number];
 
 export type IssueRow = {
   public_id: string;
@@ -57,6 +60,57 @@ export type IssueDetail = IssueRow & {
   ward: { number: number; name: Bilingual; slug_path: string };
   local_level: { slug_path: string; name: Bilingual; type: string | null };
 };
+
+/** What a reader has asked a ward's list to show (FR-ISS-11). */
+export type IssueFilters = { category?: string; status?: LifecycleStatus };
+
+/** What the ward has published reports for, and so what is worth offering. */
+export type IssueFilterOptions = {
+  categories: { key: string; label: Bilingual }[];
+  statuses: LifecycleStatus[];
+};
+
+type Query = Record<string, string | string[] | undefined>;
+
+/**
+ * The filters in a URL. Anything that cannot be one is dropped rather than
+ * sent on: the API refuses an unknown status, and an edited link should show
+ * the ward's reports, not an error.
+ */
+export function readIssueFilters(query: Query): IssueFilters {
+  const { category, status } = query;
+  const known = LIFECYCLE_STATUSES.find((one) => one === status);
+
+  return {
+    ...(typeof category === 'string' && /^[a-z_]{1,64}$/.test(category) ? { category } : {}),
+    ...(known === undefined ? {} : { status: known }),
+  };
+}
+
+export function isFiltered(filters: IssueFilters): boolean {
+  return filters.category !== undefined || filters.status !== undefined;
+}
+
+/** `?category=…&status=…&page=…`, or nothing at all for page one unfiltered. */
+export function issueQuery(filters: IssueFilters, page = 1): string {
+  const query = new URLSearchParams();
+
+  if (filters.category !== undefined) {
+    query.set('category', filters.category);
+  }
+
+  if (filters.status !== undefined) {
+    query.set('status', filters.status);
+  }
+
+  if (page > 1) {
+    query.set('page', String(page));
+  }
+
+  const text = query.toString();
+
+  return text === '' ? '' : `?${text}`;
+}
 
 export type IssuePage = { issues: IssueRow[]; total: number; perPage: number; page: number };
 

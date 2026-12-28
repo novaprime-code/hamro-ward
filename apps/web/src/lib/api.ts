@@ -1,5 +1,6 @@
 import { cacheTags } from '@/lib/cache-tags';
-import type { IssueDetail, IssueRow } from '@/lib/issues';
+import { isFiltered, issueQuery } from '@/lib/issues';
+import type { IssueDetail, IssueFilterOptions, IssueFilters, IssueRow } from '@/lib/issues';
 
 /**
  * The read API, typed.
@@ -232,11 +233,18 @@ async function get<T>(path: string, revalidate: number, tags: string[]): Promise
  * the page cannot say "12 reports" or know whether a second page exists, and
  * counting the rows it was handed would answer a different question.
  */
-async function getPaged<T, M>(path: string, revalidate: number, tags: string[]): Promise<ApiResult<{ data: T; meta: M }>> {
+async function getPaged<T, M>(
+  path: string,
+  /** Seconds to keep the answer, or false not to keep it at all. */
+  revalidate: number | false,
+  tags: string[],
+): Promise<ApiResult<{ data: T; meta: M }>> {
   try {
     const response = await fetch(`${ORIGIN}/api/v1${path}`, {
       headers: { Accept: 'application/json' },
-      next: { revalidate, tags: [cacheTags.public, ...tags] },
+      ...(revalidate === false
+        ? { cache: 'no-store' as const }
+        : { next: { revalidate, tags: [cacheTags.public, ...tags] } }),
     });
 
     if (!response.ok) {
@@ -341,7 +349,15 @@ export function fetchPublishedPaths(): Promise<ApiResult<PublishedPath[]>> {
   return get<PublishedPath[]>('/published-paths', 3600, [cacheTags.index]);
 }
 
-/** Either script, preferring the reader's own (§16). */
+type WardIssuesMeta = {
+  ward_number: number;
+  page: number;
+  per_page: number;
+  total: number;
+  /** Absent from an API older than the filters, or an answer cached from one. */
+  filters?: IssueFilterOptions;
+};
+
 /**
  * A ward's published reports (HW-E11-F01-T03).
  *
@@ -349,15 +365,19 @@ export function fetchPublishedPaths(): Promise<ApiResult<PublishedPath[]>> {
  * a report refreshes the ward page it appears on. Sixty seconds, the same
  * window as the ward itself: a citizen who has just been told their report is
  * published should not have to wait five minutes to see it.
+ *
+ * A filtered list is not cached, for the reason getUncached gives: the
+ * category is whatever the URL says, and each spelling would be an entry.
  */
 export function fetchWardIssues(
   path: string,
   ward: number,
   page = 1,
-): Promise<ApiResult<{ data: IssueRow[]; meta: { ward_number: number; page: number; per_page: number; total: number } }>> {
-  return getPaged<IssueRow[], { ward_number: number; page: number; per_page: number; total: number }>(
-    `/wards/${path}/${ward}/issues?page=${page}`,
-    60,
+  filters: IssueFilters = {},
+): Promise<ApiResult<{ data: IssueRow[]; meta: WardIssuesMeta }>> {
+  return getPaged<IssueRow[], WardIssuesMeta>(
+    `/wards/${path}/${ward}/issues${issueQuery(filters, page)}`,
+    isFiltered(filters) ? false : 60,
     [cacheTags.place(path)],
   );
 }
@@ -375,6 +395,7 @@ export function fetchIssueByCode(code: string): Promise<ApiResult<IssueDetail>> 
   return get<IssueDetail>(`/issues/${encodeURIComponent(code)}`, 60, []);
 }
 
+/** Either script, preferring the reader's own (§16). */
 export function pick(value: Bilingual, locale: string): string {
   const preferred = locale === 'en' ? value.en : value.ne;
 

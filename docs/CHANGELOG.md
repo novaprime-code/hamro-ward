@@ -2,6 +2,25 @@
 
 Project documentation and architecture changes. Newest first.
 
+## 2026-12-28 — Filters on a ward's reports (`HW-E11-F03-T01`)
+
+`FR-ISS-11`. A ward's list of reports can be narrowed by category and by
+status. Flagging a report, the other half of `HW-E11-F03`, is not built.
+
+### Added
+
+* `GET …/wards/{…}/{ward}/issues` takes `category` and `status`, and
+  `meta.total` counts what they match. `meta.filters` lists the categories and
+  statuses the ward has published reports in, whatever is being filtered: a
+  category known only from a pending report never appears there, and one
+  retired from the catalogue still does if reports were filed under it.
+* The list page has a form for both. It is a plain GET form, so it adds no
+  JavaScript and works before any arrives, and paging keeps the filter.
+* A filtered list is not cached by the web app: the category is whatever the
+  URL says, and each spelling would be another entry.
+
+The Nepali strings are drafts, like the rest (`B7`).
+
 ## 2026-12-28 — The staff screens, checked in a browser
 
 The moderation decision panel, settings and audit log were only type-checked

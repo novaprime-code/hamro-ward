@@ -281,6 +281,89 @@ it('pages a long list', function (): void {
     });
 });
 
+it('narrows the list by category and by lifecycle status', function (): void {
+    withLiveMunicipality(function (Tenant $tenant, string $path): void {
+        $make = fn (string $title, string $category, LifecycleStatus $status) => storedReport($tenant, [
+            'title' => $title,
+            'category_key' => $category,
+            'lifecycle_status' => $status,
+            'moderation_state' => ModerationState::Approved,
+        ]);
+
+        $make('Drain, open', 'drainage', LifecycleStatus::Open);
+        $make('Drain, fixed', 'drainage', LifecycleStatus::Resolved);
+        $make('Road, open', 'roads', LifecycleStatus::Open);
+
+        $titles = function (string $query) use ($path): array {
+            $response = testCase()->getJson("/api/v1/wards/{$path}/1/issues?{$query}")->assertOk();
+            $found = array_column($response->json('data'), 'title');
+            sort($found);
+
+            // The total follows the filter, or paging would count reports the
+            // reader has asked not to see.
+            expect($response->json('meta.total'))->toBe(count($found));
+
+            return $found;
+        };
+
+        expect($titles('category=drainage'))->toBe(['Drain, fixed', 'Drain, open'])
+            ->and($titles('status=open'))->toBe(['Drain, open', 'Road, open'])
+            ->and($titles('category=drainage&status=resolved'))->toBe(['Drain, fixed'])
+            ->and($titles('category=roads&status=resolved'))->toBe([])
+            ->and($titles('category=no_such_category'))->toBe([]);
+
+        testCase()->getJson("/api/v1/wards/{$path}/1/issues?status=nonsense")->assertUnprocessable();
+        testCase()->getJson("/api/v1/wards/{$path}/1/issues?category[]=roads")->assertUnprocessable();
+    });
+});
+
+it('pages within a filter', function (): void {
+    withLiveMunicipality(function (Tenant $tenant, string $path): void {
+        config(['issues.page_size' => 2]);
+
+        foreach (['drainage', 'roads', 'drainage', 'roads', 'drainage'] as $category) {
+            storedReport($tenant, ['category_key' => $category, 'moderation_state' => ModerationState::Approved]);
+        }
+
+        $second = testCase()->getJson("/api/v1/wards/{$path}/1/issues?category=drainage&page=2")->assertOk();
+
+        expect($second->json('data'))->toHaveCount(1)
+            ->and($second->json('data.0.category.key'))->toBe('drainage')
+            ->and($second->json('meta.total'))->toBe(3);
+    });
+});
+
+it('offers only the filters this ward has published reports for', function (): void {
+    withLiveMunicipality(function (Tenant $tenant, string $path): void {
+        storedReport($tenant, [
+            'lifecycle_status' => LifecycleStatus::Resolved,
+            'moderation_state' => ModerationState::Approved,
+        ]);
+        storedReport($tenant, ['category_key' => 'roads', 'moderation_state' => ModerationState::Approved]);
+
+        // Neither of these may show: naming the category of a pending report
+        // would say that somebody had made one.
+        storedReport($tenant, ['category_key' => 'drinking_water', 'lifecycle_status' => LifecycleStatus::InProgress]);
+        storedReport($tenant, ['category_key' => 'waste', 'moderation_state' => ModerationState::Approved], wardNumber: 2);
+
+        // Retired since, and its report must still be findable.
+        inTenant($tenant, fn () => DB::connection('tenant')
+            ->table('issue_categories')->where('key', 'roads')->update(['is_active' => false]));
+
+        // Asked for with a filter on, and still the whole ward's choices.
+        $filters = testCase()->getJson("/api/v1/wards/{$path}/1/issues?category=drainage")
+            ->assertOk()
+            ->json('meta.filters');
+
+        $keys = array_column($filters['categories'], 'key');
+        sort($keys);
+
+        expect($keys)->toBe(['drainage', 'roads'])
+            ->and($filters['categories'][0]['label'])->toHaveKeys(['ne', 'en'])
+            ->and($filters['statuses'])->toBe(['open', 'resolved']);
+    });
+});
+
 it('is a 404 for a ward that is not published', function (): void {
     withLiveMunicipality(function (Tenant $tenant, string $path): void {
         testCase()->getJson("/api/v1/wards/{$path}/1/issues")->assertOk();
