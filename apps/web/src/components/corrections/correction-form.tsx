@@ -17,6 +17,7 @@ import type { Locale } from '@/i18n/config';
 import { interpret, waitMessage } from '@/lib/account-auth';
 import { MAX_MESSAGE, municipalityFromPath, remainingMessage } from '@/lib/corrections';
 import { refusalSentence } from '@/lib/refusals';
+import { fieldSentences } from '@/lib/validation';
 
 export type MunicipalityChoice = { path: string; label: string };
 
@@ -120,7 +121,21 @@ export function CorrectionForm({
 
           setCode(data?.public_id ?? '');
         } else if (outcome.kind === 'invalid') {
-          setErrors(outcome.errors);
+          // Named with the same words the labels above the inputs use.
+          setErrors(
+            fieldSentences(
+              outcome.rules,
+              outcome.errors,
+              {
+                municipality: copy['corrections.municipality'],
+                message: copy['corrections.message'],
+                suggested_source_url: copy['corrections.source'],
+                reporter_contact: copy['corrections.contact'],
+              },
+              copy,
+              locale,
+            ),
+          );
           setError(refusalSentence(outcome.refusal, copy, locale));
         } else if (outcome.kind === 'throttled') {
           setError(waitMessage(outcome.retryAfterSeconds, copy.wait));

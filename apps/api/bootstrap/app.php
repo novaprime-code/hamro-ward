@@ -7,12 +7,14 @@ use App\Modules\Staff\Http\Middleware\AuthenticateForHost;
 use App\Modules\Staff\Http\Middleware\ConfigureAuthForHost;
 use App\Modules\Staff\Http\Middleware\EnsureAdminHost;
 use App\Modules\Support\Http\Problem;
+use App\Modules\Support\Validation\FailedRules;
 use Illuminate\Auth\AuthenticationException;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
 use Illuminate\Foundation\Configuration\Middleware;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Validation\ValidationException;
 
 return Application::configure(basePath: dirname(__DIR__))
     ->withRouting(
@@ -103,5 +105,27 @@ return Application::configure(basePath: dirname(__DIR__))
                 status: 401,
                 detail: 'Sign in to continue.',
             );
+        });
+
+        /*
+         * A 422 keeps Laravel's shape and gains `rules`, the same facts in a
+         * form a browser can translate (HW-E15-F03-T02).
+         *
+         * Not problem+json: `errors` is the contract every form in the web
+         * tier already reads, and forty-seven tests assert it. Sweeping the
+         * API's remaining errors into problem+json is still its own task; this
+         * adds a member and takes nothing away, so a client that has never
+         * heard of `rules` keeps working and keeps showing the English.
+         */
+        $exceptions->render(function (ValidationException $exception, Request $request): ?JsonResponse {
+            if (! $request->is('api/v1/*') || $request->expectsJson() === false) {
+                return null;
+            }
+
+            return response()->json([
+                'message' => $exception->getMessage(),
+                'errors' => $exception->errors(),
+                'rules' => FailedRules::from($exception->validator),
+            ], $exception->status);
         });
     })->create();

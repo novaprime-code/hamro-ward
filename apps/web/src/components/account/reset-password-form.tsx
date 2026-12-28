@@ -18,6 +18,7 @@ import {
   waitMessage,
 } from '@/lib/account-auth';
 import { refusalSentence } from '@/lib/refusals';
+import { fieldSentences } from '@/lib/validation';
 
 /**
  * Set a new password from a mailed link (HW-E30-F01-T03; docs/09 §5.6).
@@ -66,6 +67,23 @@ export function ResetPasswordForm({ copy, locale }: { copy: Copy; locale: Locale
           // Fortify reports a dead token against the email field, which
           // would read as "your address is wrong" — it is the link that is.
           setError(copy['reset.badToken']);
+        } else if (outcome.kind === 'invalid') {
+          /*
+           * Anything else a 422 says here is about the new password itself —
+           * too short, or not matching its confirmation — and this screen has
+           * no per-field messages, so the form error carries it
+           * (HW-E15-F03-T02). Without this it fell through to the refusal
+           * sentence, which for a 422 is Laravel's English.
+           */
+          const sentences = fieldSentences(
+            outcome.rules,
+            outcome.errors,
+            { password: copy.password, password_confirmation: copy.passwordConfirm },
+            copy,
+            locale,
+          );
+
+          setError(sentences.password ?? sentences.password_confirmation ?? outcome.message);
         } else {
           setError(refusalSentence(outcome.refusal, copy, locale));
         }

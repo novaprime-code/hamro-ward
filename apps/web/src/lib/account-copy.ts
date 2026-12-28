@@ -19,6 +19,10 @@ import { getMessages } from '@/i18n/messages';
  * sentence for "you have reached today's limit" should not exist twice in
  * both languages with one copy going stale (`D-106`).
  *
+ * So do the `validation.` keys, for the same reason: the rule names they are
+ * written against are the API's, and a sentence about a field that is too
+ * short belongs in one place (HW-E15-F03-T02).
+ *
  * The `issue.` keys come along too, under their full names. My reports draws
  * the same StatusBadge and the same timeline as a ward page does
  * (HW-E30-F03-T02), and those components look a lifecycle state up as
@@ -35,7 +39,7 @@ export async function accountCopy(locale: Locale): Promise<Copy> {
       copy[key.slice('account.'.length)] = value;
     }
 
-    if (key.startsWith('issue.') || key.startsWith('refusal.')) {
+    if (key.startsWith('issue.') || key.startsWith('refusal.') || key.startsWith('validation.')) {
       copy[key] = value;
     }
   }

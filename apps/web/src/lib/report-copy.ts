@@ -32,6 +32,13 @@ export async function reportCopy(locale: Locale): Promise<Record<string, string>
       copy[key] = value;
     }
 
+    // Likewise the per-field validation sentences (HW-E15-F03-T02): the rule
+    // names are the API's, so the copy for them is shared rather than written
+    // once per screen.
+    if (key.startsWith('validation.')) {
+      copy[key] = value;
+    }
+
     if (key.startsWith('account.wards.')) {
       copy[key.slice('account.'.length)] = value;
     }
