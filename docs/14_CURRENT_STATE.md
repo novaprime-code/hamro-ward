@@ -383,8 +383,20 @@ of showing the API's English. `lib/refusals.ts` turns a problem document into a
 key, both copy helpers carry the shared `refusal.*` strings, and the numbers go
 through `formatNumber`, so a Nepali reader gets "करिब ३० मिनेट" rather than
 "about 30 minutes" or "करिब 30 मिनेट". The English `detail` remains the
-fallback for a refusal a build has no key for. Not covered: Laravel's
-validator; see §7.
+fallback for a refusal a build has no key for. Laravel's per-field validation
+text followed in Phase AM.
+
+**A rejected field in the reader's language** (Phase AM) — a 422 under
+`api/v1` keeps Laravel's shape and gains `rules`: the same facts as a rule
+name, its arguments, and for the size rules which kind of value is being
+measured, since "at least 10 characters" and "at least 10" are different
+sentences. `lib/validation.ts` turns a rule into a catalogue key and writes the
+sentence, naming the field with the label the form already shows above that
+input rather than a second translation of it. Laravel's English stays the
+fallback, per field, so one rule with no copy does not drag the rest of the
+form into English. The whole-form `message` is still English: it is the
+framework's summary of a form, and the sentences under the inputs are what a
+person reads.
 
 **The brigading watch** (Phase AH) — `hw:moderation:velocity`, hourly over a
 six-hour window, measures each ward against its own fortnight's average and
@@ -500,13 +512,6 @@ the rota being real (`HW-E14-F03-T02`).
   staff session, are unchecked. Reaching them needs the API in the web job or a
   stub of it, and `09` §9.1 says so in place so nobody reads the green tick as
   "the site is accessible".
-* **Laravel's validator still answers in English.** A 422's per-field messages
-  ("The title must be at least 10 characters") are the framework's own, and a
-  Nepali form shows them as they come. The refusals proper were fixed in Phase
-  AI — every problem document now carries a code and its numbers, and the
-  browser writes the sentence (`D-106`) — but a validation error has no problem
-  type to key on. Fixing it means either translating the validator or giving
-  each rule a code, and it is a piece of work in its own right.
 * **`SeedDemoData` does not recover a tenant stuck in `maintenance`** with no
   database; the row has to be deleted by hand before a re-seed.
 * **Provisioner credentials sit on the `app` container**, which both serves

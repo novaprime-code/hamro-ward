@@ -1,5 +1,6 @@
 import { fieldErrors, firstError, fortifyRequest } from '@/lib/fortify';
 import { type Refusal, readRefusal } from '@/lib/refusals';
+import { type FieldRule, readFieldRules } from '@/lib/validation';
 
 /**
  * The citizen account screens' side of Fortify (HW-E30-F01-T03; docs/12 §11).
@@ -28,7 +29,7 @@ export async function fetchMe(): Promise<Me | null> {
 /** What a form submission came back as. */
 export type FormOutcome =
   | { kind: 'ok'; body: unknown }
-  | { kind: 'invalid'; errors: Record<string, string>; message: string; refusal: Refusal }
+  | { kind: 'invalid'; errors: Record<string, string>; rules: Record<string, FieldRule[]>; message: string; refusal: Refusal }
   | { kind: 'throttled'; retryAfterSeconds: number; refusal: Refusal }
   | { kind: 'failed'; message: string; refusal: Refusal };
 
@@ -59,13 +60,17 @@ export function interpret(
     /*
      * A validation error carries a refusal too, so that a screen handling
      * "anything but ok and throttled" in one branch needs no second path. It
-     * resolves to this same `message`, because a 422 has no problem type to
-     * key on: the sentence is Laravel's own per-field text, and translating
-     * the validator is a larger piece of work than this one (docs/14 §7).
+     * resolves to this same `message`, Laravel's own English, because a 422
+     * has no problem type to key on.
+     *
+     * `rules` is the per-field answer to the same problem (HW-E15-F03-T02):
+     * the whole-form `message` stays English, and a screen that puts a message
+     * under each input writes those in the reader's language from the rules.
      */
     return {
       kind: 'invalid',
       errors: fieldErrors(body),
+      rules: readFieldRules(body),
       message,
       refusal: readRefusal(body, message),
     };
