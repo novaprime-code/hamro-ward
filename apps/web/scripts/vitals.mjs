@@ -88,12 +88,18 @@ const NETWORK = {
 /**
  * The budgets, in milliseconds.
  *
- * `lcp` is a ratchet, for the reasons in the header, and it is deliberately
- * slack. Four local runs put the heaviest page between 2624 and 2796 ms — a
- * 6% spread — but a shared CI runner is both slower and noisier than one
- * container, and a timing gate that fails because a neighbour's build is
- * compiling teaches people to re-run it rather than read it. The figure is
- * set against what CI itself measures, not against the numbers above.
+ * `lcp` is a ratchet, for the reasons in the header, and it is set against
+ * measurement rather than assumption. Six runs across two machines put the
+ * heaviest page between 2616 and 2816 ms — CI's own figure was the fastest of
+ * them, so the runner is not the slower machine this comment first assumed,
+ * and the 4200 ms budget sized for that assumption had 60% headroom and would
+ * have caught nothing.
+ *
+ * 3400 ms is about 20% over the worst figure either machine has produced.
+ * Tight enough that a real regression fails — a page taking a fifth longer to
+ * paint is not noise — and loose enough that a busy runner does not, because
+ * a timing gate that fails on a neighbour's build is one people learn to
+ * re-run rather than read.
  *
  * `inp` is §9's real target, and asserting it here is honest where asserting
  * the LCP one would not be. LCP under this gate is mostly network, and the
@@ -103,7 +109,7 @@ const NETWORK = {
  * way that a modelled 2.6 s is not.
  */
 const BUDGETS = {
-  lcp: 4200,
+  lcp: 3400,
   inp: 200,
 };
 
