@@ -376,6 +376,26 @@ Calibrating it also turned up two breaks the Next 16 bump had left on `main`,
 where the web job had been failing since that merge: `next lint` was removed in
 Next 16, and `revalidateTag` gained a required second argument.
 
+**The timing gate** (Phase AN) — `pnpm --filter web test:vitals` is the last of
+`09` §9's four checks. It slows the CPU 4× and the network to Slow 4G through
+CDP, then reads LCP from the browser's own observer and, on the two pages with
+a usable control, the duration of a real interaction from the `event` timing
+entries Chrome computes field INP from. It is deliberately not Lighthouse,
+which cannot measure INP at all and models throttling rather than applying it
+(`D-116`, `09` §9.2). INP is asserted at §9's 200 ms and comes in at 32-72 ms;
+LCP is only ratcheted, because a run in a container is not a p75 on a phone
+(`D-117`).
+
+It needs data where the other two gates do not — a page whose fetch failed
+renders its error state, and timing that measures nothing useful — so it
+serves the public reads itself from a fixture (`D-118`). That turned up a
+finding on its first run: a **signed-out** visitor to the report page
+downloads a 231 KB document, against sign-in's 37 KB, because the server
+component is handed all 753 local levels before anyone knows the visitor
+cannot reach the picker (`HW-E11-F02-T04`). The ward and home pages stay
+untimed: both are prerendered, so a serve-time fixture cannot give them
+content.
+
 **Refusals in the reader's language** (Phase AI) — every problem document
 carries `type`, and the rate limits now carry `reason`, `limit` and
 `retry_after` besides, so the browser writes the sentence from a code instead
@@ -500,11 +520,19 @@ the rota being real (`HW-E14-F03-T02`).
   followed `12` and the screen shows no reporter, because the API sends none.
   `09` now states the conflict in place rather than contradicting the code, but
   the principle is still unresolved and it is a privacy decision for the owner.
-* **Lighthouse CI, the last of `09` §9's four checks, still does not run.** The
-  axe step does (`D-074`), and the page-weight gate now does (`D-109`), which
-  covers the JS and font budgets by weighing what a browser actually
-  downloads. Lighthouse would add the timing half — LCP and INP — and needs
-  either a throttled run in CI or field data; neither exists.
+* **No page has been timed on a real phone or a real network.** All four of
+  `09` §9's checks now run, the timing gate included (`D-116`), but what it
+  measures is a throttled container: Chrome's model of Slow 4G and a CPU
+  slowed 4×. INP survives that honestly, because the throttling it cares about
+  is genuinely applied; LCP does not, so §9's 2.5 s target is measured against
+  nothing and the gate only ratchets (`D-117`). `HW-E01-F05-T01` — QA on real
+  low and mid Android over mobile data — is what would settle it, and it has
+  not been run.
+* **The timing gate cannot reach the ward or home pages**, which are the
+  most-read pages on the site. Both are prerendered, so their content is
+  decided at build time and the gate's serve-time fixture cannot give them
+  any: they would be timed in the error state they were built in. Covering
+  them means a second production build with the fixture up (`09` §9.2).
 * **The accessibility gate reaches only the pages that render without an API**,
   because the web CI job has none: the home page, search, the report gate, the
   prose pages, the account screens signed out, the 404 and the staff sign-in.
@@ -658,7 +686,10 @@ sentence · `D-107` the API's English stays as the fallback ·
 `D-109` page weight is measured in a browser and ratcheted, and next/font's
 preload is off because it defeats unicode-range ·
 `D-111` the primitives are a workspace package run through Turborepo ·
-`D-112` a heavy primitive is loaded when it is needed.
+`D-112` a heavy primitive is loaded when it is needed ·
+`D-116` the fourth check is not Lighthouse, which cannot measure INP ·
+`D-117` INP is asserted at its target, LCP only ratcheted ·
+`D-118` the timing gate gets fixture data, the other two do not.
 
 Full text and reasoning in `DECISIONS.md` up to `D-016`; from `D-017` on, under
 "Decided" in `CHANGELOG.md`.

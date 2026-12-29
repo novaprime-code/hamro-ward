@@ -801,6 +801,16 @@ Task hours use due dates; feature hours (v0.3+) are spread evenly over their pla
   - [ ] `HW-E11-F02-T03` Ward issue list and issue page with status timeline — 3 h · fe · due 2026-11-26
     - AC: Community report provenance label
     - AC: Timeline shows lifecycle events
+  - [ ] `HW-E11-F02-T04` Stop sending the whole country to a signed-out visitor — 2 h · fe
+    - AC: The report page does not carry all 753 local levels to a visitor who
+      cannot reach the picker
+    - AC: The timing gate's figure for the page falls, and its budget follows
+    - Found by the timing gate (`09` §9.2): the server component is handed the
+      full list whoever asks, so a signed-out visitor downloads a 231 KB
+      document against sign-in's 37 KB, and the picker those rows are for sits
+      behind the sign-in gate. Fetching the list after the gate passes, or
+      handing the client a path to fetch it from, are both product decisions
+      about the flow rather than changes to the gate
 
 #### `HW-E12` Media Pipeline
 
@@ -1013,9 +1023,20 @@ Task hours use due dates; feature hours (v0.3+) are spread evenly over their pla
       four checks. Found on its first run that next/font's default preload
       was fetching all four font subsets on every page whatever its script,
       which took an English page from 441 KB of font to 189
-  - [ ] `HW-E01-F07-T02` Lighthouse CI, the last of §9's four — 4 h · nova
+  - [x] `HW-E01-F07-T02` Lighthouse CI, the last of §9's four — 4 h · nova
     - AC: LCP and INP measured under throttling, or field data standing in
-    - Not built. The weight gate covers the bytes; this is the timing half
+    - Done 29 Dec 2026 (Phase AN, `D-116`), the last of `09` §9's four checks
+    - **Not Lighthouse.** Lighthouse cannot measure INP — the metric is
+      defined over a real person's interactions and a lab run has none, so it
+      reports Total Blocking Time as a proxy. The AC asks for INP, so the gate
+      drives a real interaction and reads the `event` timing entries Chrome
+      computes field INP from. It also applies CPU and network throttling
+      rather than modelling it (`09` §9.2)
+    - LCP is measured but not asserted at §9's 2.5 s: that is a p75 field
+      target and a single run in a container cannot test it. The gate ratchets
+      against today's figures instead. `HW-E01-F05-T01` is what would settle it
+    - Leaves the ward and home pages untimed: both are prerendered, so a
+      fixture that runs only at serve time cannot give them content (`09` §9.2)
   - [ ] `HW-E01-F07-T03` Decide what a Nepali page ought to weigh — 2 h · owner
     - AC: A target for the 441 KB a Nepali page spends on font, against which
       static weights or a tighter subset can be judged (`09` §3.2)
