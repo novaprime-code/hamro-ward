@@ -13,7 +13,9 @@ import { Receipt } from '@/components/report/receipt';
 import { formatNumber } from '@/i18n/config';
 import type { Locale } from '@/i18n/config';
 import type { LocalLevelSummary } from '@/lib/api';
+import { fetchLocalLevelsInBrowser } from '@/lib/local-levels';
 import { fetchMe, type Me } from '@/lib/account-auth';
+import type { ViewerGate } from '@/lib/viewer-gate';
 import { listWards, readList, type SavedWard } from '@/lib/account-wards';
 import { ensureCsrfCookie } from '@/lib/fortify';
 import { refusalSentence } from '@/lib/refusals';
@@ -90,21 +92,56 @@ type Gate =
   | { name: 'unverified' }
   | { name: 'ready'; me: Me; saved: SavedWard[] };
 
+/**
+ * The municipality list, which arrives after the gate opens
+ * (`HW-E11-F02-T04`).
+ *
+ * Three states rather than an array that may be empty: "still asking", "there
+ * are none" and "we could not ask" need three different things on screen, and
+ * an empty array says the second when it usually means the third.
+ */
+type Levels = { name: 'loading' } | { name: 'ready'; rows: LocalLevelSummary[] } | { name: 'failed' };
+
+/** Stable, so the memo below does not re-run on every render. */
+const NO_LEVELS: LocalLevelSummary[] = [];
+
 export function ReportFlow({
   copy,
   locale,
-  localLevels,
   turnstileSiteKey,
   initialWard,
+  initialGate,
 }: {
   copy: Record<string, string>;
   locale: Locale;
-  localLevels: LocalLevelSummary[];
   turnstileSiteKey: string | null;
   /** Prefilled when the flow was opened from a ward page (§5.5). */
   initialWard: { slugPath: string; wardNumber: number } | null;
+  /**
+   * The gatehouse the server already asked about, so its panel is in the HTML
+   * rather than waiting on this bundle (`HW-E11-F02-T05`, `lib/viewer-gate.ts`).
+   * `null` means the server did not answer and the effect below starts from
+   * nothing, as it always did.
+   */
+  initialGate: ViewerGate;
 }) {
-  const [gate, setGate] = useState<Gate>({ name: 'loading' });
+  /*
+   * Starting from the server's answer rather than from 'loading' is the whole
+   * of `HW-E11-F02-T05`: this component's first render is also the HTML, so a
+   * gatehouse named here is painted before the browser has run any of this.
+   * The effect below still asks, because the answer can be stale by the time
+   * the bundle arrives — someone who signed in in another tab should not be
+   * shown a sign-in button — and because a signed-in reader needs the rest of
+   * what it fetches anyway.
+   */
+  const [gate, setGate] = useState<Gate>(
+    initialGate === 'signed-out'
+      ? { name: 'signed-out' }
+      : initialGate === 'unverified'
+        ? { name: 'unverified' }
+        : { name: 'loading' },
+  );
+  const [levels, setLevels] = useState<Levels>({ name: 'loading' });
   const [draft, setDraft] = useState<Draft>({ ...EMPTY_DRAFT, language: locale });
   const [step, setStep] = useState<Step>('ward');
   const [form, setForm] = useState<ReportForm | null>(null);
@@ -186,18 +223,48 @@ export function ReportFlow({
     };
   }, [draft.ward, copy]);
 
+  /*
+   * The municipality list, asked for only once the gate has opened.
+   *
+   * Deliberately not fetched alongside fetchMe above: running both at once
+   * would be quicker for a reporter, and would also send all 753 rows to
+   * every visitor who is about to be shown the sign-in gate, which is the
+   * thing HW-E11-F02-T04 set out to stop.
+   */
+  useEffect(() => {
+    if (gate.name !== 'ready') {
+      return;
+    }
+
+    let live = true;
+
+    void (async () => {
+      const rows = await fetchLocalLevelsInBrowser();
+
+      if (live) {
+        setLevels(rows === null ? { name: 'failed' } : { name: 'ready', rows });
+      }
+    })();
+
+    return () => {
+      live = false;
+    };
+  }, [gate.name]);
+
+  const rows = levels.name === 'ready' ? levels.rows : NO_LEVELS;
+
   /* A ward page sends the citizen here with the place already decided. */
   const prefilled = useMemo(() => {
     if (initialWard === null) {
       return null;
     }
 
-    const level = localLevels.find((candidate) => candidate.slug_path === initialWard.slugPath);
+    const level = rows.find((candidate) => candidate.slug_path === initialWard.slugPath);
 
     return level === undefined
       ? null
       : { slugPath: initialWard.slugPath, wardNumber: initialWard.wardNumber, localLevelName: level.name };
-  }, [initialWard, localLevels]);
+  }, [initialWard, rows]);
 
   useEffect(() => {
     if (prefilled !== null && gate.name === 'ready') {
@@ -408,11 +475,32 @@ export function ReportFlow({
 
       <Card>
         <CardContent className="space-y-4">
-          {step === 'ward' ? (
+          {step === 'ward' && levels.name === 'loading' ? (
+            <div className="space-y-3" aria-busy="true">
+              <Skeleton className="h-5 w-40" />
+              <Skeleton className="h-10 w-full" />
+            </div>
+          ) : null}
+
+          {/*
+           * The list did not arrive, so there is no picker to show. The same
+           * two sentences the home page uses for the same cause: the facts are
+           * fine, we could not reach them (§17).
+           */}
+          {step === 'ward' && levels.name === 'failed' ? (
+            <Alert>
+              <AlertDescription>
+                <strong className="block">{copy['error.unavailable']}</strong>
+                {copy['error.unavailableHelp']}
+              </AlertDescription>
+            </Alert>
+          ) : null}
+
+          {step === 'ward' && levels.name === 'ready' ? (
             <WardStep
               copy={copy}
               locale={locale}
-              localLevels={localLevels}
+              localLevels={levels.rows}
               saved={gate.saved}
               draft={draft}
               limits={limits}

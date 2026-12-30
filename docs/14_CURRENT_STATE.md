@@ -339,11 +339,11 @@ municipality daily and nulls the links whose date has passed, leaving the
 report itself alone. Central's copy of those reports goes with them through
 the outbox, which already treats a report with no reporter as a delete.
 
-**Flags and confirmations** (Phase AO) — `POST /api/v1/issues/{code}/flags` and
+**Flags and confirmations** (Phase AQ) — `POST /api/v1/issues/{code}/flags` and
 `…/confirmations`, from the report's own page, with no account. A flag puts one
-item per report in the `flags` queue and hides nothing (`D-119`, `D-120`);
-upholding it takes the report down and back to the reports queue (`D-121`). A
-confirmation raises a public count and does nothing else (`D-122`).
+item per report in the `flags` queue and hides nothing (`D-121`, `D-122`);
+upholding it takes the report down and back to the reports queue (`D-123`). A
+confirmation raises a public count and does nothing else (`D-124`).
 
 **Corrections** (Phase AF) — `POST /api/v1/corrections/{province}/{district}/{local_level}`,
 and `/{locale}/corrections` in front of it, reached from the footer of every
@@ -381,6 +381,51 @@ is unchanged at 441 KB, because it uses all four.
 Calibrating it also turned up two breaks the Next 16 bump had left on `main`,
 where the web job had been failing since that merge: `next lint` was removed in
 Next 16, and `revalidateTag` gained a required second argument.
+
+**The report page paints before its JavaScript runs** (Phase AP) — the viewer
+check for `/[locale]/report` runs on the server, which forwards the visitor's
+cookies to `/api/v1/me` and renders the sign-in or verify gatehouse itself
+(`D-120`, `lib/viewer-gate.ts`). **LCP falls from 2632 ms to 708 ms**, in line
+with every other page, and the timing gate's ratchet comes down from 3400 ms to
+1000 ms. A signed-in reader is told nothing by the server and takes the client
+path exactly as before, so nobody watches a gate they are past disappear. The
+page's response now varies by cookie, which its own comment used to deny; it is
+`force-dynamic` either way, so nothing was caching it.
+
+**The report page stops sending the whole country** (Phase AO) — the list of
+753 local levels is no longer handed to whoever opens `/[locale]/report`; the
+flow asks for it once its sign-in gate has opened (`D-119`,
+`lib/local-levels.ts`). The document went from 231 KB to 28.6 KB, 9.3 KB on the
+wire, which is what a visitor who bounces at the gate now does not pay for on
+mobile data.
+
+It did not make the page paint sooner, and that is the more useful finding.
+LCP did not move, because the LCP element there is the sign-in panel and the
+panel waits on the client bundle and on `fetchMe`: the DOM is ready at 603 ms
+and the paint lands at ~2.6 s, where sign-in's server-rendered content paints
+at 640 ms from a document of much the same size. `09` §9.2 had assumed the
+document was the cost and now says otherwise. Server-rendering the gate is
+`HW-E11-F02-T05`.
+
+**The timing gate** (Phase AN) — `pnpm --filter web test:vitals` is the last of
+`09` §9's four checks. It slows the CPU 4× and the network to Slow 4G through
+CDP, then reads LCP from the browser's own observer and, on the two pages with
+a usable control, the duration of a real interaction from the `event` timing
+entries Chrome computes field INP from. It is deliberately not Lighthouse,
+which cannot measure INP at all and models throttling rather than applying it
+(`D-116`, `09` §9.2). INP is asserted at §9's 200 ms and comes in at 32-72 ms;
+LCP is only ratcheted, because a run in a container is not a p75 on a phone
+(`D-117`).
+
+It needs data where the other two gates do not — a page whose fetch failed
+renders its error state, and timing that measures nothing useful — so it
+serves the public reads itself from a fixture (`D-118`). That turned up a
+finding on its first run: a **signed-out** visitor to the report page
+downloads a 231 KB document, against sign-in's 37 KB, because the server
+component is handed all 753 local levels before anyone knows the visitor
+cannot reach the picker (`HW-E11-F02-T04`). The ward and home pages stay
+untimed: both are prerendered, so a serve-time fixture cannot give them
+content.
 
 **Refusals in the reader's language** (Phase AI) — every problem document
 carries `type`, and the rate limits now carry `reason`, `limit` and
@@ -505,11 +550,19 @@ the rota being real (`HW-E14-F03-T02`).
   followed `12` and the screen shows no reporter, because the API sends none.
   `09` now states the conflict in place rather than contradicting the code, but
   the principle is still unresolved and it is a privacy decision for the owner.
-* **Lighthouse CI, the last of `09` §9's four checks, still does not run.** The
-  axe step does (`D-074`), and the page-weight gate now does (`D-109`), which
-  covers the JS and font budgets by weighing what a browser actually
-  downloads. Lighthouse would add the timing half — LCP and INP — and needs
-  either a throttled run in CI or field data; neither exists.
+* **No page has been timed on a real phone or a real network.** All four of
+  `09` §9's checks now run, the timing gate included (`D-116`), but what it
+  measures is a throttled container: Chrome's model of Slow 4G and a CPU
+  slowed 4×. INP survives that honestly, because the throttling it cares about
+  is genuinely applied; LCP does not, so §9's 2.5 s target is measured against
+  nothing and the gate only ratchets (`D-117`). `HW-E01-F05-T01` — QA on real
+  low and mid Android over mobile data — is what would settle it, and it has
+  not been run.
+* **The timing gate cannot reach the ward or home pages**, which are the
+  most-read pages on the site. Both are prerendered, so their content is
+  decided at build time and the gate's serve-time fixture cannot give them
+  any: they would be timed in the error state they were built in. Covering
+  them means a second production build with the fixture up (`09` §9.2).
 * **The accessibility gate reaches only the pages that render without an API**,
   because the web CI job has none: the home page, search, the report gate, the
   prose pages, the account screens signed out, the 404 and the staff sign-in.
@@ -664,9 +717,16 @@ sentence · `D-107` the API's English stays as the fallback ·
 preload is off because it defeats unicode-range ·
 `D-111` the primitives are a workspace package run through Turborepo ·
 `D-112` a heavy primitive is loaded when it is needed ·
-`D-119` a flag hides nothing by itself · `D-120` many flags on one report are
-one item · `D-121` an upheld flag sends the report back to review, not to
-rejected · `D-122` confirmations never move the timeline · `D-123` the
+`D-116` the fourth check is not Lighthouse, which cannot measure INP ·
+`D-117` INP is asserted at its target, LCP only ratcheted ·
+`D-118` the timing gate gets fixture data, the other two do not ·
+`D-119` a list travels with the page when the picker is the point of the page,
+and not when the picker is behind a gate ·
+`D-120` the report page decides its gatehouse on the server, and gives up being
+cacheable to do it ·
+`D-121` a flag hides nothing by itself · `D-122` many flags on one report are
+one item · `D-123` an upheld flag sends the report back to review, not to
+rejected · `D-124` confirmations never move the timeline · `D-125` the
 reporter's own confirmation is quietly not counted.
 
 Full text and reasoning in `DECISIONS.md` up to `D-016`; from `D-017` on, under

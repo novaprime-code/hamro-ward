@@ -308,9 +308,15 @@ Staff (admin host; the middleware rewrites every page into /staff/*)
 
 **Rules:**
 
-* The **whole list arrives with the page** and filtering happens in the
-  browser. Four municipalities is not a server round trip, and a search box
-  that waits on the network feels broken on mobile data.
+* **Filtering happens in the browser**, because a search box that waits on the
+  network feels broken on mobile data. The list itself arrives with the page
+  here on the home screen, where it is the reason anyone opened it.
+  "Four municipalities is not a server round trip" is how this rule used to
+  justify itself, and that premise is gone: there are 753 local levels, and
+  the report page now asks for them after its sign-in gate opens rather than
+  sending them to a visitor who cannot use them (`D-119`, §9.2). Where a
+  picker is the point of the page the list still travels with it; where the
+  picker is behind a gate, it does not.
 * **The type is not printed under the name** when the name already ends in it:
   "कोशारा उपमहानगरपालिका" *is* the name and the type, and repeating it reads
   as a stutter. It is printed only when the name does not contain it.
@@ -571,7 +577,7 @@ has reported is as identifying as a list of where they live.
   is not something search engines should hold either way.
 * **"I see this too"** (FR-ISS-14): the count and one button, no account. The
   thanks says a connection counts once, because the number may not move
-  (`D-123`).
+  (`D-125`).
 * **Flag** (FR-ISS-13): a quiet button at the foot of the page opens the form
   — a reason, and an explanation that only `other` requires. It says first
   that a moderator decides and that the report stays public until then.
@@ -777,11 +783,14 @@ importers and were written against the rejected palette, so they were deleted
 
 **The "How" column used to describe checks that do not exist.** It listed four
 — axe, Lighthouse CI, and budget assertions on JS and fonts — and CI ran none
-of them. Two now exist: axe (`D-074`) and the page-weight gate (`D-109`),
+of them. All four now run: axe (`D-074`), the page-weight gate (`D-109`),
 which covers the JS and font budgets together by weighing what a browser
-actually downloads. Lighthouse CI still does not. The table separates what is
-enforced from what is a standing intention, because a target nobody measures
-is not a target.
+actually downloads, and the timing gate (`D-116`), which is the fourth
+without being Lighthouse — §9.2 says why. The table still separates what is
+enforced from what is a standing intention, because what CI can measure and
+what this section wants to be true are not the same thing: the timing gate
+catches a page getting slower, and nobody has yet measured whether these
+pages are fast enough for the phone and the network docs/01 describes.
 
 Weighing the pages found the fonts figure below had never been true, and why:
 next/font preloads by default, and a preload link is fetched without consulting
@@ -799,7 +808,7 @@ to `unicode-range` (`D-109`).
 | Screen reader | TalkBack pass on the ward page and the report flow | — | Manual, each release. Not yet run |
 | Zoom | 200% without horizontal scroll | — | Manual |
 | Reduced motion | No animation or smooth scrolling | One global `prefers-reduced-motion` rule | — |
-| LCP / INP | ≤ 2.5 s / ≤ 200 ms (p75, mid Android, 4G) | — | No Lighthouse CI and no field data yet |
+| LCP / INP | ≤ 2.5 s / ≤ 200 ms (p75, mid Android, 4G) | `pnpm --filter web test:vitals` (`scripts/vitals.mjs`), in CI, under 4× CPU throttling and Slow 4G (§9.2) | **Measured in the lab; the field target is still unverified.** INP is comfortably met where it can be measured — 32-72 ms on the two forms, with four times the work to do — and 200 ms is asserted. LCP is not asserted at 2.5 s, because this gate cannot test that claim: one run in a container is not a p75 on a mid Android, and the throttling is Chrome's model of a slow network rather than one. The heaviest page measured about 2.6 s here until `HW-E11-F02-T05`; with the report page's viewer check moved to the server it is **708 ms**, and the whole set is 632-708 ms, so the ratchet is now 1000 ms (`D-120`). What the gate enforces is a ratchet against today's figures; what would settle the row is field data or a real device (`HW-E01-F05-T01`) |
 | JS per page | ≤ 210 KB transferred | `pnpm --filter web test:weight` (`scripts/weight.mjs`), in CI | **Met**: the heaviest page is `/[locale]/report` at 192 KB of encoded JavaScript on Next 16. The 129 kB the section used to quote was `next build`'s first-load figure for the route, which is a different and smaller thing than what the browser fetches. Next 16 serves about 28 KB more per page than Next 15, so the Next in `node_modules` has to match the lockfile before these figures mean anything |
 | Fonts per page | ≤ 450 KB transferred | The same gate | **Met, and the ceiling is set by Nepali.** A Nepali page uses all four subsets: 441 KB. An English page costs 189 KB, and 71 KB on a device with its own Devanagari — it was 441 KB until `D-109`. Static weights or a tighter subset remain the levers if the Nepali figure has to come down (§3.2); the gate is the measurement that decision was waiting on |
 | Total per page | ≤ 700 KB transferred | The same gate | Catches growth in images, CSS and the document, which the two budgets above would miss |
@@ -858,6 +867,89 @@ rounds are still the thing that finds what neither a browser nor a reader of
 the code can.
 
 ---
+
+### 9.2 What the timing gate measures, and the page it cannot reach
+
+`apps/web/scripts/vitals.mjs` starts the production server, slows the CPU 4×
+and the network to Slow 4G through CDP, then loads five pages at 390 px and
+reads two numbers from the browser's own observers: Largest Contentful Paint,
+and — where the page has a control a visitor can use — the duration of a real
+interaction, taken from the `event` timing entries carrying an
+`interactionId`, which is what Chrome computes field INP from.
+
+**It is not Lighthouse, which `HW-E01-F07-T02` asked for by name.** Lighthouse
+does not measure INP and cannot: INP is defined over a real person's
+interactions, and a lab run has none, so Lighthouse reports Total Blocking
+Time as a proxy instead. A browser driven through an actual interaction
+measures the thing this section asks for. Lighthouse also models throttling
+rather than applying it, which is the right trade when scanning many sites and
+the wrong one here. The backlog entry records the substitution.
+
+**It needs data, and the other two gates do not.** Bytes do not depend on
+whether a fetch succeeded; a paint does. A page whose fetch failed renders "we
+cannot show this right now" (§17), so timing it would measure how fast this
+project draws its error state. `scripts/fixture-api.mjs` serves the handful of
+public reads these pages make — including all 753 local levels, because the
+report page is handed the whole list whoever asks — so the gate times a page
+with content in it rather than an apology.
+
+**The ward and home pages are not covered, and they are the most-read pages on
+the site.** Both are prerendered, so their content is settled at build time,
+and a fixture that only runs when the server does cannot reach them: they
+would be timed in the error state they were built in. Covering them means
+building with the fixture running, which is a second production build in a job
+whose other two gates are calibrated against the build CI already makes. That
+is a real gap, named here rather than left to be discovered.
+
+**The gate found something worth fixing, and fixing it found something
+better.** A signed-out visitor to `/[locale]/report` was downloading a 231 KB
+document — against 37 KB for sign-in — because the server component was handed
+all 753 local levels before anyone knew whether the visitor could use them, and
+they could not: the picker is behind the sign-in gate. `HW-E11-F02-T04` moved
+the fetch into the flow (`D-119`) and the document is now **28.6 KB**, 9.3 KB on
+the wire.
+
+**LCP did not move**, and an earlier draft of this section guessed wrong about
+why it would. The gate's own instrumentation settles it: the LCP element on
+that page is the sign-in panel, and the panel cannot paint until the client
+bundle has run and `fetchMe` has answered. TTFB is 153 ms, the DOM is ready at
+603 ms, and LCP lands at about 2.6 s — roughly two seconds after a complete
+document. Sign-in, whose largest element is server-rendered, paints at 640 ms
+with a document of much the same size.
+
+So the 194 KB was a real cost on a metered connection and never the cost that
+LCP was measuring. That is the sort of thing the row above means when it says
+the timing gate measures a ratchet rather than a target: it cannot tell anyone
+a page is fast enough, but it can say which second is going where.
+
+**`HW-E11-F02-T05` then pulled the lever the measurement pointed at**, and the
+page paints at **708 ms** instead of 2632 ms. The page now asks the API who is
+reading, forwarding the visitor's cookies, and renders the gatehouse itself —
+so the panel is in the HTML rather than waiting for the bundle to ask the same
+question over a throttled connection (`D-120`, `lib/viewer-gate.ts`).
+
+A reporter is not shown a gate they have to watch disappear: the server says
+nothing when the reader is signed in and verified, because the flow has real
+work left to do that the server is not doing (their saved wards, the
+municipality's form), and the flow then starts from "loading" exactly as it
+always did. The server also says nothing when the API cannot be reached,
+rather than claiming nobody is signed in. The session cookie is not read
+directly, tempting as that would be: Laravel starts a session for guests too,
+so its presence says nothing about who is signed in.
+
+**One thing the fixture cannot do, found while fixing that.** A browser's
+`/api/v1/*` calls never reach it. Next bakes `next.config.ts`'s rewrite
+destinations into `routes-manifest.json` at *build* time, so those calls go
+wherever `API_INTERNAL_URL` pointed when `next build` ran — in CI, the default
+`127.0.0.1:8000`, where nothing answers, so the rewrite proxy returns 500. Only
+server components, which read the variable per request, reach the fixture.
+
+The gate's figures stand: `fetchMe` reads any non-200 as "nobody is signed in",
+so the page it times is the sign-in gate a real visitor sees. But it arrives
+there by a refused connection rather than by the fixture's 401, and the timing
+gate therefore measures the signed-out page only — timing a reporter's view of
+the picker needs a build whose rewrites point at the fixture, which is the same
+second-build problem as the ward page below.
 
 ## 10. Usability validation
 

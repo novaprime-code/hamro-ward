@@ -2,13 +2,12 @@
 
 Project documentation and architecture changes. Newest first.
 
-## 2026-12-30 — Phase AO: what a reader can say about a report (`HW-E11-F03-T02`, `HW-E11-F04`)
+## 2026-12-30 — Phase AQ: what a reader can say about a report (`HW-E11-F03-T02`, `HW-E11-F04`)
 
 `FR-ISS-13` and `FR-ISS-14`, which finish `HW-E11`. A reader of a published
 report can flag it, or say "I see this too". Neither needs an account.
 
-**Decision numbers start at `D-119`.** `D-116` to `D-118` belong to a branch
-that was open when this was written.
+**Decision numbers start at `D-121`.**
 
 ### Added
 
@@ -25,30 +24,226 @@ that was open when this was written.
 
 ### Decided
 
-* **`D-119` — a flag hides nothing.** The report stays up until a moderator
+* **`D-121` — a flag hides nothing.** The report stays up until a moderator
   upholds the flag. If a flag alone hid a report, anybody could take one down
   by tapping a button.
-* **`D-120` — many flags on one report are one item.** They join it while it is
+* **`D-122` — many flags on one report are one item.** They join it while it is
   open and one ruling answers them all, so a campaign cannot bury the queue. A
   flag after the ruling opens a new item.
-* **`D-121` — upholding a flag does not reject the report.** It becomes
+* **`D-123` — upholding a flag does not reject the report.** It becomes
   `flagged` and returns to the reports queue with a fresh target, to be
   decided on its own item (`06` §13). The step is in the report's own decision
   log too.
-* **`D-122` — confirmations never move the timeline.** `community_confirmed`
+* **`D-124` — confirmations never move the timeline.** `community_confirmed`
   stays a step a member of staff takes. A number that needs no account to
   raise must not take it for them.
-* **`D-123` — the reporter's own confirmation is not counted, and the answer
+* **`D-125` — the reporter's own confirmation is not counted, and the answer
   does not say so.** The others on that connection are their household or
   office, and saying so would name them.
 
-### Dependencies
-
-* `egulias/email-validator` and `nette/utils`, for advisories published this
-  week that `composer audit` stops CI on.
-
 The Nepali strings are drafts, like the rest (`B7`).
 
+## 2026-12-30 — Phase AP: the report page paints before the JavaScript runs
+
+Phase AO found that the report page's slow paint was not its bytes: its largest
+element is the sign-in gatehouse, and the gatehouse waited on the client bundle
+to ask who was reading. The page asks on the server now (`HW-E11-F02-T05`).
+**LCP falls from 2632 ms to 708 ms**, in line with every other page, and the
+timing gate's ratchet comes down from 3400 ms to 1000 ms.
+
+**Decision numbers start at `D-120`.**
+
+### Built
+
+* **`apps/web/src/lib/viewer-gate.ts`** — the server's viewer check: forwards
+  the visitor's cookies to `/api/v1/me` and answers which gatehouse, if any,
+  the page should already be showing. Eight tests.
+* **The report page** renders that gatehouse itself, so a signed-out visitor
+  gets a painted answer rather than an empty box.
+* **The flow** starts from the server's answer instead of from "loading", and
+  still asks for itself, because the answer can be stale by the time the bundle
+  arrives.
+* **The timing gate's LCP ratchet** is 1000 ms, about 40% over the worst figure
+  either machine has produced since.
+
+### Decisions
+
+* **`D-120` — the report page decides its gatehouse on the server, and gives up
+  being cacheable to do it.** Until now every viewer check in the web app ran
+  in the browser (`D-015`'s "the browser never talks to Laravel directly" is
+  about the API host, not about where the question is asked), and the report
+  page said in its own comment that it "varies by nobody and the flow can be
+  reached from a cached link". That is no longer true: the response varies by
+  cookie. The trade is worth taking because the page is `force-dynamic`
+  already — nothing was caching it — and because the cost it removes is two
+  seconds on the commonest arrival at the page. The check is scoped to the two
+  gatehouses that are pure copy; everything that needs a signed-in reader
+  stays in the client, where it was.
+
+  Three things it deliberately does not do. It does not read the session
+  cookie to skip the call, because Laravel starts a session for guests too, so
+  the cookie's presence says nothing about who is signed in. It does not claim
+  "signed out" when the API is unreachable, because showing a reporter a
+  sign-in button they do not need is worse than the empty box they had. And it
+  does not answer for a signed-in reader at all, so nobody has to watch a gate
+  they are past disappear.
+
+### Verified
+
+| state | what the server sends |
+|---|---|
+| no cookies at all | the sign-in gatehouse, without asking the API |
+| cookies, API says 401 | the sign-in gatehouse |
+| cookies, reader unverified | the verify gatehouse |
+| cookies, reader verified | no gatehouse — the flow's own skeleton |
+| cookies, API unreachable | no gatehouse — as before this change |
+
+## 2026-12-30 — Phase AO: the report page stops sending the whole country
+
+The timing gate shipped yesterday found its first thing: a signed-out visitor
+to the report page downloaded all 753 local levels, for a picker they cannot
+reach until they sign in. This fixes it (`HW-E11-F02-T04`). The document falls
+from **231 KB to 28.6 KB**, 9.3 KB on the wire.
+
+It did not make the page paint sooner, and finding out why is the more useful
+half of the phase — see Found.
+
+**Decision numbers start at `D-119`.**
+
+### Built
+
+* **`apps/web/src/lib/local-levels.ts`** — the list, fetched by the browser
+  from the same origin, answering `null` rather than `[]` when it could not
+  ask. Five tests.
+* **The report flow** asks for the list once its gate has opened, and shows a
+  skeleton while it waits or `error.unavailable` if it never arrives — the two
+  failures `09` §5.1 already said to tell apart.
+* **The report page** no longer fetches it, and no longer hands it over.
+
+### Decisions
+
+* **`D-119` — a list travels with the page when the picker is the point of the
+  page, and not when the picker is behind a gate.** `09` §5.1 had a flat rule:
+  the whole list arrives with the page, because filtering on the network feels
+  broken on mobile data. The filtering half still holds. The premise of the
+  other half does not — it argued that "four municipalities is not a server
+  round trip", written when a pilot municipality was the whole of it, and there
+  are 753. On the home screen the picker is why anyone opened the page, so the
+  list still travels with it. On the report page the picker is behind a
+  sign-in gate, so a visitor who bounces was paying 194 KB for rows they never
+  saw. The reporter now pays one round trip the page used to save them, which
+  is the §17 trade made the right way round: the person who uses the list pays
+  for it.
+
+### Found
+
+* **The report page's slow paint is not its bytes; it is waiting to be told who
+  is reading.** Removing 194 KB from the document moved LCP not at all —
+  2632 ms against a 2624-2940 ms range before — and the gate's own
+  instrumentation says why. The LCP element on that page is the sign-in panel,
+  which cannot paint until the client bundle has run and `fetchMe` has
+  answered. TTFB is 153 ms and the DOM is ready at 603 ms, so about two
+  seconds pass between a complete document and the first meaningful paint;
+  sign-in, whose largest element is server-rendered, paints at 640 ms from a
+  document of much the same size. `09` §9.2 had guessed the document was the
+  cost, and this corrects it. The bytes were worth removing for a reader on
+  metered mobile data (docs/01), which is a different claim from the one the
+  timing gate tests. The lever that would move LCP is `HW-E11-F02-T05`:
+  render the gate on the server, since most arrivals at this page are signed
+  out and so take the slow path.
+* **A browser's `/api/v1/*` calls never reach the timing gate's fixture**, and
+  yesterday's comment implying they do was wrong. Next bakes
+  `next.config.ts`'s rewrite destinations into `routes-manifest.json` at build
+  time, so those calls go wherever `API_INTERNAL_URL` pointed when
+  `next build` ran — in CI the default `127.0.0.1:8000`, where nothing
+  answers, so the rewrite proxy returns 500. Only server components reach the
+  fixture. The gate's figures stand, because `fetchMe` reads any non-200 as
+  "nobody is signed in" and the page it times is the sign-in gate a real
+  visitor sees; it simply arrives there by a refused connection rather than by
+  the fixture's 401. Corrected in the fixture and in `09` §9.2, because a 500
+  in that job's console should have its reason written down rather than
+  deduced.
+* **`/[locale]/account/wards` has the same shape and a different problem.** It
+  also fetches all 753 rows server-side and hands them to a client component,
+  but it is a prerendered route, so the list is settled at build time: in
+  production it goes stale until the next deploy, and in an API-less build it
+  bakes an empty list. That is not this task's "sent to someone who cannot use
+  it" — the page is behind an account — so it is `HW-E30-F02-T05` rather than
+  widened into this change.
+
+## 2026-12-29 — Phase AN: how long a page takes, not just what it weighs
+
+`09` §9 promised four checks and CI ran none. axe came first (`D-074`), then
+the page-weight gate (`D-109`). This is the fourth and last, and it is the
+timing half: what the browser does, not what it downloads
+(`HW-E01-F07-T02`).
+
+**Decision numbers start at `D-116`.**
+
+### Built
+
+* **A timing gate**, `apps/web/scripts/vitals.mjs`, run in CI as `Page timing
+  (LCP, INP)`. It starts the production server, slows the CPU 4× and the
+  network to Slow 4G through CDP, then loads five pages at 390 px and reads
+  Largest Contentful Paint from the browser's own observer, plus — on the two
+  pages with a control a visitor can use — the duration of a real interaction.
+* **A fixture API**, `apps/web/scripts/fixture-api.mjs`, serving the public
+  reads these pages make, including all 753 local levels.
+* **`09` §9.2**, describing what the gate measures, why it is not Lighthouse,
+  and the pages it cannot reach.
+
+### Decisions
+
+* **`D-116` — the fourth check is not Lighthouse, and the backlog item saying
+  so was wrong to name it.** Lighthouse cannot measure INP. The metric is
+  defined over a real person's interactions with a page and a lab run has
+  none, so Lighthouse reports Total Blocking Time, a proxy chosen because it
+  correlates with interaction latency in the field. §9 asks for INP, and a
+  browser driven through an actual interaction can measure the thing itself:
+  the same `event` timing entries, carrying the same `interactionId`, that
+  Chrome computes field INP from. Lighthouse also models throttling rather
+  than applying it — it loads the page unthrottled and re-times the trace
+  through a network model, which is the right trade for scanning many sites
+  and the wrong one for timing this one. So the gate uses the browser the
+  other two gates already use, with the same server, viewport and reporting.
+* **`D-117` — INP is asserted at §9's real target; LCP is a ratchet.** The
+  asymmetry is deliberate and it is about what each number is evidence for.
+  INP here is mostly CPU, and the CPU is genuinely slowed 4×: interactions
+  measuring 32-72 ms with four times the work to do say something about a real
+  phone, so 200 ms is asserted. LCP is mostly network, and the network is
+  Chrome's model of a slow one rather than a slow one; a single run in a
+  container is not a p75 on a mid Android either. Asserting 2.5 s there would
+  be stating a field target in a place that cannot test it — the mistake §9
+  corrected when it found the fonts row had never been true. The LCP budget is
+  therefore today's measurement with room, as the weight gate's budgets are,
+  and §9's row keeps the field target as a standing intention.
+* **`D-118` — the timing gate gets data, and the other two do not.** Bytes do
+  not depend on whether a fetch succeeded; a paint does. The accessibility and
+  weight gates point `API_INTERNAL_URL` at a dead port and confine themselves
+  to pages that render without one, which is sound for what they measure. A
+  page whose fetch failed renders "we cannot show this right now" (§17), so
+  timing it measures how fast this project draws its error state. The fixture
+  serves fixed shapes in-process rather than bringing Laravel and Postgres
+  into the web job. It knows nothing of tenancy, provenance or publication
+  rules, and its place names are generated: the seeders remain this project's
+  test data (`D-030`).
+
+### Found
+
+* **A signed-out visitor to the report page downloads the whole country.** The
+  server component is handed all 753 local levels whoever is asking, so the
+  document is 231 KB against sign-in's 37 KB, and the picker those rows are
+  for sits behind the sign-in gate. The same gate times sign-in — the same
+  site, the same fonts, without that document — at about 670 ms, against the
+  report page's 2.6 s. Deferring the list is a change to the flow rather than
+  to the gate, so it is `HW-E11-F02-T04` and not part of this phase.
+* **The ward and home pages cannot be timed yet, and they are the most-read
+  pages on the site.** Both are prerendered, so their content is settled at
+  build time and a fixture that runs only when the server does cannot reach
+  them: they would be timed in the error state they were built in. Covering
+  them means building with the fixture up, a second production build in a job
+  whose other gates are calibrated against the build CI already makes. Named
+  in `09` §9.2 rather than left to be discovered.
 ## 2026-12-28 — Filters on a ward's reports (`HW-E11-F03-T01`)
 
 `FR-ISS-11`. A ward's list of reports can be narrowed by category and by

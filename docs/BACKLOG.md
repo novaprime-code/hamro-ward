@@ -798,9 +798,50 @@ Task hours use due dates; feature hours (v0.3+) are spread evenly over their pla
   - [ ] `HW-E11-F02-T02` Receipt page and submissions-paused state — 1 h · fe · due 2026-11-22
     - AC: Tracking code copyable in Latin digits
     - AC: Paused state hides form with explanation
+  - [x] `HW-E11-F02-T05` Paint the report page's sign-in gate without waiting for JavaScript — 3 h · fe
+    - AC: The page's LCP element paints without waiting on the viewer check
+    - AC: The timing gate's figure for the page falls
+    - Done 30 Dec 2026 (Phase AP, `D-120`). **2632 ms → 708 ms**, in line with
+      every other page; the gate's LCP ratchet came down from 3400 ms to
+      1000 ms with it. The question this item said to settle first is settled
+      the other way: the cookie cannot be read for this, because Laravel
+      starts a session for guests too, so the server asks the API with the
+      visitor's cookies instead
+    - Found by measuring `HW-E11-F02-T04`: the gate panel is the LCP element
+      and renders only after the client bundle runs and `fetchMe` answers, so
+      the page paints at ~2.6 s where a server-rendered page of the same shape
+      paints at 0.64 s. Most arrivals here are signed out, so the slow path is
+      the common one. Whether the server may decide this at all is the
+      question to settle first: the page is `force-dynamic`, so it can read a
+      cookie, but a session cookie's name comes from the API's `APP_NAME` and
+      coupling the web app to it is its own decision
   - [ ] `HW-E11-F02-T03` Ward issue list and issue page with status timeline — 3 h · fe · due 2026-11-26
     - AC: Community report provenance label
     - AC: Timeline shows lifecycle events
+  - [x] `HW-E11-F02-T04` Stop sending the whole country to a signed-out visitor — 2 h · fe
+    - AC: The report page does not carry all 753 local levels to a visitor who
+      cannot reach the picker
+    - AC: The timing gate's figure for the page falls, and its budget follows
+    - Done 30 Dec 2026 (Phase AO, `D-119`) for the first AC: the document went
+      from 231 KB to **28.6 KB** (9.3 KB on the wire), smaller than sign-in's,
+      and the flow asks for the list once its gate opens
+    - **The second AC is not met, and the reason is worth more than the fix
+      was.** LCP did not move — 2632 ms against a 2624-2940 ms range before. The
+      gate's own instrumentation says why: the LCP element on that page is the
+      sign-in panel, which cannot paint until the client bundle has run and
+      `fetchMe` has answered. TTFB is 153 ms and the DOM is ready at 603 ms, so
+      about two seconds pass between a complete document and the first
+      meaningful paint. The 194 KB was never the bottleneck. Sign-in, whose
+      LCP element is server-rendered, paints at 640 ms
+    - The remaining lever is `HW-E11-F02-T05`: render the signed-out gate on
+      the server, so the commonest first view of this page does not wait on
+      JavaScript to find out who is reading
+    - Found by the timing gate (`09` §9.2): the server component is handed the
+      full list whoever asks, so a signed-out visitor downloads a 231 KB
+      document against sign-in's 37 KB, and the picker those rows are for sits
+      behind the sign-in gate. Fetching the list after the gate passes, or
+      handing the client a path to fetch it from, are both product decisions
+      about the flow rather than changes to the gate
 
 #### `HW-E12` Media Pipeline
 
@@ -897,6 +938,14 @@ Task hours use due dates; feature hours (v0.3+) are spread evenly over their pla
   - [ ] `HW-E30-F02-T04` Restricted-scope states: ward page report button message, greyed cooldown wards in report flow, staff settings controls — 1 h · fe · due 2026-12-02
     - AC: Copy per 09 §5.5; Add to My wards action
     - AC: Staff settings show scope and cooldown with confirmation dialog
+  - [ ] `HW-E30-F02-T05` My wards decides its municipality list at build time — 1 h · fe
+    - AC: The list the picker shows is the list the API has now, not the list
+      it had when the image was built
+    - Found beside `HW-E11-F02-T04`: the page fetches all 753 rows in a server
+      component, as the report page used to, but it is prerendered — so the
+      list is settled at build time, goes stale in production until the next
+      deploy, and is baked empty by a build with no API. Different problem from
+      its sibling's (nobody unauthenticated sees this page), same cause
 - **`HW-E30-F03` My reports & privacy controls** — 7 h · reqs: FR-ACC-06, FR-ACC-07, NFR-PRV-05
   - [ ] `HW-E30-F03-T01` user_issue_index via outbox; GET /api/v1/me/issues and detail with ownership check — 1.5 h · nova · due 2026-11-26
     - AC: Reports from multiple tenants listed together, newest first
@@ -944,7 +993,7 @@ Task hours use due dates; feature hours (v0.3+) are spread evenly over their pla
     - AC: FR-ISS-13
     - AC: The report stays public until a moderator upholds the flag
     - AC: Many flags on one report are one item in the queue
-    - Done 30 Dec 2026 (Phase AO, `D-119`–`D-121`)
+    - Done 30 Dec 2026 (Phase AQ, `D-121`–`D-123`)
 
 #### `HW-E14` Moderation & Audit
 
@@ -1023,9 +1072,20 @@ Task hours use due dates; feature hours (v0.3+) are spread evenly over their pla
       four checks. Found on its first run that next/font's default preload
       was fetching all four font subsets on every page whatever its script,
       which took an English page from 441 KB of font to 189
-  - [ ] `HW-E01-F07-T02` Lighthouse CI, the last of §9's four — 4 h · nova
+  - [x] `HW-E01-F07-T02` Lighthouse CI, the last of §9's four — 4 h · nova
     - AC: LCP and INP measured under throttling, or field data standing in
-    - Not built. The weight gate covers the bytes; this is the timing half
+    - Done 29 Dec 2026 (Phase AN, `D-116`), the last of `09` §9's four checks
+    - **Not Lighthouse.** Lighthouse cannot measure INP — the metric is
+      defined over a real person's interactions and a lab run has none, so it
+      reports Total Blocking Time as a proxy. The AC asks for INP, so the gate
+      drives a real interaction and reads the `event` timing entries Chrome
+      computes field INP from. It also applies CPU and network throttling
+      rather than modelling it (`09` §9.2)
+    - LCP is measured but not asserted at §9's 2.5 s: that is a p75 field
+      target and a single run in a container cannot test it. The gate ratchets
+      against today's figures instead. `HW-E01-F05-T01` is what would settle it
+    - Leaves the ward and home pages untimed: both are prerendered, so a
+      fixture that runs only at serve time cannot give them content (`09` §9.2)
   - [ ] `HW-E01-F07-T03` Decide what a Nepali page ought to weigh — 2 h · owner
     - AC: A target for the 441 KB a Nepali page spends on font, against which
       static weights or a tighter subset can be judged (`09` §3.2)
@@ -1084,7 +1144,7 @@ Task hours use due dates; feature hours (v0.3+) are spread evenly over their pla
   - [x] `HW-E11-F04-T01` "I see this too" on a published report — nova
     - AC: No account needed; one client counts once
     - AC: The count is public, and never moves the status by itself
-    - Done 30 Dec 2026 (Phase AO, `D-122`, `D-123`), which finishes `HW-E11`
+    - Done 30 Dec 2026 (Phase AQ, `D-124`, `D-125`), which finishes `HW-E11`
 
 #### `HW-E15` Corrections
 

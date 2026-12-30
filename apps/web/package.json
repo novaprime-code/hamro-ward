@@ -10,7 +10,8 @@
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "test:a11y": "node scripts/a11y.mjs",
-    "test:weight": "node scripts/weight.mjs"
+    "test:weight": "node scripts/weight.mjs",
+    "test:vitals": "node scripts/vitals.mjs"
   },
   "dependencies": {
     "@workspace/ui": "workspace:*",
