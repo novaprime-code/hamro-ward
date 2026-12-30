@@ -768,11 +768,14 @@ importers and were written against the rejected palette, so they were deleted
 
 **The "How" column used to describe checks that do not exist.** It listed four
 — axe, Lighthouse CI, and budget assertions on JS and fonts — and CI ran none
-of them. Two now exist: axe (`D-074`) and the page-weight gate (`D-109`),
+of them. All four now run: axe (`D-074`), the page-weight gate (`D-109`),
 which covers the JS and font budgets together by weighing what a browser
-actually downloads. Lighthouse CI still does not. The table separates what is
-enforced from what is a standing intention, because a target nobody measures
-is not a target.
+actually downloads, and the timing gate (`D-116`), which is the fourth
+without being Lighthouse — §9.2 says why. The table still separates what is
+enforced from what is a standing intention, because what CI can measure and
+what this section wants to be true are not the same thing: the timing gate
+catches a page getting slower, and nobody has yet measured whether these
+pages are fast enough for the phone and the network docs/01 describes.
 
 Weighing the pages found the fonts figure below had never been true, and why:
 next/font preloads by default, and a preload link is fetched without consulting
@@ -790,7 +793,7 @@ to `unicode-range` (`D-109`).
 | Screen reader | TalkBack pass on the ward page and the report flow | — | Manual, each release. Not yet run |
 | Zoom | 200% without horizontal scroll | — | Manual |
 | Reduced motion | No animation or smooth scrolling | One global `prefers-reduced-motion` rule | — |
-| LCP / INP | ≤ 2.5 s / ≤ 200 ms (p75, mid Android, 4G) | — | No Lighthouse CI and no field data yet |
+| LCP / INP | ≤ 2.5 s / ≤ 200 ms (p75, mid Android, 4G) | `pnpm --filter web test:vitals` (`scripts/vitals.mjs`), in CI, under 4× CPU throttling and Slow 4G (§9.2) | **Measured in the lab; the field target is still unverified.** INP is comfortably met where it can be measured — 32-72 ms on the two forms, with four times the work to do — and 200 ms is asserted. LCP is not asserted at 2.5 s, because this gate cannot test that claim: one run in a container is not a p75 on a mid Android, and the throttling is Chrome's model of a slow network rather than one. The heaviest page measures about 2.6 s here. What the gate enforces is a ratchet against today's figures; what would settle the row is field data or a real device (`HW-E01-F05-T01`) |
 | JS per page | ≤ 210 KB transferred | `pnpm --filter web test:weight` (`scripts/weight.mjs`), in CI | **Met**: the heaviest page is `/[locale]/report` at 192 KB of encoded JavaScript on Next 16. The 129 kB the section used to quote was `next build`'s first-load figure for the route, which is a different and smaller thing than what the browser fetches. Next 16 serves about 28 KB more per page than Next 15, so the Next in `node_modules` has to match the lockfile before these figures mean anything |
 | Fonts per page | ≤ 450 KB transferred | The same gate | **Met, and the ceiling is set by Nepali.** A Nepali page uses all four subsets: 441 KB. An English page costs 189 KB, and 71 KB on a device with its own Devanagari — it was 441 KB until `D-109`. Static weights or a tighter subset remain the levers if the Nepali figure has to come down (§3.2); the gate is the measurement that decision was waiting on |
 | Total per page | ≤ 700 KB transferred | The same gate | Catches growth in images, CSS and the document, which the two budgets above would miss |
@@ -849,6 +852,49 @@ rounds are still the thing that finds what neither a browser nor a reader of
 the code can.
 
 ---
+
+### 9.2 What the timing gate measures, and the page it cannot reach
+
+`apps/web/scripts/vitals.mjs` starts the production server, slows the CPU 4×
+and the network to Slow 4G through CDP, then loads five pages at 390 px and
+reads two numbers from the browser's own observers: Largest Contentful Paint,
+and — where the page has a control a visitor can use — the duration of a real
+interaction, taken from the `event` timing entries carrying an
+`interactionId`, which is what Chrome computes field INP from.
+
+**It is not Lighthouse, which `HW-E01-F07-T02` asked for by name.** Lighthouse
+does not measure INP and cannot: INP is defined over a real person's
+interactions, and a lab run has none, so Lighthouse reports Total Blocking
+Time as a proxy instead. A browser driven through an actual interaction
+measures the thing this section asks for. Lighthouse also models throttling
+rather than applying it, which is the right trade when scanning many sites and
+the wrong one here. The backlog entry records the substitution.
+
+**It needs data, and the other two gates do not.** Bytes do not depend on
+whether a fetch succeeded; a paint does. A page whose fetch failed renders "we
+cannot show this right now" (§17), so timing it would measure how fast this
+project draws its error state. `scripts/fixture-api.mjs` serves the handful of
+public reads these pages make — including all 753 local levels, because the
+report page is handed the whole list whoever asks — so the gate times a page
+with content in it rather than an apology.
+
+**The ward and home pages are not covered, and they are the most-read pages on
+the site.** Both are prerendered, so their content is settled at build time,
+and a fixture that only runs when the server does cannot reach them: they
+would be timed in the error state they were built in. Covering them means
+building with the fixture running, which is a second production build in a job
+whose other two gates are calibrated against the build CI already makes. That
+is a real gap, named here rather than left to be discovered.
+
+**The gate found something worth fixing.** A signed-out visitor to
+`/[locale]/report` downloads a 231 KB document — against 37 KB for sign-in —
+because the server component is handed all 753 local levels before anyone
+knows whether the visitor can use them, and they cannot: the picker is behind
+the sign-in gate. The same gate times sign-in — the same site, the same fonts,
+without that document — at about 670 ms, against the report page's 2.6 s.
+Deferring the list until the gate passes is a product change rather than a
+gate change, so it is a backlog item (`HW-E11-F02-T04`) and not part of
+`D-116`.
 
 ## 10. Usability validation
 

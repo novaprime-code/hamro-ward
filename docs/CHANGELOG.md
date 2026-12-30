@@ -2,6 +2,79 @@
 
 Project documentation and architecture changes. Newest first.
 
+## 2026-12-29 — Phase AN: how long a page takes, not just what it weighs
+
+`09` §9 promised four checks and CI ran none. axe came first (`D-074`), then
+the page-weight gate (`D-109`). This is the fourth and last, and it is the
+timing half: what the browser does, not what it downloads
+(`HW-E01-F07-T02`).
+
+**Decision numbers start at `D-116`.**
+
+### Built
+
+* **A timing gate**, `apps/web/scripts/vitals.mjs`, run in CI as `Page timing
+  (LCP, INP)`. It starts the production server, slows the CPU 4× and the
+  network to Slow 4G through CDP, then loads five pages at 390 px and reads
+  Largest Contentful Paint from the browser's own observer, plus — on the two
+  pages with a control a visitor can use — the duration of a real interaction.
+* **A fixture API**, `apps/web/scripts/fixture-api.mjs`, serving the public
+  reads these pages make, including all 753 local levels.
+* **`09` §9.2**, describing what the gate measures, why it is not Lighthouse,
+  and the pages it cannot reach.
+
+### Decisions
+
+* **`D-116` — the fourth check is not Lighthouse, and the backlog item saying
+  so was wrong to name it.** Lighthouse cannot measure INP. The metric is
+  defined over a real person's interactions with a page and a lab run has
+  none, so Lighthouse reports Total Blocking Time, a proxy chosen because it
+  correlates with interaction latency in the field. §9 asks for INP, and a
+  browser driven through an actual interaction can measure the thing itself:
+  the same `event` timing entries, carrying the same `interactionId`, that
+  Chrome computes field INP from. Lighthouse also models throttling rather
+  than applying it — it loads the page unthrottled and re-times the trace
+  through a network model, which is the right trade for scanning many sites
+  and the wrong one for timing this one. So the gate uses the browser the
+  other two gates already use, with the same server, viewport and reporting.
+* **`D-117` — INP is asserted at §9's real target; LCP is a ratchet.** The
+  asymmetry is deliberate and it is about what each number is evidence for.
+  INP here is mostly CPU, and the CPU is genuinely slowed 4×: interactions
+  measuring 32-72 ms with four times the work to do say something about a real
+  phone, so 200 ms is asserted. LCP is mostly network, and the network is
+  Chrome's model of a slow one rather than a slow one; a single run in a
+  container is not a p75 on a mid Android either. Asserting 2.5 s there would
+  be stating a field target in a place that cannot test it — the mistake §9
+  corrected when it found the fonts row had never been true. The LCP budget is
+  therefore today's measurement with room, as the weight gate's budgets are,
+  and §9's row keeps the field target as a standing intention.
+* **`D-118` — the timing gate gets data, and the other two do not.** Bytes do
+  not depend on whether a fetch succeeded; a paint does. The accessibility and
+  weight gates point `API_INTERNAL_URL` at a dead port and confine themselves
+  to pages that render without one, which is sound for what they measure. A
+  page whose fetch failed renders "we cannot show this right now" (§17), so
+  timing it measures how fast this project draws its error state. The fixture
+  serves fixed shapes in-process rather than bringing Laravel and Postgres
+  into the web job. It knows nothing of tenancy, provenance or publication
+  rules, and its place names are generated: the seeders remain this project's
+  test data (`D-030`).
+
+### Found
+
+* **A signed-out visitor to the report page downloads the whole country.** The
+  server component is handed all 753 local levels whoever is asking, so the
+  document is 231 KB against sign-in's 37 KB, and the picker those rows are
+  for sits behind the sign-in gate. The same gate times sign-in — the same
+  site, the same fonts, without that document — at about 670 ms, against the
+  report page's 2.6 s. Deferring the list is a change to the flow rather than
+  to the gate, so it is `HW-E11-F02-T04` and not part of this phase.
+* **The ward and home pages cannot be timed yet, and they are the most-read
+  pages on the site.** Both are prerendered, so their content is settled at
+  build time and a fixture that runs only when the server does cannot reach
+  them: they would be timed in the error state they were built in. Covering
+  them means building with the fixture up, a second production build in a job
+  whose other gates are calibrated against the build CI already makes. Named
+  in `09` §9.2 rather than left to be discovered.
 ## 2026-12-28 — Filters on a ward's reports (`HW-E11-F03-T01`)
 
 `FR-ISS-11`. A ward's list of reports can be narrowed by category and by

@@ -80,6 +80,13 @@ jobs:
       - name: Page weight
         run: pnpm --filter web test:weight
 
+      # The last of the four, and the only one that needs data: it times what
+      # a page draws, and a page whose fetch failed draws its error state. It
+      # serves the public reads itself (scripts/fixture-api.mjs) rather than
+      # bringing Laravel and Postgres into this job.
+      - name: Page timing (LCP, INP)
+        run: pnpm --filter web test:vitals
+
       - name: Dependency audit
         run: pnpm audit --audit-level high
         continue-on-error: true
