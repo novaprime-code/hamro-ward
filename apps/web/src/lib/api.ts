@@ -148,6 +148,9 @@ export type EvidenceDetail = {
   fields: { field_path: string; in_conflict: boolean; sources: EvidenceSource[] }[];
 };
 
+/** A public "corrected on" line (FR-COR-03). */
+export type CorrectionNote = { corrected_at: string; summary: Bilingual };
+
 export type PersonDetail = {
   slug: string;
   name: Bilingual;
@@ -159,6 +162,7 @@ export type PersonDetail = {
     province: Bilingual;
   };
   seats: Seat[];
+  corrections?: CorrectionNote[];
   evidence: EvidenceRef;
 };
 
@@ -196,6 +200,7 @@ export type WardDetail = {
   seats: Seat[];
   coverage: Coverage;
   ward_office: WardOffice | null;
+  corrections?: CorrectionNote[];
 };
 
 /** Distinguishes "not here" from "could not ask", which the pages treat differently. */

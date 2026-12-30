@@ -108,7 +108,7 @@ final class ModerationRefused extends RuntimeException
             type: 'cannot-confirm',
             title: 'You cannot confirm this proposal',
             status: 409,
-            detail: 'A proposal is confirmed by somebody of a different affiliation or none, and never by the person who proposed it.',
+            detail: 'A proposal is confirmed by somebody of a different affiliation or none, and never by the person who proposed it. On an appeal, one of the two has to be somebody who took no part in the refusal.',
         );
     }
 
@@ -175,6 +175,36 @@ final class ModerationRefused extends RuntimeException
             title: 'That decision cannot be proposed',
             status: 422,
             detail: "A proposal is for a decision that settles an item; \"{$decision->value}\" does not settle anything, so take it directly.",
+        );
+    }
+
+    public static function correctionNotAccepted(): self
+    {
+        return new self(
+            type: 'correction-not-accepted',
+            title: 'This correction has not been accepted',
+            status: 409,
+            detail: 'Only an accepted correction can have a public note.',
+        );
+    }
+
+    public static function noRecordForANote(): self
+    {
+        return new self(
+            type: 'no-record-for-note',
+            title: 'There is no record to put the note on',
+            status: 409,
+            detail: 'A public note goes on a ward page or a person page, and this correction is about neither.',
+        );
+    }
+
+    public static function noteNeedsAnotherAuthor(): self
+    {
+        return new self(
+            type: 'note-needs-another-author',
+            title: 'Somebody else has to write this note',
+            status: 409,
+            detail: 'You have declared a political affiliation, so a colleague without one writes the public note.',
         );
     }
 

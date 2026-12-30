@@ -7,6 +7,7 @@ import { useEffect, useState } from 'react';
 import { Alert, AlertDescription, AlertTitle } from '@workspace/ui/components/alert';
 import { Badge } from '@workspace/ui/components/badge';
 import { Button } from '@workspace/ui/components/button';
+import { AppealForm } from '@/components/account/appeal-form';
 import { AccountPanel, FormError } from '@/components/account/account-panel';
 import type { Copy } from '@/components/account/account-panel';
 import { iconFor } from '@/components/civic/category-icon';
@@ -20,6 +21,7 @@ import { pick } from '@/lib/api';
 import { relativeTime } from '@/lib/issues';
 import { myPhotographUrl } from '@/lib/photographs';
 import {
+  appealStage,
   getMyReport,
   moderationLabel,
   publicPath,
@@ -44,7 +46,8 @@ import { refusalSentence } from '@/lib/refusals';
  *  - published: the same, plus the public timeline and a link to the page
  *    anyone else sees.
  *  - refused: the same, plus why, in plain language from a reason code —
- *    never the moderator's own note, which the API does not send.
+ *    never the moderator's own note, which the API does not send — and the
+ *    one appeal (HW-E15-F02-T03), or what became of it.
  *
  * A 404 here means the code is not one of this account's, which is also the
  * answer for somebody else's code. The screen says so in those terms rather
@@ -164,6 +167,7 @@ export function MyReport({
   }
 
   const stage = reportStage(report);
+  const appealed = appealStage(report);
   const place = publicPath(report, locale);
   const categoryLabel = pick(report.category.label, locale);
   const CategoryIcon = iconFor(report.category.icon);
@@ -235,8 +239,12 @@ export function MyReport({
 
           {stage === 'waiting' ? (
             <Alert>
-              <AlertTitle>{copy['reports.one.waitingTitle']}</AlertTitle>
-              <AlertDescription>{copy['reports.one.waitingBody']}</AlertDescription>
+              <AlertTitle>
+                {appealed === 'waiting' ? copy['reports.appeal.waitingTitle'] : copy['reports.one.waitingTitle']}
+              </AlertTitle>
+              <AlertDescription>
+                {appealed === 'waiting' ? copy['reports.appeal.waitingBody'] : copy['reports.one.waitingBody']}
+              </AlertDescription>
             </Alert>
           ) : null}
 
@@ -245,17 +253,26 @@ export function MyReport({
               <AlertTitle>{copy['reports.one.refusedTitle']}</AlertTitle>
               <AlertDescription>
                 {refusalReason(report.refusal, copy)}
-                {/*
-                  Appeals are HW-E11-F03 (v0.4). Until then the honest thing is
-                  to say what to do instead of offering a button that does
-                  nothing — the same rule the receipt followed about "My
-                  reports" before this screen existed.
-                */}
-                <br />
-                {copy['reports.one.refusedNext']}
+                {appealed === 'refused' ? (
+                  <>
+                    <br />
+                    {copy['reports.appeal.refusedAgain']}
+                  </>
+                ) : null}
               </AlertDescription>
             </Alert>
           ) : null}
+
+          {report.can_appeal ? (
+            <AppealForm code={report.public_id} copy={copy} locale={locale} onAppealed={setReport} />
+          ) : null}
+
+          {appealed === null || report.appeal === null ? null : (
+            <div>
+              <p className="text-sm font-medium">{copy['reports.appeal.yours']}</p>
+              <p className="whitespace-pre-line text-muted-foreground">{report.appeal.message}</p>
+            </div>
+          )}
 
           {place === null ? null : (
             <Button asChild variant="outline">

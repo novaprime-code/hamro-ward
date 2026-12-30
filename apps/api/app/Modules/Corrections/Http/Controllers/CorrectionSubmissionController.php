@@ -73,9 +73,10 @@ final class CorrectionSubmissionController
             /*
              * Only read when nobody is signed in; the action drops it
              * otherwise. Optional even then: a reader who wants to say "this
-             * is wrong" and walk away should be able to.
+             * is wrong" and walk away should be able to. An email address and
+             * nothing else, because a reply by email is all that is sent.
              */
-            'reporter_contact' => ['sometimes', 'nullable', 'string', 'max:255'],
+            'reporter_contact' => ['sometimes', 'nullable', 'string', 'email', 'max:255'],
 
             'turnstile_token' => ['sometimes', 'nullable', 'string'],
         ]);

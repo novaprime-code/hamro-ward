@@ -433,6 +433,8 @@ function Row({ row, tenantKey }: { row: QueueRow; tenantKey: string }) {
 
           <Badge variant={row.state === 'pending' ? 'unverified' : 'neutral'}>{stateLabel(row.state, row.subject_type)}</Badge>
 
+          {row.appealed === true ? <Badge variant="unverified">Appeal</Badge> : null}
+
           {row.is_restricted ? (
             <Badge variant="neutral" title="Needs a second approval">
               <Lock aria-hidden="true" /> Restricted

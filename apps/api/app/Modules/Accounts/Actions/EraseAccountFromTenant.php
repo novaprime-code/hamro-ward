@@ -6,11 +6,13 @@ namespace App\Modules\Accounts\Actions;
 
 use App\Modules\Audit\Actions\RecordAuditEvent;
 use App\Modules\Audit\Enums\ActorType;
+use App\Modules\Corrections\Models\Correction;
 use App\Modules\Issues\Enums\LocationPrecision;
 use App\Modules\Issues\Enums\ModerationState;
 use App\Modules\Issues\Enums\ReporterRelationship;
 use App\Modules\Issues\Models\Issue;
 use App\Modules\Moderation\Enums\ModerationSubject;
+use App\Modules\Moderation\Models\IssueAppeal;
 use App\Modules\Moderation\Models\ModerationItem;
 use Illuminate\Support\Facades\DB;
 
@@ -93,6 +95,13 @@ final class EraseAccountFromTenant
                 $this->unlink($issue, $item);
                 $unlinked++;
             }
+
+            // An appeal is the person's own argument to a moderator, about a
+            // report that is no longer theirs.
+            IssueAppeal::query()->whereIn('issue_id', $issues->pluck('id'))->delete();
+
+            // What they said about a page stays; that they said it does not.
+            Correction::query()->where('reporter_user_id', $userId)->update(['reporter_user_id' => null]);
 
             /*
              * Recorded even when both counts are zero. "This municipality held

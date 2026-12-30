@@ -5,6 +5,8 @@ declare(strict_types=1);
 namespace App\Modules\Publishing\Jobs;
 
 use App\Modules\Accounts\Actions\IndexUserIssue;
+use App\Modules\Corrections\Http\Controllers\CorrectionNoteController;
+use App\Modules\Corrections\Jobs\TellCorrectionSender;
 use App\Modules\Issues\Actions\RecordLifecycleChange;
 use App\Modules\Issues\Actions\SubmitIssue;
 use App\Modules\Issues\Models\Issue;
@@ -111,6 +113,22 @@ final class DispatchTenantOutbox implements ShouldBeUnique, ShouldQueue
      */
     private function apply(OutboxEvent $event, IndexPersonPage $indexPersonPage, IndexUserIssue $indexUserIssue): bool
     {
+        /*
+         * A settled correction: its sender is told, by a job of its own. The
+         * job reads the state when it runs, so an event for a correction that
+         * has since been reopened tells nobody anything.
+         */
+        if ($event->event_type === RecordModerationDecision::DECIDED && $event->subject_type === 'correction') {
+            TellCorrectionSender::dispatch($this->tenantId, $event->subject_id);
+
+            return true;
+        }
+
+        // Nothing to index. Applying it is what refreshes the page's cache.
+        if ($event->event_type === CorrectionNoteController::NOTED) {
+            return true;
+        }
+
         /*
          * Everything that moves a report: it was filed (HW-E11-F01-T02), a
          * moderator settled it (HW-E14-F01-T01), or its public timeline moved

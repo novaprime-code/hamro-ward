@@ -424,6 +424,7 @@ Laravel Notifications are used with queued delivery. SMS, Viber and WhatsApp are
 | GET | `/me` | citizen | v0.2 |
 | GET, POST, PATCH, DELETE | `/me/wards`, `/me/wards/{id}` | citizen | v0.2 |
 | GET | `/me/issues`, `/me/issues/{publicId}` | citizen | v0.2 |
+| POST | `/me/issues/{publicId}/appeal` | citizen (own, rejected, once) | v0.4 |
 | GET, DELETE | `/me/export`, `/me` | citizen (re-auth for delete) | v0.2 |
 | POST | `/uploads?ward={wardId}` | verified citizen | v0.2 |
 | POST | `/wards/{wardId}/issues` | verified citizen | v0.2 |
@@ -437,6 +438,7 @@ Laravel Notifications are used with queued delivery. SMS, Viber and WhatsApp are
 | GET | `/staff/tenants/{tenantKey}/moderation/items` | membership `queue.view` | v0.2 |
 | GET | `/staff/tenants/{tenantKey}/moderation/items/{id}` | membership `queue.view` | v0.2 |
 | POST | `/staff/tenants/{tenantKey}/moderation/items/{id}/decisions` | membership `issues.moderate` / `corrections.moderate` | v0.2 |
+| PUT, DELETE | `/staff/tenants/{tenantKey}/moderation/items/{id}/note` | membership `corrections.moderate`, unaffiliated | v0.4 |
 | PATCH | `/staff/tenants/{tenantKey}/issues/{id}/lifecycle` | membership `issues.update_lifecycle` | v0.2 |
 | GET | `/staff/tenants/{tenantKey}/audit-events`, `/staff/audit-events` (central) | `audit.view` | v0.2 |
 | PUT | `/staff/tenants/{tenantKey}/settings/{key}`, `/staff/settings/{key}` (global) | `settings.manage` | v0.2 |
@@ -681,7 +683,8 @@ The admin host gets a stricter policy with a real per-request nonce and
 
 1. `POST /corrections` enters the moderation queue.
 2. A data editor fixes the record via import (v0.2) or the data UI (v0.4).
-3. Audit event, then revalidation, then the correction note (v0.4).
+3. Audit event, then revalidation, then the correction note (v0.4, **built**).
+4. The sender is told by email, once, by a queued job (**built**).
 
 **DF4 — AI answer (v1.2):** see §9.
 

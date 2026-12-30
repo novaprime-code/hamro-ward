@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import {
+  appealStage,
   groupByPlace,
   moderationLabel,
   publicPath,
@@ -172,5 +173,19 @@ describe('publicPath', () => {
     expect(publicPath({ published: true, public_id: '05f2-HENXT5H80Z' }, 'ne'))
       .toBe('/ne/issue/05f2-HENXT5H80Z');
     expect(publicPath({ published: false, public_id: '05f2-HENXT5H80Z' }, 'ne')).toBeNull();
+  });
+});
+
+describe('appealStage', () => {
+  const appeal = { message: 'It is on public land.', submitted_at: '2026-12-30T10:00:00Z' };
+
+  it('says nothing when nobody appealed, or when the appeal worked', () => {
+    expect(appealStage({ moderation_state: 'rejected', published: false, appeal: null })).toBeNull();
+    expect(appealStage({ moderation_state: 'approved', published: true, appeal })).toBeNull();
+  });
+
+  it('tells waiting from refused again', () => {
+    expect(appealStage({ moderation_state: 'needs_review', published: false, appeal })).toBe('waiting');
+    expect(appealStage({ moderation_state: 'rejected', published: false, appeal })).toBe('refused');
   });
 });

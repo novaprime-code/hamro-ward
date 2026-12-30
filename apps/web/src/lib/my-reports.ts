@@ -67,7 +67,14 @@ export type MyReportDetail = {
    */
   photographs: PendingPhotograph[];
   refusal: { state: ModerationState; reason: string | null; at: string | null } | null;
+  /** Refused, and not appealed before (FR-ISS-15). */
+  can_appeal: boolean;
+  /** What the reporter argued. The report's own state says what came of it. */
+  appeal: { message: string; submitted_at: string } | null;
 };
+
+/** The longest an appeal may be; the API's CHECK says the same. */
+export const MAX_APPEAL = 1000;
 
 export type MyReportList = { reports: MyReport[]; total: number; page: number; perPage: number };
 
@@ -77,6 +84,11 @@ export function listMyReports(page = 1): Promise<FortifyResponse> {
 
 export function getMyReport(code: string): Promise<FortifyResponse> {
   return fortifyRequest('GET', `/api/v1/me/issues/${encodeURIComponent(code)}`);
+}
+
+/** Answers with the report as it now stands. */
+export function appealReport(code: string, message: string): Promise<FortifyResponse> {
+  return fortifyRequest('POST', `/api/v1/me/issues/${encodeURIComponent(code)}/appeal`, { message });
 }
 
 /** Reads a list response, whichever call produced it. */
@@ -161,6 +173,18 @@ export function moderationLabel(state: ModerationState, copy: Record<string, str
   const key = waiting.includes(state) ? 'pending' : state;
 
   return copy[`reports.state.${key}`] ?? state;
+}
+
+/**
+ * What a screen says about the appeal: that it is waiting, that it was looked
+ * at and refused again, or nothing. A published report needs neither.
+ */
+export function appealStage(report: Pick<MyReportDetail, 'moderation_state' | 'published' | 'appeal'>): 'waiting' | 'refused' | null {
+  if (report.appeal === null || report.published) {
+    return null;
+  }
+
+  return reportStage(report) === 'waiting' ? 'waiting' : 'refused';
 }
 
 /** Waiting, published, or refused — the three shapes a row can take. */
