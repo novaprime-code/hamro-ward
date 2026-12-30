@@ -547,7 +547,11 @@ has reported is as identifying as a list of where they live.
 * **List:** a ward page shows its **three newest** published reports; the full
   list is its own page at `…/{n}/issues` (`D-058`), paged. Rows show the
   category icon and label, the title, the lifecycle badge as icon + word, and a
-  **relative** date (§3.4). Filters arrive in v0.3.
+  **relative** date (§3.4).
+* **Filters** (v0.3, FR-ISS-11): category and status, as a plain GET form above
+  the list, so they work without JavaScript and the address can be shared. Only
+  what the ward has published reports for is offered; a ward whose reports are
+  all of one kind shows no form.
 * **Issue page** at `/{locale}/issue/{code}` — the address on the receipt, and
   **the one public read with no municipality in its path**, because the code's
   first four characters name one:

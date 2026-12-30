@@ -4,8 +4,10 @@ declare(strict_types=1);
 
 namespace App\Modules\Issues\Queries;
 
+use App\Modules\Issues\Enums\LifecycleStatus;
 use App\Modules\Issues\Enums\ModerationState;
 use App\Modules\Issues\Models\Issue;
+use App\Modules\Issues\Models\TenantIssueCategory;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Collection;
 
@@ -25,7 +27,8 @@ use Illuminate\Support\Collection;
 final class ApprovedIssues
 {
     /**
-     * One page of a ward's approved reports, newest first.
+     * One page of a ward's approved reports, newest first, optionally only
+     * one category or one lifecycle status (FR-ISS-11).
      *
      * The rows come back as Issue models, which is safe here precisely
      * because select() never asks for the reporter columns: there is nothing
@@ -34,10 +37,14 @@ final class ApprovedIssues
      *
      * @return Collection<int, Issue>
      */
-    public function forWard(string $wardId, int $limit, int $offset = 0): Collection
-    {
-        return $this->select()
-            ->where('ward_id', $wardId)
+    public function forWard(
+        string $wardId,
+        int $limit,
+        int $offset = 0,
+        ?string $category = null,
+        ?LifecycleStatus $status = null,
+    ): Collection {
+        return $this->narrow($this->select(), $wardId, $category, $status)
             ->orderByDesc('published_at')
             ->orderByDesc('submitted_at')
             ->limit($limit)
@@ -45,9 +52,49 @@ final class ApprovedIssues
             ->get();
     }
 
-    public function countForWard(string $wardId): int
+    public function countForWard(string $wardId, ?string $category = null, ?LifecycleStatus $status = null): int
     {
-        return $this->approved()->where('ward_id', $wardId)->count();
+        return $this->narrow($this->approved(), $wardId, $category, $status)->count();
+    }
+
+    /**
+     * The categories this ward has approved reports in, in catalogue order.
+     *
+     * Read from the reports rather than from the active catalogue, for two
+     * reasons: a reader is never offered a choice that finds nothing, and a
+     * category the municipality has since retired still finds the reports
+     * that were filed under it.
+     *
+     * @return Collection<int, TenantIssueCategory>
+     */
+    public function categoriesInWard(string $wardId): Collection
+    {
+        return TenantIssueCategory::query()
+            ->whereIn('key', $this->approved()->where('ward_id', $wardId)->select('category_key'))
+            ->orderBy('sort')
+            ->orderBy('key')
+            ->get();
+    }
+
+    /**
+     * The lifecycle statuses this ward's approved reports are in, in the
+     * order a report moves through them.
+     *
+     * @return list<LifecycleStatus>
+     */
+    public function statusesInWard(string $wardId): array
+    {
+        $present = $this->approved()
+            ->where('ward_id', $wardId)
+            ->distinct()
+            ->toBase()
+            ->pluck('lifecycle_status')
+            ->all();
+
+        return array_values(array_filter(
+            LifecycleStatus::cases(),
+            fn (LifecycleStatus $status): bool => in_array($status->value, $present, true),
+        ));
     }
 
     /**
@@ -81,6 +128,25 @@ final class ApprovedIssues
             ->with('photos')
             ->where('public_id', $publicId)
             ->first();
+    }
+
+    /**
+     * @param  Builder<Issue>  $query
+     * @return Builder<Issue>
+     */
+    private function narrow(Builder $query, string $wardId, ?string $category, ?LifecycleStatus $status): Builder
+    {
+        $query->where('ward_id', $wardId);
+
+        if ($category !== null) {
+            $query->where('category_key', $category);
+        }
+
+        if ($status !== null) {
+            $query->where('lifecycle_status', $status->value);
+        }
+
+        return $query;
     }
 
     /**

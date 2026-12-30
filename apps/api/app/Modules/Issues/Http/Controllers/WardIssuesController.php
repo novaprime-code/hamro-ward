@@ -5,11 +5,14 @@ declare(strict_types=1);
 namespace App\Modules\Issues\Http\Controllers;
 
 use App\Modules\Geography\Support\PublishedWard;
+use App\Modules\Issues\Enums\LifecycleStatus;
 use App\Modules\Issues\Http\Resources\PublicIssueResource;
+use App\Modules\Issues\Models\TenantIssueCategory;
 use App\Modules\Issues\Queries\ApprovedIssues;
 use App\Modules\Issues\Support\IssuePublicId;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Validation\Rule;
 use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 
 /**
@@ -33,11 +36,22 @@ final class WardIssuesController
 
         $validated = $request->validate([
             'page' => ['sometimes', 'integer', 'min:1', 'max:500'],
+            /*
+             * Not checked against the catalogue: a category nobody has
+             * reported in and one that does not exist are the same empty
+             * answer to a reader, and an old link should not become an error
+             * because a category was retired.
+             */
+            'category' => ['sometimes', 'string', 'max:64'],
+            'status' => ['sometimes', Rule::enum(LifecycleStatus::class)],
         ]);
 
         $page = (int) ($validated['page'] ?? 1);
 
-        $issues = $approved->forWard($ward->id, $perPage, ($page - 1) * $perPage);
+        $category = $validated['category'] ?? null;
+        $status = isset($validated['status']) ? LifecycleStatus::from($validated['status']) : null;
+
+        $issues = $approved->forWard($ward->id, $perPage, ($page - 1) * $perPage, $category, $status);
 
         return response()->json([
             'data' => PublicIssueResource::collection($issues)->resolve(),
@@ -45,7 +59,26 @@ final class WardIssuesController
                 'ward_number' => $ward->ward_number,
                 'page' => $page,
                 'per_page' => $perPage,
-                'total' => $approved->countForWard($ward->id),
+                // What the filters found, so paging counts the right list.
+                'total' => $approved->countForWard($ward->id, $category, $status),
+                /*
+                 * What there is to filter by, always for the whole ward: were
+                 * it narrowed too, choosing one category would remove every
+                 * other from the list a reader changes their mind with.
+                 */
+                'filters' => [
+                    'categories' => $approved->categoriesInWard($ward->id)
+                        ->map(fn (TenantIssueCategory $one): array => [
+                            'key' => $one->key,
+                            'label' => ['ne' => $one->label_ne, 'en' => $one->label_en],
+                        ])
+                        ->values()
+                        ->all(),
+                    'statuses' => array_map(
+                        fn (LifecycleStatus $one): string => $one->value,
+                        $approved->statusesInWard($ward->id),
+                    ),
+                ],
             ],
         ]);
     }

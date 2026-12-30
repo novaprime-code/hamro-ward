@@ -16,14 +16,20 @@ import { cn } from '@workspace/ui/lib/utils';
  *     minimum touch target this platform commits to. "sm" therefore differs by
  *     padding and type size, not by height — on a phone in a ward office,
  *     a smaller button is a missed button.
+ *
+ *  3. Hover mixes in a little of the text colour rather than fading to 90%.
+ *     A fade pulls the button towards the page and away from its own label:
+ *     in the `sal` palette that took the label to 3.85:1. Mixing towards the
+ *     text moves away from the label in every palette, dark one included
+ *     (contrast.test.ts holds this).
  */
 const buttonVariants = cva(
   'inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-control text-base font-semibold transition-colors disabled:pointer-events-none disabled:opacity-50 [&_svg]:pointer-events-none [&_svg]:size-4 [&_svg]:shrink-0',
   {
     variants: {
       variant: {
-        default: 'bg-primary text-primary-foreground hover:bg-primary/90',
-        destructive: 'bg-destructive text-destructive-foreground hover:bg-destructive/90',
+        default: 'bg-primary text-primary-foreground hover:bg-[color-mix(in_srgb,var(--accent)_90%,var(--text))]',
+        destructive: 'bg-destructive text-destructive-foreground hover:bg-[color-mix(in_srgb,var(--danger)_90%,var(--text))]',
         outline: 'border border-border bg-card text-foreground hover:bg-accent hover:text-accent-foreground',
         secondary: 'bg-secondary text-secondary-foreground hover:bg-accent hover:text-accent-foreground',
         ghost: 'text-foreground hover:bg-accent hover:text-accent-foreground',

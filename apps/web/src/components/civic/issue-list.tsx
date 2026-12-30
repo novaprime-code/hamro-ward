@@ -10,9 +10,8 @@ import { type IssueRow, relativeTime, reportedAt } from '@/lib/issues';
  * A ward's published reports (09 §5.7).
  *
  * Each row: the category's icon and label, the title, the lifecycle badge, and
- * how long ago it was reported. Filters arrive in v0.3, so there is nothing
- * here to choose from yet — which is why there is no empty toolbar pretending
- * otherwise.
+ * how long ago it was reported. The filters are the page's (IssueFilterForm):
+ * the ward page draws this list too, with three rows and nothing to narrow.
  *
  * The whole row is one link. A report's title is the only thing on it worth
  * reading first, and splitting the tap target between a title link and a
