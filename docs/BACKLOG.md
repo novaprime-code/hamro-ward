@@ -798,13 +798,38 @@ Task hours use due dates; feature hours (v0.3+) are spread evenly over their pla
   - [ ] `HW-E11-F02-T02` Receipt page and submissions-paused state — 1 h · fe · due 2026-11-22
     - AC: Tracking code copyable in Latin digits
     - AC: Paused state hides form with explanation
+  - [ ] `HW-E11-F02-T05` Paint the report page's sign-in gate without waiting for JavaScript — 3 h · fe
+    - AC: The page's LCP element paints without waiting on the viewer check
+    - AC: The timing gate's figure for the page falls
+    - Found by measuring `HW-E11-F02-T04`: the gate panel is the LCP element
+      and renders only after the client bundle runs and `fetchMe` answers, so
+      the page paints at ~2.6 s where a server-rendered page of the same shape
+      paints at 0.64 s. Most arrivals here are signed out, so the slow path is
+      the common one. Whether the server may decide this at all is the
+      question to settle first: the page is `force-dynamic`, so it can read a
+      cookie, but a session cookie's name comes from the API's `APP_NAME` and
+      coupling the web app to it is its own decision
   - [ ] `HW-E11-F02-T03` Ward issue list and issue page with status timeline — 3 h · fe · due 2026-11-26
     - AC: Community report provenance label
     - AC: Timeline shows lifecycle events
-  - [ ] `HW-E11-F02-T04` Stop sending the whole country to a signed-out visitor — 2 h · fe
+  - [x] `HW-E11-F02-T04` Stop sending the whole country to a signed-out visitor — 2 h · fe
     - AC: The report page does not carry all 753 local levels to a visitor who
       cannot reach the picker
     - AC: The timing gate's figure for the page falls, and its budget follows
+    - Done 30 Dec 2026 (Phase AO, `D-119`) for the first AC: the document went
+      from 231 KB to **28.6 KB** (9.3 KB on the wire), smaller than sign-in's,
+      and the flow asks for the list once its gate opens
+    - **The second AC is not met, and the reason is worth more than the fix
+      was.** LCP did not move — 2632 ms against a 2624-2940 ms range before. The
+      gate's own instrumentation says why: the LCP element on that page is the
+      sign-in panel, which cannot paint until the client bundle has run and
+      `fetchMe` has answered. TTFB is 153 ms and the DOM is ready at 603 ms, so
+      about two seconds pass between a complete document and the first
+      meaningful paint. The 194 KB was never the bottleneck. Sign-in, whose
+      LCP element is server-rendered, paints at 640 ms
+    - The remaining lever is `HW-E11-F02-T05`: render the signed-out gate on
+      the server, so the commonest first view of this page does not wait on
+      JavaScript to find out who is reading
     - Found by the timing gate (`09` §9.2): the server component is handed the
       full list whoever asks, so a signed-out visitor downloads a 231 KB
       document against sign-in's 37 KB, and the picker those rows are for sits
@@ -907,6 +932,14 @@ Task hours use due dates; feature hours (v0.3+) are spread evenly over their pla
   - [ ] `HW-E30-F02-T04` Restricted-scope states: ward page report button message, greyed cooldown wards in report flow, staff settings controls — 1 h · fe · due 2026-12-02
     - AC: Copy per 09 §5.5; Add to My wards action
     - AC: Staff settings show scope and cooldown with confirmation dialog
+  - [ ] `HW-E30-F02-T05` My wards decides its municipality list at build time — 1 h · fe
+    - AC: The list the picker shows is the list the API has now, not the list
+      it had when the image was built
+    - Found beside `HW-E11-F02-T04`: the page fetches all 753 rows in a server
+      component, as the report page used to, but it is prerendered — so the
+      list is settled at build time, goes stale in production until the next
+      deploy, and is baked empty by a build with no API. Different problem from
+      its sibling's (nobody unauthenticated sees this page), same cause
 - **`HW-E30-F03` My reports & privacy controls** — 7 h · reqs: FR-ACC-06, FR-ACC-07, NFR-PRV-05
   - [ ] `HW-E30-F03-T01` user_issue_index via outbox; GET /api/v1/me/issues and detail with ownership check — 1.5 h · nova · due 2026-11-26
     - AC: Reports from multiple tenants listed together, newest first

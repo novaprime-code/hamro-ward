@@ -39,6 +39,13 @@ export async function reportCopy(locale: Locale): Promise<Record<string, string>
       copy[key] = value;
     }
 
+    // The "we cannot load this right now" pair, shared with the home page,
+    // which shows it for the same cause: the municipality list did not
+    // arrive (HW-E11-F02-T04).
+    if (key.startsWith('error.')) {
+      copy[key] = value;
+    }
+
     if (key.startsWith('account.wards.')) {
       copy[key.slice('account.'.length)] = value;
     }

@@ -3,15 +3,18 @@ import { notFound } from 'next/navigation';
 import { ReportFlow } from '@/components/report/report-flow';
 import { isLocale } from '@/i18n/config';
 import { getMessages, translator } from '@/i18n/messages';
-import { fetchLocalLevels } from '@/lib/api';
 import { reportCopy } from '@/lib/report-copy';
 
 /**
  * Report an issue (HW-E11-F02-T01, T02; docs/09 §5.5).
  *
- * The municipality list is fetched on the server, as My wards does: the same
- * public, cacheable list, sent with the page so the picker needs no second
- * round trip on a connection that may not have one to spare (§17).
+ * The municipality list is NOT sent with the page, though it was until
+ * `HW-E11-F02-T04`. There are 753 of them and the picker holds all of them, so
+ * sending the list made this a 231 KB document for everyone who opened it —
+ * including the signed-out visitor who cannot reach the picker and is about to
+ * be shown a sign-in gate. The flow fetches it once it knows otherwise
+ * (`lib/local-levels.ts`). §17's preference for sending it early still holds
+ * for a reporter; it never applied to a visitor who bounces.
  *
  * Everything about the citizen — who they are, which wards they saved, and
  * whether this municipality is accepting reports — is asked for by the client
@@ -32,9 +35,10 @@ import { reportCopy } from '@/lib/report-copy';
  * renders everything dynamically and so cannot show the fault.
  *
  * Marking it here rather than reordering the awaits says the true thing: a
- * page whose content depends on the query string is not static. The
- * municipality list is unaffected — `fetchLocalLevels` is a cached fetch with
- * its own revalidate window, shared across requests whatever this route does.
+ * page whose content depends on the query string is not static. The race
+ * itself is gone now that the municipality list is no longer fetched here
+ * (`HW-E11-F02-T04`), but the reason for the marking is not: `?at=` and
+ * `?ward=` still decide what step 1 shows.
  */
 export const dynamic = 'force-dynamic';
 
@@ -65,7 +69,7 @@ export default async function Page({
     notFound();
   }
 
-  const [copy, result, query] = await Promise.all([reportCopy(locale), fetchLocalLevels(), searchParams]);
+  const [copy, query] = await Promise.all([reportCopy(locale), searchParams]);
 
   const at = typeof query.at === 'string' ? query.at : null;
   const ward = Number(typeof query.ward === 'string' ? query.ward : '');
@@ -74,7 +78,6 @@ export default async function Page({
     <ReportFlow
       copy={copy}
       locale={locale}
-      localLevels={result.ok ? result.data : []}
       turnstileSiteKey={process.env.TURNSTILE_SITE_KEY || null}
       // Only a well-formed pair counts; anything else starts at step 1, which
       // is the honest answer to a link somebody edited by hand.

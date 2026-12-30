@@ -92,20 +92,36 @@ export function startFixtureApi(port) {
   const server = createServer((request, response) => {
     const { pathname } = new URL(request.url, `http://localhost:${port}`);
 
-    // The signed-out answer. The report flow asks who is signed in before it
-    // draws anything, and a citizen arriving from a search result is nobody
-    // yet: 401 is what the real API says, and what sends the flow down its
-    // "sign in to report" path rather than leaving it waiting.
-    // Fortify's cookie endpoint, which the client calls before any write.
-    // 204 with no body is what Laravel answers; without it the page logs a
-    // failed request, and a failed request is a request the gate would be
-    // timing.
+    /*
+     * Fortify's cookie endpoint. 204 with no body is what Laravel answers;
+     * without it the page logs a failed request, and a failed request is a
+     * request the gate would be timing.
+     */
     if (pathname.startsWith('/sanctum/')) {
       response.writeHead(204);
       response.end();
       return;
     }
 
+    /*
+     * The signed-out answer: the report flow asks who is signed in before it
+     * draws anything, and a visitor arriving from a ward page is nobody yet.
+     *
+     * A BROWSER'S CALLS DO NOT ARRIVE HERE, and why is worth writing down.
+     * Next bakes `next.config.ts`'s rewrite destinations into
+     * routes-manifest.json at BUILD time, so `/api/v1/*` from the browser
+     * goes wherever `API_INTERNAL_URL` pointed when `next build` ran. CI
+     * builds without one, so it points at the default 127.0.0.1:8000,
+     * nothing answers, and the rewrite proxy returns 500. Only server
+     * components, which read the variable per request, reach this fixture.
+     *
+     * The flow lands in the same place either way, because `fetchMe` reads
+     * any non-200 as "nobody is signed in", so the gate does time the
+     * sign-in gate a real visitor sees. But it gets there by a refused
+     * connection rather than by this 401, and the next person to read a 500
+     * in that job's console should find the reason here rather than deduce
+     * it.
+     */
     if (pathname === '/api/v1/me') {
       json(response, { message: 'Unauthenticated.' }, 401);
       return;

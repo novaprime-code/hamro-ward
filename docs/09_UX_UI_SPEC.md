@@ -308,9 +308,15 @@ Staff (admin host; the middleware rewrites every page into /staff/*)
 
 **Rules:**
 
-* The **whole list arrives with the page** and filtering happens in the
-  browser. Four municipalities is not a server round trip, and a search box
-  that waits on the network feels broken on mobile data.
+* **Filtering happens in the browser**, because a search box that waits on the
+  network feels broken on mobile data. The list itself arrives with the page
+  here on the home screen, where it is the reason anyone opened it.
+  "Four municipalities is not a server round trip" is how this rule used to
+  justify itself, and that premise is gone: there are 753 local levels, and
+  the report page now asks for them after its sign-in gate opens rather than
+  sending them to a visitor who cannot use them (`D-119`, §9.2). Where a
+  picker is the point of the page the list still travels with it; where the
+  picker is behind a gate, it does not.
 * **The type is not printed under the name** when the name already ends in it:
   "कोशारा उपमहानगरपालिका" *is* the name and the type, and repeating it reads
   as a stutter. It is printed only when the name does not contain it.
@@ -886,15 +892,43 @@ building with the fixture running, which is a second production build in a job
 whose other two gates are calibrated against the build CI already makes. That
 is a real gap, named here rather than left to be discovered.
 
-**The gate found something worth fixing.** A signed-out visitor to
-`/[locale]/report` downloads a 231 KB document — against 37 KB for sign-in —
-because the server component is handed all 753 local levels before anyone
-knows whether the visitor can use them, and they cannot: the picker is behind
-the sign-in gate. The same gate times sign-in — the same site, the same fonts,
-without that document — at about 670 ms, against the report page's 2.6 s.
-Deferring the list until the gate passes is a product change rather than a
-gate change, so it is a backlog item (`HW-E11-F02-T04`) and not part of
-`D-116`.
+**The gate found something worth fixing, and fixing it found something
+better.** A signed-out visitor to `/[locale]/report` was downloading a 231 KB
+document — against 37 KB for sign-in — because the server component was handed
+all 753 local levels before anyone knew whether the visitor could use them, and
+they could not: the picker is behind the sign-in gate. `HW-E11-F02-T04` moved
+the fetch into the flow (`D-119`) and the document is now **28.6 KB**, 9.3 KB on
+the wire.
+
+**LCP did not move**, and an earlier draft of this section guessed wrong about
+why it would. The gate's own instrumentation settles it: the LCP element on
+that page is the sign-in panel, and the panel cannot paint until the client
+bundle has run and `fetchMe` has answered. TTFB is 153 ms, the DOM is ready at
+603 ms, and LCP lands at about 2.6 s — roughly two seconds after a complete
+document. Sign-in, whose largest element is server-rendered, paints at 640 ms
+with a document of much the same size.
+
+So the 194 KB was a real cost on a metered connection and never the cost that
+LCP was measuring. The remaining lever is to render the gate on the server
+(`HW-E11-F02-T05`), so the commonest first view of the page does not wait on
+JavaScript to learn who is reading. That is the sort of thing the row above
+means when it says the timing gate measures a ratchet rather than a target:
+it cannot tell anyone a page is fast enough, but it can say which second is
+going where.
+
+**One thing the fixture cannot do, found while fixing that.** A browser's
+`/api/v1/*` calls never reach it. Next bakes `next.config.ts`'s rewrite
+destinations into `routes-manifest.json` at *build* time, so those calls go
+wherever `API_INTERNAL_URL` pointed when `next build` ran — in CI, the default
+`127.0.0.1:8000`, where nothing answers, so the rewrite proxy returns 500. Only
+server components, which read the variable per request, reach the fixture.
+
+The gate's figures stand: `fetchMe` reads any non-200 as "nobody is signed in",
+so the page it times is the sign-in gate a real visitor sees. But it arrives
+there by a refused connection rather than by the fixture's 401, and the timing
+gate therefore measures the signed-out page only — timing a reporter's view of
+the picker needs a build whose rewrites point at the fixture, which is the same
+second-build problem as the ward page below.
 
 ## 10. Usability validation
 

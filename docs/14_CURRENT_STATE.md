@@ -376,6 +376,21 @@ Calibrating it also turned up two breaks the Next 16 bump had left on `main`,
 where the web job had been failing since that merge: `next lint` was removed in
 Next 16, and `revalidateTag` gained a required second argument.
 
+**The report page stops sending the whole country** (Phase AO) — the list of
+753 local levels is no longer handed to whoever opens `/[locale]/report`; the
+flow asks for it once its sign-in gate has opened (`D-119`,
+`lib/local-levels.ts`). The document went from 231 KB to 28.6 KB, 9.3 KB on the
+wire, which is what a visitor who bounces at the gate now does not pay for on
+mobile data.
+
+It did not make the page paint sooner, and that is the more useful finding.
+LCP did not move, because the LCP element there is the sign-in panel and the
+panel waits on the client bundle and on `fetchMe`: the DOM is ready at 603 ms
+and the paint lands at ~2.6 s, where sign-in's server-rendered content paints
+at 640 ms from a document of much the same size. `09` §9.2 had assumed the
+document was the cost and now says otherwise. Server-rendering the gate is
+`HW-E11-F02-T05`.
+
 **The timing gate** (Phase AN) — `pnpm --filter web test:vitals` is the last of
 `09` §9's four checks. It slows the CPU 4× and the network to Slow 4G through
 CDP, then reads LCP from the browser's own observer and, on the two pages with
@@ -689,7 +704,9 @@ preload is off because it defeats unicode-range ·
 `D-112` a heavy primitive is loaded when it is needed ·
 `D-116` the fourth check is not Lighthouse, which cannot measure INP ·
 `D-117` INP is asserted at its target, LCP only ratcheted ·
-`D-118` the timing gate gets fixture data, the other two do not.
+`D-118` the timing gate gets fixture data, the other two do not ·
+`D-119` a list travels with the page when the picker is the point of the page,
+and not when the picker is behind a gate.
 
 Full text and reasoning in `DECISIONS.md` up to `D-016`; from `D-017` on, under
 "Decided" in `CHANGELOG.md`.
