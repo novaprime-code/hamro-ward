@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it } from 'vitest';
 
-import { isForeignLanguage, longDate, placeLine, relativeTime, reportedAt, statusLabel, statusTone, type IssueRow, type LifecycleStatus } from '@/lib/issues';
+import { isFiltered, isForeignLanguage, issueQuery, longDate, placeLine, readIssueFilters, relativeTime, reportedAt, statusLabel, statusTone, type IssueRow, type LifecycleStatus } from '@/lib/issues';
 
 const STATUSES: LifecycleStatus[] = [
   'open',
@@ -50,6 +50,27 @@ describe('status badges', () => {
       // "In progress" beside an unrepaired drain must not read as good news.
       expect(statusTone(status)).toBe('working');
     }
+  });
+});
+
+describe('filters', () => {
+  it('reads what the form sends, empty choices included', () => {
+    expect(readIssueFilters({ category: 'roads', status: 'open' })).toEqual({ category: 'roads', status: 'open' });
+    expect(readIssueFilters({ category: '', status: 'resolved' })).toEqual({ status: 'resolved' });
+    expect(isFiltered(readIssueFilters({ category: '', status: '' }))).toBe(false);
+  });
+
+  it('drops what cannot be a filter, so an edited link still shows the ward', () => {
+    expect(readIssueFilters({ category: 'a&page=9', status: 'nonsense' })).toEqual({});
+    expect(readIssueFilters({ category: ['roads', 'waste'], status: ['open'] })).toEqual({});
+  });
+
+  it('carries the filter from page to page, and says nothing when there is none', () => {
+    expect(issueQuery({ category: 'roads', status: 'in_progress' }, 2)).toBe(
+      '?category=roads&status=in_progress&page=2',
+    );
+    expect(issueQuery({ status: 'open' })).toBe('?status=open');
+    expect(issueQuery({})).toBe('');
   });
 });
 

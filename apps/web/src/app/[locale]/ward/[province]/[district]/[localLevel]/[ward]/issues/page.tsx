@@ -1,11 +1,13 @@
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 
+import { IssueFilterForm } from '@/components/civic/issue-filters';
 import { IssueList } from '@/components/civic/issue-list';
 import { StateNotice } from '@/components/civic/state-notice';
 import { isLocale, formatNumber } from '@/i18n/config';
 import { getMessages, translator } from '@/i18n/messages';
 import { fetchWard, fetchWardIssues, pick } from '@/lib/api';
+import { isFiltered, issueQuery, LIFECYCLE_STATUSES, readIssueFilters } from '@/lib/issues';
 
 type PageParams = {
   locale: string;
@@ -43,8 +45,8 @@ export async function generateMetadata({ params }: { params: Promise<PageParams>
  * sixty of them needs a second page to exist, or forty of them are reachable
  * only by someone who already holds the code.
  *
- * Filters are v0.3, so there is no toolbar here yet. Newest first is the
- * order the API gives and the only one this page offers.
+ * It can be narrowed by category and status (FR-ISS-11), both in the URL.
+ * Newest first is the order the API gives and the only one this page offers.
  */
 export default async function WardIssuesPage({
   params,
@@ -69,10 +71,13 @@ export default async function WardIssuesPage({
   const asked = Number(typeof query.page === 'string' ? query.page : '1');
   const page = Number.isInteger(asked) && asked > 0 ? asked : 1;
 
+  const filters = readIssueFilters(query);
+  const filtered = isFiltered(filters);
+
   const path = `${province}/${district}/${localLevel}`;
   const t = translator(await getMessages(locale));
 
-  const [place, issues] = await Promise.all([fetchWard(path, wardNumber), fetchWardIssues(path, wardNumber, page)]);
+  const [place, issues] = await Promise.all([fetchWard(path, wardNumber), fetchWardIssues(path, wardNumber, page, filters)]);
 
   // Checked one at a time, not as `!place.ok || !issues.ok`: that reads
   // better and tells the compiler nothing, so neither branch narrows and
@@ -102,21 +107,27 @@ export default async function WardIssuesPage({
   }
 
   const copy = Object.fromEntries(
-    (
-      [
-        'open',
-        'community_confirmed',
-        'reported_to_authority',
-        'acknowledged',
-        'in_progress',
-        'resolved',
-      ] as const
-    ).map((status) => [`issue.status.${status}`, t(`issue.status.${status}`)]),
+    [
+      ...LIFECYCLE_STATUSES.map((status) => `issue.status.${status}` as const),
+      'ward.issuesFilterCategory' as const,
+      'ward.issuesFilterAllCategories' as const,
+      'ward.issuesFilterStatus' as const,
+      'ward.issuesFilterAllStatuses' as const,
+      'ward.issuesFilterApply' as const,
+      'ward.issuesFilterClear' as const,
+    ].map((key) => [key, t(key)]),
   );
 
   const { total, per_page: perPage } = issues.data.meta;
   const pages = Math.max(1, Math.ceil(total / perPage));
   const wardPath = `/${locale}/ward/${path}/${wardNumber}`;
+  const listPath = `${wardPath}/issues`;
+  const options = issues.data.meta.filters ?? { categories: [], statuses: [] };
+
+  // A ward whose reports are all of one kind has nothing to choose between.
+  // Once something is chosen the form stays, or there is no way back.
+  const hasChoice = options.categories.length > 1 || options.statuses.length > 1;
+  const hasReports = total > 0 || options.categories.length > 0;
   const wardName = pick(place.data.name, locale);
 
   // A page past the end is a 404 rather than an empty list: it is a URL
@@ -127,7 +138,7 @@ export default async function WardIssuesPage({
   }
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-6 pt-6">
       <header className="space-y-1">
         <p className="text-sm text-muted-foreground">
           <Link className="underline" href={wardPath}>
@@ -136,13 +147,23 @@ export default async function WardIssuesPage({
         </p>
         <h1 className="font-display text-[26px] font-bold">{t('ward.issues')}</h1>
         <p className="text-[15px] text-muted-foreground">
-          {total === 0 ? t('ward.issuesHelp') : t('ward.issuesCount', { count: formatNumber(total, locale) })}
+          {!hasReports
+            ? t('ward.issuesHelp')
+            : t(filtered ? 'ward.issuesMatching' : 'ward.issuesCount', { count: formatNumber(total, locale) })}
         </p>
       </header>
 
-      {total === 0 ? (
+      {hasReports && (hasChoice || filtered) ? (
+        <IssueFilterForm action={listPath} filters={filters} options={options} locale={locale} copy={copy} />
+      ) : null}
+
+      {!hasReports ? (
         <StateNotice tone="neutral" title={t('ward.issuesEmpty')}>
           {t('ward.issuesEmptyHelp')}
+        </StateNotice>
+      ) : total === 0 ? (
+        <StateNotice tone="neutral" title={t('ward.issuesNoMatch')}>
+          {t('ward.issuesNoMatchHelp')}
         </StateNotice>
       ) : (
         <>
@@ -151,7 +172,7 @@ export default async function WardIssuesPage({
           {pages === 1 ? null : (
             <nav className="flex items-center justify-between gap-3" aria-label={t('ward.issues')}>
               {page > 1 ? (
-                <Link className="underline" href={`${wardPath}/issues?page=${page - 1}`} rel="prev">
+                <Link className="underline" href={`${listPath}${issueQuery(filters, page - 1)}`} rel="prev">
                   {t('ward.issuesNewer')}
                 </Link>
               ) : (
@@ -163,7 +184,7 @@ export default async function WardIssuesPage({
               </span>
 
               {page < pages ? (
-                <Link className="underline" href={`${wardPath}/issues?page=${page + 1}`} rel="next">
+                <Link className="underline" href={`${listPath}${issueQuery(filters, page + 1)}`} rel="next">
                   {t('ward.issuesOlder')}
                 </Link>
               ) : (

@@ -512,6 +512,10 @@ function DecisionPanel({
                   key={option}
                   type="button"
                   variant={decision === option ? 'default' : 'outline'}
+                  aria-pressed={decision === option}
+                  // Wraps, as Record below does: "Propose, for a colleague to
+                  // confirm" is wider than the panel, and than a small phone.
+                  className="h-auto min-h-11 max-w-full whitespace-normal"
                   onClick={() => choose(option)}
                 >
                   {decisionLabel(option)}
@@ -574,7 +578,12 @@ function DecisionPanel({
 
             {error === null ? null : <p className="text-sm text-destructive">{error}</p>}
 
-            <Button type="button" disabled={!ready} onClick={() => void submit()}>
+            <Button
+              type="button"
+              className="h-auto min-h-11 max-w-full whitespace-normal"
+              disabled={!ready}
+              onClick={() => void submit()}
+            >
               {busy ? 'Recording…' : decision === null ? 'Choose a decision' : `Record: ${decisionLabel(decision)}`}
             </Button>
           </>

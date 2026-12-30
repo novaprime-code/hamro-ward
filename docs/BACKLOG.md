@@ -935,6 +935,15 @@ Task hours use due dates; feature hours (v0.3+) are spread evenly over their pla
 #### `HW-E11` Issue Reporting
 
 - **`HW-E11-F03` Issue filters & content flags** — 6 h · weeks: W13 · reqs: FR-ISS-11, FR-ISS-13
+  - [x] `HW-E11-F03-T01` Filter a ward's reports by category and status — nova
+    - AC: Both filters live in the URL, survive paging, and work without
+      JavaScript
+    - AC: The choices offered are those the ward has published reports for
+    - Done 28 Dec 2026
+  - [ ] `HW-E11-F03-T02` Flag a published report, with a reason — nova
+    - AC: FR-ISS-13
+    - Not built. A flag needs its own moderation queue subject and abuse
+      limits, so it is separate work from the filters
 
 #### `HW-E14` Moderation & Audit
 

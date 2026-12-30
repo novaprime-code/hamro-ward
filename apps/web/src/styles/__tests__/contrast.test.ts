@@ -103,6 +103,24 @@ describe('palette contrast', () => {
     expect(failures).toEqual([]);
   });
 
+  it.each(THEMES)('%s keeps a filled button readable while it is hovered', (theme) => {
+    // Button's hover: 90% of its own colour, 10% of the text colour, in sRGB.
+    const tokens = palette(theme);
+    const mix = (colour: string) =>
+      `#${[1, 3, 5]
+        .map((at) => {
+          const part = (hex: string) => parseInt(hex.slice(at, at + 2), 16);
+
+          return Math.round(part(colour) * 0.9 + part(tokens.text) * 0.1)
+            .toString(16)
+            .padStart(2, '0');
+        })
+        .join('')}`;
+
+    expect(contrast(tokens['on-accent'], mix(tokens.accent))).toBeGreaterThanOrEqual(4.5);
+    expect(contrast(tokens['on-danger'], mix(tokens.danger))).toBeGreaterThanOrEqual(4.5);
+  });
+
   it('has a block for every palette the code offers, and no more', () => {
     const declared = [...CSS.matchAll(/\[data-theme="(\w+)"\]\s*\{/g)].map(([, name]) => name);
 

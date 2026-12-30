@@ -439,8 +439,8 @@ Demo path: `/ne` → `/ne/palika/koshi/sunsari/koshara` → wards 1 to 4 in orde
 ## 5. What is not built
 
 Moderation guidelines and moderator onboarding (`HW-E14-F03`, the documents
-that are all that remains of `HW-E14`); the map and the filters on a ward's
-report list, both v0.3; the privacy notice and About updated for accounts,
+that are all that remains of `HW-E14`); the map and flagging a published
+report (`HW-E11-F03-T02`), both v0.3; the privacy notice and About updated for accounts,
 saved wards and
 reporter links (`HW-E30-F03-T04`, the prose that is all that remains of
 `HW-E30`); the staff dashboard

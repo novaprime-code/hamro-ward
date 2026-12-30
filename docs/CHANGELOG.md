@@ -2,6 +2,42 @@
 
 Project documentation and architecture changes. Newest first.
 
+## 2026-12-28 — Filters on a ward's reports (`HW-E11-F03-T01`)
+
+`FR-ISS-11`. A ward's list of reports can be narrowed by category and by
+status. Flagging a report, the other half of `HW-E11-F03`, is not built.
+
+### Added
+
+* `GET …/wards/{…}/{ward}/issues` takes `category` and `status`, and
+  `meta.total` counts what they match. `meta.filters` lists the categories and
+  statuses the ward has published reports in, whatever is being filtered: a
+  category known only from a pending report never appears there, and one
+  retired from the catalogue still does if reports were filed under it.
+* The list page has a form for both. It is a plain GET form, so it adds no
+  JavaScript and works before any arrives, and paging keeps the filter.
+* A filtered list is not cached by the web app: the category is whatever the
+  URL says, and each spelling would be another entry.
+
+The Nepali strings are drafts, like the rest (`B7`).
+
+## 2026-12-28 — The staff screens, checked in a browser
+
+The moderation decision panel, settings and audit log were only type-checked
+when their controls moved to shadcn. They have now been driven at desktop and
+phone widths in all five palettes, against a mock API. Two faults turned up,
+both older than that move.
+
+### Fixed
+
+* **A hovered button in the `sal` palette fell to 3.85:1.** Hover faded the
+  fill to 90%, towards the page and away from the label. It now mixes in a
+  little of the text colour, which raises the contrast in every palette, and
+  the contrast test covers it.
+* **"Record: Propose, for a colleague to confirm" ran out of its card**, and
+  pushed the review page sideways on a phone. The panel's buttons now wrap.
+* The chosen decision was marked by colour alone; it carries `aria-pressed`.
+
 ## 2026-12-26 — Phase AM: a rejected field in the reader's language
 
 Phase AI gave every refusal a code the browser could translate, and left one
@@ -54,6 +90,7 @@ debt and `06` §16 as the exception to its own rule. This closes both
 * **The whole-form `message` is still English.** It is the framework's summary
   of a form ("The given data was invalid"), and what a person reads is the
   sentence under the input.
+
 ## 2026-12-26 — Phase AL: one set of controls, in a shared package
 
 `D-017` adopted shadcn/ui, but only seven primitives were ever added, so every
