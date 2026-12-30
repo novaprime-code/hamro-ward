@@ -798,9 +798,15 @@ Task hours use due dates; feature hours (v0.3+) are spread evenly over their pla
   - [ ] `HW-E11-F02-T02` Receipt page and submissions-paused state — 1 h · fe · due 2026-11-22
     - AC: Tracking code copyable in Latin digits
     - AC: Paused state hides form with explanation
-  - [ ] `HW-E11-F02-T05` Paint the report page's sign-in gate without waiting for JavaScript — 3 h · fe
+  - [x] `HW-E11-F02-T05` Paint the report page's sign-in gate without waiting for JavaScript — 3 h · fe
     - AC: The page's LCP element paints without waiting on the viewer check
     - AC: The timing gate's figure for the page falls
+    - Done 30 Dec 2026 (Phase AP, `D-120`). **2632 ms → 708 ms**, in line with
+      every other page; the gate's LCP ratchet came down from 3400 ms to
+      1000 ms with it. The question this item said to settle first is settled
+      the other way: the cookie cannot be read for this, because Laravel
+      starts a session for guests too, so the server asks the API with the
+      visitor's cookies instead
     - Found by measuring `HW-E11-F02-T04`: the gate panel is the LCP element
       and renders only after the client bundle runs and `fetchMe` answers, so
       the page paints at ~2.6 s where a server-rendered page of the same shape

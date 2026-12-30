@@ -15,6 +15,7 @@ import type { Locale } from '@/i18n/config';
 import type { LocalLevelSummary } from '@/lib/api';
 import { fetchLocalLevelsInBrowser } from '@/lib/local-levels';
 import { fetchMe, type Me } from '@/lib/account-auth';
+import type { ViewerGate } from '@/lib/viewer-gate';
 import { listWards, readList, type SavedWard } from '@/lib/account-wards';
 import { ensureCsrfCookie } from '@/lib/fortify';
 import { refusalSentence } from '@/lib/refusals';
@@ -109,14 +110,37 @@ export function ReportFlow({
   locale,
   turnstileSiteKey,
   initialWard,
+  initialGate,
 }: {
   copy: Record<string, string>;
   locale: Locale;
   turnstileSiteKey: string | null;
   /** Prefilled when the flow was opened from a ward page (§5.5). */
   initialWard: { slugPath: string; wardNumber: number } | null;
+  /**
+   * The gatehouse the server already asked about, so its panel is in the HTML
+   * rather than waiting on this bundle (`HW-E11-F02-T05`, `lib/viewer-gate.ts`).
+   * `null` means the server did not answer and the effect below starts from
+   * nothing, as it always did.
+   */
+  initialGate: ViewerGate;
 }) {
-  const [gate, setGate] = useState<Gate>({ name: 'loading' });
+  /*
+   * Starting from the server's answer rather than from 'loading' is the whole
+   * of `HW-E11-F02-T05`: this component's first render is also the HTML, so a
+   * gatehouse named here is painted before the browser has run any of this.
+   * The effect below still asks, because the answer can be stale by the time
+   * the bundle arrives — someone who signed in in another tab should not be
+   * shown a sign-in button — and because a signed-in reader needs the rest of
+   * what it fetches anyway.
+   */
+  const [gate, setGate] = useState<Gate>(
+    initialGate === 'signed-out'
+      ? { name: 'signed-out' }
+      : initialGate === 'unverified'
+        ? { name: 'unverified' }
+        : { name: 'loading' },
+  );
   const [levels, setLevels] = useState<Levels>({ name: 'loading' });
   const [draft, setDraft] = useState<Draft>({ ...EMPTY_DRAFT, language: locale });
   const [step, setStep] = useState<Step>('ward');

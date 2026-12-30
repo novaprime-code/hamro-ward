@@ -121,6 +121,11 @@ export function startFixtureApi(port) {
      * connection rather than by this 401, and the next person to read a 500
      * in that job's console should find the reason here rather than deduce
      * it.
+     *
+     * Since `HW-E11-F02-T05` this 401 is load-bearing for what the gate
+     * measures on that page: the report page asks here, from the server, and
+     * renders the sign-in gatehouse from the answer. Make this branch answer
+     * 200 and the gate stops timing the page a signed-out visitor sees.
      */
     if (pathname === '/api/v1/me') {
       json(response, { message: 'Unauthenticated.' }, 401);

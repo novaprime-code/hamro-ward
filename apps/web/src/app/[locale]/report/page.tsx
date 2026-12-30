@@ -4,6 +4,7 @@ import { ReportFlow } from '@/components/report/report-flow';
 import { isLocale } from '@/i18n/config';
 import { getMessages, translator } from '@/i18n/messages';
 import { reportCopy } from '@/lib/report-copy';
+import { viewerGate } from '@/lib/viewer-gate';
 
 /**
  * Report an issue (HW-E11-F02-T01, T02; docs/09 §5.5).
@@ -16,10 +17,17 @@ import { reportCopy } from '@/lib/report-copy';
  * (`lib/local-levels.ts`). §17's preference for sending it early still holds
  * for a reporter; it never applied to a visitor who bounces.
  *
- * Everything about the citizen — who they are, which wards they saved, and
- * whether this municipality is accepting reports — is asked for by the client
- * component afterwards, so this page varies by nobody and the flow can be
- * reached from a cached link.
+ * Which gatehouse a signed-out or unverified visitor sees IS decided here,
+ * from their cookies, so that it is painted from the HTML rather than after
+ * the bundle has run (`HW-E11-F02-T05`, `D-120`). That makes the response vary
+ * by cookie, which is a real change: this page can no longer be handed to a
+ * second reader. It is `force-dynamic` either way, so nothing was actually
+ * caching it, and the reason is written in `lib/viewer-gate.ts`.
+ *
+ * The rest — which wards they saved, and whether this municipality is
+ * accepting reports — is still asked for by the client component afterwards.
+ * Those need a signed-in reader, and that reader is not the one this change is
+ * for.
  *
  * `?at=province/district/local-level&ward=4` prefills step 1, which is how a
  * ward page hands over (§5.5: "Prefilled if coming from a ward page").
@@ -69,7 +77,14 @@ export default async function Page({
     notFound();
   }
 
-  const [copy, query] = await Promise.all([reportCopy(locale), searchParams]);
+  /*
+   * The viewer check runs here rather than in the flow, so the gatehouse a
+   * signed-out visitor gets is painted from the HTML instead of waiting on the
+   * bundle (`HW-E11-F02-T05`, `D-120`). It is in the same Promise.all because
+   * it is a round trip to the API over the internal network, and there is no
+   * reason for the copy to wait behind it.
+   */
+  const [copy, query, gate] = await Promise.all([reportCopy(locale), searchParams, viewerGate()]);
 
   const at = typeof query.at === 'string' ? query.at : null;
   const ward = Number(typeof query.ward === 'string' ? query.ward : '');
@@ -82,6 +97,7 @@ export default async function Page({
       // Only a well-formed pair counts; anything else starts at step 1, which
       // is the honest answer to a link somebody edited by hand.
       initialWard={at !== null && Number.isInteger(ward) && ward > 0 ? { slugPath: at, wardNumber: ward } : null}
+      initialGate={gate}
     />
   );
 }

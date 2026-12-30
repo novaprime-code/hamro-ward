@@ -95,7 +95,13 @@ const NETWORK = {
  * and the 4200 ms budget sized for that assumption had 60% headroom and would
  * have caught nothing.
  *
- * 3400 ms is about 20% over the worst figure either machine has produced.
+ * 1000 ms is about 40% over the worst figure either machine has produced since
+ * `HW-E11-F02-T05` moved the report page's viewer check to the server. The
+ * ratchet it replaces was 3400 ms, calibrated when that page painted at 2.6 s
+ * and the rest at 0.6 s; with the slow page now at 0.7 s, a budget of 3400 ms
+ * would no longer notice the whole regression it was written to catch. The
+ * wider margin here than the old 20% is because the figures are small enough
+ * that a busy runner's noise is a larger share of them.
  * Tight enough that a real regression fails — a page taking a fifth longer to
  * paint is not noise — and loose enough that a busy runner does not, because
  * a timing gate that fails on a neighbour's build is one people learn to
@@ -109,7 +115,7 @@ const NETWORK = {
  * way that a modelled 2.6 s is not.
  */
 const BUDGETS = {
-  lcp: 3400,
+  lcp: 1000,
   inp: 200,
 };
 
