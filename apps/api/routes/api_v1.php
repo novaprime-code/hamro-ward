@@ -14,6 +14,7 @@ use App\Modules\Geography\Http\Controllers\SearchController;
 use App\Modules\Issues\Http\Controllers\IssueByCodeController;
 use App\Modules\Issues\Http\Controllers\IssueFormController;
 use App\Modules\Issues\Http\Controllers\IssueSubmissionController;
+use App\Modules\Issues\Http\Controllers\ReaderActionController;
 use App\Modules\Issues\Http\Controllers\StaffIssueLifecycleController;
 use App\Modules\Issues\Http\Controllers\WardIssuesController;
 use App\Modules\Media\Http\Controllers\PhotographController;
@@ -296,6 +297,20 @@ Route::middleware(['auth:sanctum', 'auth.host', 'throttle:uploads', ResolveTenan
 Route::middleware(['throttle:corrections', ResolveTenant::class])->group(function (): void {
     Route::post('/corrections/{province}/{district}/{local_level}', CorrectionSubmissionController::class)
         ->name('api.v1.corrections.store');
+});
+
+/*
+ * What a reader may do about a published report without an account
+ * (HW-E11-F03-T02, HW-E11-F04; FR-ISS-13, FR-ISS-14). The tracking code names
+ * the municipality, as it does for the report's own page.
+ */
+Route::middleware('throttle:reader-actions')->group(function (): void {
+    Route::post('/issues/{public_id}/flags', [ReaderActionController::class, 'flag'])
+        ->where('public_id', '[0-9A-Za-z-]{14,20}')
+        ->name('api.v1.issues.flags.store');
+    Route::post('/issues/{public_id}/confirmations', [ReaderActionController::class, 'confirm'])
+        ->where('public_id', '[0-9A-Za-z-]{14,20}')
+        ->name('api.v1.issues.confirmations.store');
 });
 
 // Admin host only: EnsureAdminHost (global) answers 404 anywhere else.

@@ -96,4 +96,31 @@ return [
     */
     'approximate_decimals' => 3,
 
+    /*
+    |--------------------------------------------------------------------------
+    | What a reader may do about a published report (FR-ISS-13, FR-ISS-14)
+    |--------------------------------------------------------------------------
+    |
+    | Neither needs an account. One client can flag or confirm one report
+    | once, whatever these say; these bound how many reports it can do it to.
+    |
+    | `per_address_per_report` is the one that counts an address rather than
+    | a client, and it is above 1 because a mobile network or an office puts
+    | many real neighbours behind one address.
+    |
+    */
+
+    'flags' => [
+        'per_client_per_hour' => (int) env('FLAGS_PER_CLIENT_PER_HOUR', 5),
+        'per_client_per_day' => (int) env('FLAGS_PER_CLIENT_PER_DAY', 15),
+        'per_address_per_report' => (int) env('FLAGS_PER_ADDRESS_PER_REPORT', 5),
+        'max_details_length' => 1000,
+    ],
+
+    'confirmations' => [
+        'per_client_per_hour' => (int) env('CONFIRMATIONS_PER_CLIENT_PER_HOUR', 20),
+        'per_client_per_day' => (int) env('CONFIRMATIONS_PER_CLIENT_PER_DAY', 60),
+        'per_address_per_report' => (int) env('CONFIRMATIONS_PER_ADDRESS_PER_REPORT', 10),
+    ],
+
 ];

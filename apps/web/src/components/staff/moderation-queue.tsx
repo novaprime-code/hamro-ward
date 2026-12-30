@@ -289,9 +289,9 @@ function windowHours(alert: VelocityAlert): number {
  * people and a queue each is how one of them goes unread. The tabs are for
  * working one kind at a time, not for splitting the work up.
  *
- * Flags and promise evidence are not offered: nothing creates either yet, so
- * a tab for them would be a tab that is always empty — which teaches a
- * moderator that empty means nothing to do rather than nothing built.
+ * Promise evidence is not offered: nothing creates it yet, so a tab for it
+ * would be a tab that is always empty — which teaches a moderator that empty
+ * means nothing to do rather than nothing built.
  *
  * Buttons rather than links: the queue is one client screen with filter
  * state, and a tab that navigated would throw away the ward and state a
@@ -310,6 +310,7 @@ function Queues({ queue, onChange }: { queue: Queue | undefined; onChange: (queu
     { label: 'Everything', value: undefined },
     { label: 'Reports', value: 'issues' },
     { label: 'Corrections', value: 'corrections' },
+    { label: 'Flags', value: 'flags' },
   ];
 
   return (
@@ -430,7 +431,7 @@ function Row({ row, tenantKey }: { row: QueueRow; tenantKey: string }) {
           {row.ward_number === null ? null : <span>Ward {row.ward_number}</span>}
           {row.category === null ? null : <span>{row.category}</span>}
 
-          <Badge variant={row.state === 'pending' ? 'unverified' : 'neutral'}>{stateLabel(row.state)}</Badge>
+          <Badge variant={row.state === 'pending' ? 'unverified' : 'neutral'}>{stateLabel(row.state, row.subject_type)}</Badge>
 
           {row.is_restricted ? (
             <Badge variant="neutral" title="Needs a second approval">

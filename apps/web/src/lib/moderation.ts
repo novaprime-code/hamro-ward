@@ -106,6 +106,8 @@ export type IssueSubject = {
   photographs: PendingPhotograph[];
   moderation_state: ModerationState;
   lifecycle_status: string;
+  /** How many clients said "I see this too". Staff weigh it; it moves nothing itself. */
+  confirmations_count: number;
   submitted_at: string;
   published_at: string | null;
 };
@@ -137,7 +139,21 @@ export type CorrectionSubject = {
   submitted_at: string;
 };
 
-export type Subject = IssueSubject | CorrectionSubject;
+export type FlagReason = 'inaccurate' | 'personal_data' | 'abusive' | 'spam' | 'other';
+
+/**
+ * What readers objected to, and the report they objected to (HW-E11-F03-T02).
+ * Every open flag on one report is one item, so one ruling answers them all.
+ */
+export type FlagSubject = {
+  type: 'content_flag';
+  /** How many there are; `flags` holds the newest of them. */
+  total: number;
+  flags: { id: string; reason: FlagReason; details: string | null; submitted_at: string }[];
+  report: IssueSubject | null;
+};
+
+export type Subject = IssueSubject | CorrectionSubject | FlagSubject;
 
 export type DecisionRow = {
   id: string;
@@ -193,8 +209,37 @@ const STATE_LABELS: Record<ModerationState, string> = {
   archived: 'Archived',
 };
 
-export function stateLabel(state: ModerationState): string {
-  return STATE_LABELS[state] ?? state;
+/**
+ * A flag is a question about a report, not something that gets published, so
+ * the settled states and the settling decisions need words of their own:
+ * "Publish" on a flag would read as the opposite of what it does.
+ */
+const FLAG_STATE_LABELS: Partial<Record<ModerationState, string>> = {
+  approved: 'Upheld',
+  rejected: 'Dismissed',
+  archived: 'Closed',
+};
+
+const FLAG_DECISION_LABELS: Partial<Record<DecisionType, string>> = {
+  approve: 'Uphold: take the report down for review',
+  reject: 'Dismiss: leave the report up',
+  archive: 'Close without ruling',
+};
+
+export function stateLabel(state: ModerationState, subjectType?: string): string {
+  return (subjectType === 'content_flag' ? FLAG_STATE_LABELS[state] : undefined) ?? STATE_LABELS[state] ?? state;
+}
+
+const FLAG_REASON_LABELS: Record<FlagReason, string> = {
+  inaccurate: 'It is not true',
+  personal_data: 'It shows someone’s personal details',
+  abusive: 'It is abusive or attacks someone',
+  spam: 'It is spam or advertising',
+  other: 'Something else',
+};
+
+export function flagReasonLabel(reason: FlagReason): string {
+  return FLAG_REASON_LABELS[reason] ?? reason;
 }
 
 /**
@@ -215,8 +260,12 @@ const DECISION_LABELS: Record<DecisionType, string> = {
   decline_confirmation: 'Do not confirm',
 };
 
-export function decisionLabel(decision: DecisionType): string {
-  return DECISION_LABELS[decision] ?? decision;
+export function decisionLabel(decision: DecisionType, subjectType?: string): string {
+  return (
+    (subjectType === 'content_flag' ? FLAG_DECISION_LABELS[decision] : undefined) ??
+    DECISION_LABELS[decision] ??
+    decision
+  );
 }
 
 /** The fixed reasons a refusal may give (FR-MOD-06), in the words of 04. */
@@ -232,6 +281,14 @@ const REASON_LABELS: Record<ReasonCode, string> = {
 };
 
 export const REASON_CODES = Object.keys(REASON_LABELS) as ReasonCode[];
+
+/**
+ * The reasons on offer. Most of the list says what is wrong with a REPORT, so
+ * dismissing a flag offers only the ones that can be true of a flag.
+ */
+export function reasonsFor(subjectType: string): ReasonCode[] {
+  return subjectType === 'content_flag' ? ['spam', 'duplicate', 'other'] : REASON_CODES;
+}
 
 export function reasonLabel(code: ReasonCode): string {
   return REASON_LABELS[code] ?? code;

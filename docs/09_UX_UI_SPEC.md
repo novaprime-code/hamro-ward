@@ -575,8 +575,13 @@ has reported is as identifying as a list of where they live.
 * **An unknown tracking code answers 200 and `noindex`** (`D-057`), not 404: a
   404 would tell a guesser that a code they tried is not in use, and the page
   is not something search engines should hold either way.
-* **Not built:** the map (v0.3) and Flag (v0.3). Photographs and Report an
-  error are built.
+* **"I see this too"** (FR-ISS-14): the count and one button, no account. The
+  thanks says a connection counts once, because the number may not move
+  (`D-125`).
+* **Flag** (FR-ISS-13): a quiet button at the foot of the page opens the form
+  — a reason, and an explanation that only `other` requires. It says first
+  that a moderator decides and that the report stays public until then.
+* **Not built:** the map (v0.3).
 
 ### 5.8 Report an error (v0.3, built early)
 
@@ -651,14 +656,14 @@ anything about a report; the reports are in the list below and are judged one
 at a time as ever. The escalation, if it is a campaign, is the municipality's
 kill switch in Settings, and deliberately not a button here (`D-105`).
 
-**The queue is tabbed** — Everything, Reports, Corrections (`HW-E15-F02-T01`);
+**The queue is tabbed** — Everything, Reports, Corrections, Flags (`HW-E15-F02-T01`);
 tabs to look at, a group of `aria-pressed` buttons to a screen reader, because
 a real tab promises a panel it controls and these control a filter over the
 same list.
 "Everything" is first and is the default, because a municipality is two people
 and a queue each is how one of them goes unread; the tabs are for working one
-kind at a time, not for dividing the work up. There is no tab for flags or
-promise evidence: nothing creates either yet, and a tab that is always empty
+kind at a time, not for dividing the work up. There is no tab for promise
+evidence: nothing creates it yet, and a tab that is always empty
 teaches a moderator that empty means nothing to do rather than nothing built.
 
 **A correction on the review screen** shows the message, the page it is about
@@ -671,7 +676,11 @@ sender: not the account, not the fingerprint, and not the contact they may
 have left — only whether a reply would be possible at all, which is what a
 moderator weighing an unclear correction actually needs (`D-098`).
 
-**Not built:** the Flags tab — nothing creates a flag yet.
+**A flag on the review screen** shows every reader's reason and words, then the
+report in full. Its decisions have their own names: *Uphold: take the report
+down for review*, *Dismiss: leave the report up*, *Close without ruling*.
+"Publish" on a flag would read as the opposite of what it does. Dismissing
+offers only the reasons that can be true of a flag.
 
 ## 7. Component inventory
 

@@ -3,6 +3,8 @@ import { notFound } from 'next/navigation';
 
 import { Badge } from '@workspace/ui/components/badge';
 import { iconFor } from '@/components/civic/category-icon';
+import { ConfirmReport } from '@/components/civic/confirm-report';
+import { FlagReport } from '@/components/civic/flag-report';
 import { IssueTimeline } from '@/components/civic/issue-timeline';
 import { Photographs } from '@/components/civic/photographs';
 import { ShareButton } from '@/components/civic/share-button';
@@ -89,7 +91,8 @@ export default async function IssuePage({ params }: { params: Promise<PageParams
     notFound();
   }
 
-  const t = translator(await getMessages(locale));
+  const messages = await getMessages(locale);
+  const t = translator(messages);
   const copy = Object.fromEntries(
     (
       [
@@ -130,6 +133,15 @@ export default async function IssuePage({ params }: { params: Promise<PageParams
       </div>
     );
   }
+
+  // What the two reader actions say, and the refusals either can meet. Only
+  // those: this page is read far more often than it is acted on.
+  const actionCopy = Object.fromEntries(
+    Object.entries(messages).filter(([key]) =>
+      /^(issue\.(action|confirm|flag)|refusal\.(wait|too-many-(flags|confirmations|attempts))|validation)(\.|$)/.test(key),
+    ),
+  );
+  const turnstileSiteKey = process.env.TURNSTILE_SITE_KEY || null;
 
   const issue = result.data;
   const Icon = iconFor(issue.category.icon);
@@ -226,6 +238,14 @@ export default async function IssuePage({ params }: { params: Promise<PageParams
         alt={t('issue.photographAlt')}
       />
 
+      <ConfirmReport
+        code={issue.public_id}
+        count={issue.confirmations_count}
+        locale={locale}
+        copy={actionCopy}
+        turnstileSiteKey={turnstileSiteKey}
+      />
+
       <section className="space-y-2" aria-labelledby="issue-timeline-heading">
         <h2 id="issue-timeline-heading" className="font-display text-[21px] font-semibold">
           {t('issue.timeline')}
@@ -251,6 +271,8 @@ export default async function IssuePage({ params }: { params: Promise<PageParams
           {t('issue.backToWard', { ward: wardName })}
         </Link>
       </p>
+
+      <FlagReport code={issue.public_id} locale={locale} copy={actionCopy} turnstileSiteKey={turnstileSiteKey} />
     </div>
   );
 }

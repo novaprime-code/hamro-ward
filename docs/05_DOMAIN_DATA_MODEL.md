@@ -355,8 +355,8 @@ Seed keys (PRD §3.5): `roads`, `drainage`, `drinking_water`, `waste`, `streetli
 |---|---|
 | `issue_media` | issue_id FK CASCADE, media_id FK, sort smallint. PRIMARY KEY (issue_id, media_id). Maximum of 3 per issue, enforced by the action |
 | `issue_status_events` | id, issue_id FK, from_status, to_status, note_ne, note_en, source_id FK NULL, actor_staff_id FK, created_at. Append-only; the public timeline (FR-ISS-08) |
-| `issue_confirmations` (v0.4) | id, issue_id FK, client_fingerprint, created_at. UNIQUE (issue_id, client_fingerprint) |
-| `content_flags` (v0.3) | id, subject_type, subject_id, reason (`inaccurate`, `personal_data`, `abusive`, `spam`, `other`), details, client_fingerprint, status, created_at |
+| `issue_confirmations` (v0.4) | id, issue_id FK, client_fingerprint, created_at. UNIQUE (issue_id, client_fingerprint). No user column, on purpose |
+| `content_flags` (v0.3) | id, subject_type (`issue`), subject_id, moderation_item_id FK (shared by every open flag on one report), reason (`inaccurate`, `personal_data`, `abusive`, `spam`, `other`), details ≤ 1000 (required for `other`), client_fingerprint, state (as `moderation_state`), created_at, updated_at. UNIQUE (subject_type, subject_id, client_fingerprint) |
 
 ---
 

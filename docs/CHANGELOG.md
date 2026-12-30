@@ -2,6 +2,47 @@
 
 Project documentation and architecture changes. Newest first.
 
+## 2026-12-30 — Phase AQ: what a reader can say about a report (`HW-E11-F03-T02`, `HW-E11-F04`)
+
+`FR-ISS-13` and `FR-ISS-14`, which finish `HW-E11`. A reader of a published
+report can flag it, or say "I see this too". Neither needs an account.
+
+**Decision numbers start at `D-121`.**
+
+### Added
+
+* `POST /issues/{code}/flags` and `POST /issues/{code}/confirmations`, both
+  behind Turnstile where it is configured. The code names the municipality;
+  one with no published report behind it is a 404.
+* Tenant tables `content_flags` and `issue_confirmations`. Neither has a user
+  column.
+* A Flags tab in the queue. A flag's review shows every open objection and the
+  report itself.
+* Staff see a report's confirmation count beside its lifecycle status.
+* Limits for both, in `config/issues.php`: per client per hour and per day,
+  and per address per report, because a client can claim any browser it likes.
+
+### Decided
+
+* **`D-121` — a flag hides nothing.** The report stays up until a moderator
+  upholds the flag. If a flag alone hid a report, anybody could take one down
+  by tapping a button.
+* **`D-122` — many flags on one report are one item.** They join it while it is
+  open and one ruling answers them all, so a campaign cannot bury the queue. A
+  flag after the ruling opens a new item.
+* **`D-123` — upholding a flag does not reject the report.** It becomes
+  `flagged` and returns to the reports queue with a fresh target, to be
+  decided on its own item (`06` §13). The step is in the report's own decision
+  log too.
+* **`D-124` — confirmations never move the timeline.** `community_confirmed`
+  stays a step a member of staff takes. A number that needs no account to
+  raise must not take it for them.
+* **`D-125` — the reporter's own confirmation is not counted, and the answer
+  does not say so.** The others on that connection are their household or
+  office, and saying so would name them.
+
+The Nepali strings are drafts, like the rest (`B7`).
+
 ## 2026-12-30 — Phase AP: the report page paints before the JavaScript runs
 
 Phase AO found that the report page's slow paint was not its bytes: its largest

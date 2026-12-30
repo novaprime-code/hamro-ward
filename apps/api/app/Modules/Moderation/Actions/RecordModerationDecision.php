@@ -8,6 +8,7 @@ use App\Modules\Audit\Actions\RecordAuditEvent;
 use App\Modules\Audit\Enums\ActorType;
 use App\Modules\Issues\Enums\ModerationState;
 use App\Modules\Moderation\Enums\ModerationDecisionType;
+use App\Modules\Moderation\Enums\ModerationSubject;
 use App\Modules\Moderation\Enums\RejectionReason;
 use App\Modules\Moderation\Exceptions\ModerationRefused;
 use App\Modules\Moderation\Models\ModerationDecision;
@@ -61,6 +62,7 @@ final class RecordModerationDecision
     public function __construct(
         private readonly ModerationAuthority $authority,
         private readonly SubjectState $subjectState,
+        private readonly TakeDownFlaggedReport $takeDown,
         private readonly RecordOutboxEvent $outbox,
         private readonly RecordAuditEvent $audit,
     ) {}
@@ -272,6 +274,10 @@ final class RecordModerationDecision
             $item->save();
 
             $this->subjectState->apply($item, $state, $note);
+
+            if ($item->subject_type === ModerationSubject::ContentFlag && $state === ModerationState::Approved) {
+                $this->takeDown->handle($item, $actor);
+            }
 
             /*
              * Central hears about settled items only. A proposal is internal

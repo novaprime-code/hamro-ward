@@ -37,6 +37,16 @@ final class ClientFingerprint
         );
     }
 
+    /**
+     * The address alone, under the same salt and window. For limits only: a
+     * user agent is whatever the sender claims, so a cap keyed on the
+     * fingerprint can be stepped round by claiming another one.
+     */
+    public static function ofAddress(Request $request): string
+    {
+        return self::hash((string) $request->ip(), '', Carbon::now());
+    }
+
     /** Exposed for tests, which need to build a fingerprint for a past window. */
     public static function hash(string $address, string $userAgent, Carbon $at): string
     {

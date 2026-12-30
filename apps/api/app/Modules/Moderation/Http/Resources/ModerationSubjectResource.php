@@ -6,6 +6,7 @@ namespace App\Modules\Moderation\Http\Resources;
 
 use App\Modules\Corrections\Models\Correction;
 use App\Modules\Geography\Models\TenantAdminUnit;
+use App\Modules\Issues\Models\ContentFlag;
 use App\Modules\Issues\Models\Issue;
 use App\Modules\Media\Http\Resources\PhotographResource;
 use App\Modules\Moderation\Enums\ModerationSubject as Subject;
@@ -34,16 +35,20 @@ use App\Modules\Moderation\Models\ModerationItem;
  */
 final class ModerationSubjectResource
 {
+    /** Enough to judge by. A campaign's hundredth flag says what its tenth did. */
+    private const FLAGS_SHOWN = 50;
+
     /**
      * @return array<string, mixed>|null
      */
     public static function for(ModerationItem $item): ?array
     {
         return match ($item->subject_type) {
-            Subject::Issue => self::issue($item),
+            Subject::Issue => self::issue($item->subject_id),
             Subject::Correction => self::correction($item),
-            // Named in the enum so the queue can hold them; nothing creates
-            // a flag or a piece of promise evidence yet.
+            Subject::ContentFlag => self::flags($item),
+            // Named in the enum so the queue can hold it; nothing creates a
+            // piece of promise evidence yet.
             default => null,
         };
     }
@@ -109,17 +114,55 @@ final class ModerationSubjectResource
     }
 
     /**
+     * What readers objected to, and the report they objected to, together: a
+     * moderator cannot judge either without the other (`HW-E11-F03-T02`).
+     * Nobody who flagged is named, and nor is how many clients one of them
+     * may be.
+     *
      * @return array<string, mixed>|null
      */
-    private static function issue(ModerationItem $item): ?array
+    private static function flags(ModerationItem $item): ?array
     {
-        $issue = Issue::query()->with(['category', 'photos'])->find($item->subject_id);
+        $flags = ContentFlag::query()
+            ->where('moderation_item_id', $item->id)
+            ->orderByDesc('created_at')
+            ->orderByDesc('id');
+
+        $total = $flags->count();
+        $shown = $flags->limit(self::FLAGS_SHOWN)->get();
+        $first = $shown->first();
+
+        if ($first === null) {
+            return null;
+        }
+
+        return [
+            'type' => 'content_flag',
+            'total' => $total,
+            'flags' => $shown
+                ->map(fn (ContentFlag $flag): array => [
+                    'id' => $flag->id,
+                    'reason' => $flag->reason->value,
+                    'details' => $flag->details,
+                    'submitted_at' => $flag->created_at->toIso8601String(),
+                ])
+                ->all(),
+            'report' => self::issue($first->subject_id),
+        ];
+    }
+
+    /**
+     * @return array<string, mixed>|null
+     */
+    private static function issue(string $issueId): ?array
+    {
+        $issue = Issue::query()->with(['category', 'photos'])->find($issueId);
 
         if ($issue === null) {
             return null;
         }
 
-        $ward = $item->ward_id === null ? null : TenantAdminUnit::query()->find($item->ward_id);
+        $ward = TenantAdminUnit::query()->find($issue->ward_id);
 
         return [
             'type' => 'issue',
@@ -161,6 +204,9 @@ final class ModerationSubjectResource
 
             'moderation_state' => $issue->moderation_state->value,
             'lifecycle_status' => $issue->lifecycle_status->value,
+            // How many neighbours said "I see this too": what somebody
+            // moving the report to `community_confirmed` is going on.
+            'confirmations_count' => $issue->confirmations_count,
             'submitted_at' => $issue->submitted_at->toIso8601String(),
             'published_at' => $issue->published_at?->toIso8601String(),
         ];
