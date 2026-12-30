@@ -100,6 +100,11 @@ return [
         | is set where a shared connection never meets it and a script does.
         */
         'corrections_per_hour' => (int) env('THROTTLE_CORRECTIONS_PER_HOUR', 20),
+
+        // Flags and confirmations, per address per hour: the same outer gate,
+        // with ReaderActionLimits holding the real ones. Higher, because a
+        // confirmation is one tap and a reader may agree with several.
+        'reader_actions_per_hour' => (int) env('THROTTLE_READER_ACTIONS_PER_HOUR', 120),
     ],
 
 ];

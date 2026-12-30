@@ -7,6 +7,7 @@ namespace App\Modules\Moderation\Queries;
 use App\Modules\Corrections\Models\Correction;
 use App\Modules\Geography\Models\TenantAdminUnit;
 use App\Modules\Issues\Enums\ModerationState;
+use App\Modules\Issues\Models\ContentFlag;
 use App\Modules\Issues\Models\Issue;
 use App\Modules\Moderation\Enums\ModerationQueue as Queue;
 use App\Modules\Moderation\Enums\ModerationSubject;
@@ -86,6 +87,20 @@ final class ModerationQueue
             ->values()
             ->all();
 
+        /*
+         * A flag's row is headed by the report it is about: "somebody
+         * objected" is the queue's name, and which report is what tells one
+         * row from the next.
+         */
+        $flagged = ContentFlag::query()
+            ->whereIn('id', $items
+                ->filter(fn (ModerationItem $item): bool => $item->subject_type === ModerationSubject::ContentFlag)
+                ->pluck('subject_id'))
+            ->pluck('subject_id', 'id')
+            ->all();
+
+        $issueIds = array_values(array_unique([...$issueIds, ...array_values($flagged)]));
+
         $issues = $issueIds === []
             ? []
             : Issue::query()->with('category')->whereIn('id', $issueIds)->get()->keyBy('id')->all();
@@ -124,7 +139,7 @@ final class ModerationQueue
         $previews = [];
 
         foreach ($items as $item) {
-            $issue = $issues[$item->subject_id] ?? null;
+            $issue = $issues[$flagged[$item->subject_id] ?? $item->subject_id] ?? null;
             $correction = $corrections[$item->subject_id] ?? null;
             $ward = $item->ward_id === null ? null : ($wards[$item->ward_id] ?? null);
 

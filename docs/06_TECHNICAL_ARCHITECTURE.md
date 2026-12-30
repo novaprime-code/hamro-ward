@@ -357,7 +357,7 @@ Full design in `12` §11. Summary:
 pending ──approve──▶ approved ──archive──▶ archived
    │ ├──reject───▶ rejected (reason required)
    │ └──needs_review──▶ needs_review ──approve/reject──▶ …
-approved ──flag (public/staff)──▶ flagged ──approve (restore) / reject / archive──▶ …
+approved ──flag upheld──▶ flagged ──approve (restore) / reject / archive──▶ …
 restricted: approve ⇒ awaiting second approval ──second_approve──▶ approved
 ```
 
@@ -430,6 +430,8 @@ Laravel Notifications are used with queued delivery. SMS, Viber and WhatsApp are
 | GET | `/issues/{publicId}` | public (approved only) | v0.2 |
 | GET | `/wards/{id}/issues` | public | v0.2 |
 | POST | `/corrections` | public + Turnstile | v0.3 |
+| POST | `/issues/{publicId}/flags` | public + Turnstile (approved only) | v0.3 |
+| POST | `/issues/{publicId}/confirmations` | public + Turnstile (approved only) | v0.4 |
 | POST | `/login`, `/two-factor-challenge`, `/logout` (Fortify, admin host) | staff | v0.2 |
 | GET | `/staff/me` (includes memberships) | staff | v0.2 |
 | GET | `/staff/tenants/{tenantKey}/moderation/items` | membership `queue.view` | v0.2 |

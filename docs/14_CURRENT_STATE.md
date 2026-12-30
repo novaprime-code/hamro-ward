@@ -339,6 +339,12 @@ municipality daily and nulls the links whose date has passed, leaving the
 report itself alone. Central's copy of those reports goes with them through
 the outbox, which already treats a report with no reporter as a delete.
 
+**Flags and confirmations** (Phase AO) — `POST /api/v1/issues/{code}/flags` and
+`…/confirmations`, from the report's own page, with no account. A flag puts one
+item per report in the `flags` queue and hides nothing (`D-119`, `D-120`);
+upholding it takes the report down and back to the reports queue (`D-121`). A
+confirmation raises a public count and does nothing else (`D-122`).
+
 **Corrections** (Phase AF) — `POST /api/v1/corrections/{province}/{district}/{local_level}`,
 and `/{locale}/corrections` in front of it, reached from the footer of every
 page with that page in the query string. It is the only write on the platform
@@ -439,8 +445,7 @@ Demo path: `/ne` → `/ne/palika/koshi/sunsari/koshara` → wards 1 to 4 in orde
 ## 5. What is not built
 
 Moderation guidelines and moderator onboarding (`HW-E14-F03`, the documents
-that are all that remains of `HW-E14`); the map and flagging a published
-report (`HW-E11-F03-T02`), both v0.3; the privacy notice and About updated for accounts,
+that are all that remains of `HW-E14`); the map (v0.3); the privacy notice and About updated for accounts,
 saved wards and
 reporter links (`HW-E30-F03-T04`, the prose that is all that remains of
 `HW-E30`); the staff dashboard
@@ -658,7 +663,11 @@ sentence · `D-107` the API's English stays as the fallback ·
 `D-109` page weight is measured in a browser and ratcheted, and next/font's
 preload is off because it defeats unicode-range ·
 `D-111` the primitives are a workspace package run through Turborepo ·
-`D-112` a heavy primitive is loaded when it is needed.
+`D-112` a heavy primitive is loaded when it is needed ·
+`D-119` a flag hides nothing by itself · `D-120` many flags on one report are
+one item · `D-121` an upheld flag sends the report back to review, not to
+rejected · `D-122` confirmations never move the timeline · `D-123` the
+reporter's own confirmation is quietly not counted.
 
 Full text and reasoning in `DECISIONS.md` up to `D-016`; from `D-017` on, under
 "Decided" in `CHANGELOG.md`.

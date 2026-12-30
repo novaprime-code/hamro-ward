@@ -6,6 +6,7 @@ namespace App\Modules\Moderation\Support;
 
 use App\Modules\Corrections\Models\Correction;
 use App\Modules\Issues\Enums\ModerationState;
+use App\Modules\Issues\Models\ContentFlag;
 use App\Modules\Issues\Models\Issue;
 use App\Modules\Media\Actions\PublishIssueMedia;
 use App\Modules\Moderation\Enums\ModerationSubject;
@@ -21,9 +22,9 @@ use RuntimeException;
  * about queues. So a decision has to land in both, in one transaction, and
  * this is the half that knows how to reach the subject.
  *
- * `issue` and `correction` are implemented. Flags and promise evidence are
- * named in the enum and in the column's CHECK because the queue has to be
- * able to hold them, but neither exists yet; the loud failure is deliberate,
+ * Promise evidence is named in the enum and in the column's CHECK because the
+ * queue has to be able to hold it, but it does not exist yet; the loud
+ * failure is deliberate,
  * so that whoever adds one is told here rather than finding that decisions on
  * their new subject silently changed nothing. That failure caught the
  * corrections endpoint queueing an item this class could not settle
@@ -43,7 +44,7 @@ final class SubjectState
         match ($item->subject_type) {
             ModerationSubject::Issue => $this->applyToIssue($item, $state),
             ModerationSubject::Correction => $this->applyToCorrection($item, $state, $note),
-            ModerationSubject::ContentFlag,
+            ModerationSubject::ContentFlag => $this->applyToFlags($item, $state),
             ModerationSubject::PromiseEvidence => throw new RuntimeException(
                 "Moderation of {$item->subject_type->value} is not implemented: "
                 .'add it to SubjectState before queueing one.',
@@ -80,6 +81,17 @@ final class SubjectState
         }
 
         $correction->save();
+    }
+
+    /**
+     * Every flag that is part of this item, since one ruling answers all of
+     * them (FR-ISS-13). What an upheld flag does to the REPORT is not here:
+     * that is a decision about another item, with its own row in the log, and
+     * TakeDownFlaggedReport writes it.
+     */
+    private function applyToFlags(ModerationItem $item, ModerationState $state): void
+    {
+        ContentFlag::query()->where('moderation_item_id', $item->id)->update(['state' => $state]);
     }
 
     private function applyToIssue(ModerationItem $item, ModerationState $state): void

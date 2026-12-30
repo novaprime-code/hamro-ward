@@ -136,6 +136,13 @@ const SELF_RESOLVING_TENANT_ROUTES = [
      * citizen".
      */
     'api.v1.me.issues.photo',
+    /*
+     * A reader's flag or confirmation, by the same code. Proof in
+     * tests/Feature/Issues/ReaderActionsTest.php — "writes into the
+     * municipality the code names and no other".
+     */
+    'api.v1.issues.flags.store',
+    'api.v1.issues.confirmations.store',
 ];
 
 /**

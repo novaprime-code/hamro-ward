@@ -20,13 +20,16 @@ import {
   type DecisionType,
   decisionLabel,
   fetchItem,
+  flagReasonLabel,
+  type FlagSubject,
+  type IssueSubject,
   type ItemDetail,
   needsNote,
   needsReason,
   PROPOSABLE,
-  REASON_CODES,
   type ReasonCode,
   reasonLabel,
+  reasonsFor,
   refusalMessage,
   releaseItem,
   sendDecision,
@@ -171,7 +174,7 @@ function Subject({ item, tenantKey }: { item: ItemDetail; tenantKey: string }) {
     <Card asChild className="space-y-4 p-4">
       <article>
         <div className="flex flex-wrap items-center gap-2">
-          <Badge variant={item.state === 'pending' ? 'unverified' : 'neutral'}>{stateLabel(item.state)}</Badge>
+          <Badge variant={item.state === 'pending' ? 'unverified' : 'neutral'}>{stateLabel(item.state, item.subject_type)}</Badge>
           {item.is_restricted ? <Badge variant="neutral">Restricted</Badge> : null}
           <span className={`text-sm ${item.overdue ? 'font-medium text-destructive' : 'text-muted-foreground'}`}>
             {waitingLabel(item)}
@@ -185,57 +188,110 @@ function Subject({ item, tenantKey }: { item: ItemDetail; tenantKey: string }) {
           </p>
         ) : subject.type === 'correction' ? (
           <Correction subject={subject} />
+        ) : subject.type === 'content_flag' ? (
+          <Flags subject={subject} tenantKey={tenantKey} />
         ) : (
-          <>
-            <div>
-              <h2 className="font-display text-[20px] font-bold">{subject.title}</h2>
-              <p className="text-sm text-muted-foreground">
-                <code className="font-mono">{subject.public_id}</code> ·{' '}
-                {subject.category.label.ne ?? subject.category.label.en ?? subject.category.key}
-                {subject.ward?.number === null || subject.ward === null ? null : ` · Ward ${subject.ward.number}`}
-              </p>
-            </div>
-
-            <p className="whitespace-pre-wrap">{subject.description}</p>
-
-            <dl className="grid gap-x-6 gap-y-1 text-sm sm:grid-cols-2">
-              <Field label="Submitted" value={new Date(subject.submitted_at).toLocaleString('en-GB')} />
-              <Field label="Language" value={subject.language} />
-              <Field label="Lifecycle" value={subject.lifecycle_status.replace('_', ' ')} />
-              <Field
-                label="Location"
-                value={subject.location.text ?? (subject.location.precision === 'none' ? 'Not given' : subject.location.precision)}
-              />
-            </dl>
-
-            {/*
-              The photographs (09 §6; HW-E12). Served by a staff route that
-              re-checks this moderator's membership on every request, rather
-              than linked — a link would keep working after they lost it, and
-              after the report was rejected.
-
-              Every photograph, the unprocessed and the failed included: a
-              decision made from a gallery that is quietly short is a
-              decision made on the wrong report.
-            */}
-            {subject.photographs.length > 0 && (
-              <div className="space-y-2">
-                <h3 className="text-sm font-medium text-muted-foreground">Photographs</h3>
-                <PendingPhotographs
-                  photographs={subject.photographs}
-                  copy={{
-                    alt: 'A photograph sent with this report',
-                    processing: 'Processing',
-                    failed: 'Could not be read',
-                  }}
-                  urlFor={(mediaId) => staffPhotographUrl(tenantKey, mediaId, 'lg')}
-                />
-              </div>
-            )}
-          </>
+          <Report subject={subject} tenantKey={tenantKey} />
         )}
       </article>
     </Card>
+  );
+}
+
+/** A citizen's report, as a moderator reads it. */
+function Report({ subject, tenantKey }: { subject: IssueSubject; tenantKey: string }) {
+  return (
+    <>
+      <div>
+        <h2 className="font-display text-[20px] font-bold">{subject.title}</h2>
+        <p className="text-sm text-muted-foreground">
+          <code className="font-mono">{subject.public_id}</code> ·{' '}
+          {subject.category.label.ne ?? subject.category.label.en ?? subject.category.key}
+          {subject.ward?.number === null || subject.ward === null ? null : ` · Ward ${subject.ward.number}`}
+        </p>
+      </div>
+
+      <p className="whitespace-pre-wrap">{subject.description}</p>
+
+      <dl className="grid gap-x-6 gap-y-1 text-sm sm:grid-cols-2">
+        <Field label="Submitted" value={new Date(subject.submitted_at).toLocaleString('en-GB')} />
+        <Field label="Language" value={subject.language} />
+        <Field label="Lifecycle" value={subject.lifecycle_status.replaceAll('_', ' ')} />
+        <Field label="Seen by others" value={String(subject.confirmations_count)} />
+        <Field
+          label="Location"
+          value={subject.location.text ?? (subject.location.precision === 'none' ? 'Not given' : subject.location.precision)}
+        />
+      </dl>
+
+      {/*
+        The photographs (09 §6; HW-E12). Served by a staff route that
+        re-checks this moderator's membership on every request, rather
+        than linked — a link would keep working after they lost it, and
+        after the report was rejected.
+
+        Every photograph, the unprocessed and the failed included: a
+        decision made from a gallery that is quietly short is a
+        decision made on the wrong report.
+      */}
+      {subject.photographs.length > 0 && (
+        <div className="space-y-2">
+          <h3 className="text-sm font-medium text-muted-foreground">Photographs</h3>
+          <PendingPhotographs
+            photographs={subject.photographs}
+            copy={{
+              alt: 'A photograph sent with this report',
+              processing: 'Processing',
+              failed: 'Could not be read',
+            }}
+            urlFor={(mediaId) => staffPhotographUrl(tenantKey, mediaId, 'lg')}
+          />
+        </div>
+      )}
+    </>
+  );
+}
+
+/**
+ * Readers' objections, and the report they are about (HW-E11-F03-T02).
+ *
+ * Objections first, because they are the question; the report in full after
+ * them, because it is the evidence, and a moderator who had to go and find it
+ * would rule on the objection alone.
+ */
+function Flags({ subject, tenantKey }: { subject: FlagSubject; tenantKey: string }) {
+  return (
+    <>
+      <div className="space-y-2">
+        <h2 className="font-display text-[20px] font-bold">
+          {subject.total === 1 ? 'A reader flagged this report' : `${subject.total} readers flagged this report`}
+        </h2>
+        <ul className="space-y-2 text-sm">
+          {subject.flags.map((flag) => (
+            <li key={flag.id} className="rounded-control border border-border bg-muted p-3">
+              <p className="font-medium">{flagReasonLabel(flag.reason)}</p>
+              {flag.details === null ? null : <p className="whitespace-pre-wrap break-words">{flag.details}</p>}
+              <p className="text-muted-foreground">{new Date(flag.submitted_at).toLocaleString('en-GB')}</p>
+            </li>
+          ))}
+        </ul>
+        {subject.total > subject.flags.length ? (
+          <p className="text-sm text-muted-foreground">Showing the newest {subject.flags.length}.</p>
+        ) : null}
+      </div>
+
+      {subject.report === null ? null : (
+        <>
+          <Separator />
+          <p className="text-sm text-muted-foreground">
+            {subject.report.moderation_state === 'approved'
+              ? 'This report is public now, and stays public unless you uphold the flag.'
+              : 'This report is no longer public.'}
+          </p>
+          <Report subject={subject.report} tenantKey={tenantKey} />
+        </>
+      )}
+    </>
   );
 }
 
@@ -478,7 +534,7 @@ function DecisionPanel({
     setDecision(null);
     setReason(null);
     setNote('');
-    onDecided(`${decisionLabel(decision)} recorded.`);
+    onDecided(`${decisionLabel(decision, item.subject_type)} recorded.`);
   };
 
   return (
@@ -490,7 +546,7 @@ function DecisionPanel({
           <Alert>
             <AlertTitle>Second approval needed</AlertTitle>
             <AlertDescription>
-              A moderator has proposed: <strong>{decisionLabel(item.authority.proposed)}</strong>.
+              A moderator has proposed: <strong>{decisionLabel(item.authority.proposed, item.subject_type)}</strong>.
             </AlertDescription>
           </Alert>
         ) : null}
@@ -518,7 +574,7 @@ function DecisionPanel({
                   className="h-auto min-h-11 max-w-full whitespace-normal"
                   onClick={() => choose(option)}
                 >
-                  {decisionLabel(option)}
+                  {decisionLabel(option, item.subject_type)}
                   {option === 'approve' || option === 'reject' || option === 'needs_review' ? (
                     <kbd className="ml-1.5 hidden text-xs opacity-60 sm:inline">
                       {option === 'approve' ? 'A' : option === 'reject' ? 'R' : 'N'}
@@ -540,7 +596,7 @@ function DecisionPanel({
                 >
                   {PROPOSABLE.map((option) => (
                     <NativeSelectOption key={option} value={option}>
-                      {decisionLabel(option)}
+                      {decisionLabel(option, item.subject_type)}
                     </NativeSelectOption>
                   ))}
                 </NativeSelect>
@@ -555,7 +611,7 @@ function DecisionPanel({
                   onChange={(event) => setReason((event.target.value || null) as ReasonCode | null)}
                 >
                   <NativeSelectOption value="">Choose a reason…</NativeSelectOption>
-                  {REASON_CODES.map((code) => (
+                  {reasonsFor(item.subject_type).map((code) => (
                     <NativeSelectOption key={code} value={code}>
                       {reasonLabel(code)}
                     </NativeSelectOption>
@@ -584,7 +640,7 @@ function DecisionPanel({
               disabled={!ready}
               onClick={() => void submit()}
             >
-              {busy ? 'Recording…' : decision === null ? 'Choose a decision' : `Record: ${decisionLabel(decision)}`}
+              {busy ? 'Recording…' : decision === null ? 'Choose a decision' : `Record: ${decisionLabel(decision, item.subject_type)}`}
             </Button>
           </>
         )}
@@ -608,8 +664,8 @@ function History({ item, staffId }: { item: ItemDetail; staffId: string }) {
             <li key={entry.id}>
               {index === 0 ? null : <Separator className="mb-3" />}
               <p>
-                <strong>{decisionLabel(entry.decision)}</strong>
-                {entry.proposes === null ? null : <> — {decisionLabel(entry.proposes)}</>}
+                <strong>{decisionLabel(entry.decision, item.subject_type)}</strong>
+                {entry.proposes === null ? null : <> — {decisionLabel(entry.proposes, item.subject_type)}</>}
                 {entry.actor_staff_id === staffId ? ' · by you' : ''}
               </p>
               <p className="text-muted-foreground">

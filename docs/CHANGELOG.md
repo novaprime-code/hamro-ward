@@ -2,6 +2,53 @@
 
 Project documentation and architecture changes. Newest first.
 
+## 2026-12-30 — Phase AO: what a reader can say about a report (`HW-E11-F03-T02`, `HW-E11-F04`)
+
+`FR-ISS-13` and `FR-ISS-14`, which finish `HW-E11`. A reader of a published
+report can flag it, or say "I see this too". Neither needs an account.
+
+**Decision numbers start at `D-119`.** `D-116` to `D-118` belong to a branch
+that was open when this was written.
+
+### Added
+
+* `POST /issues/{code}/flags` and `POST /issues/{code}/confirmations`, both
+  behind Turnstile where it is configured. The code names the municipality;
+  one with no published report behind it is a 404.
+* Tenant tables `content_flags` and `issue_confirmations`. Neither has a user
+  column.
+* A Flags tab in the queue. A flag's review shows every open objection and the
+  report itself.
+* Staff see a report's confirmation count beside its lifecycle status.
+* Limits for both, in `config/issues.php`: per client per hour and per day,
+  and per address per report, because a client can claim any browser it likes.
+
+### Decided
+
+* **`D-119` — a flag hides nothing.** The report stays up until a moderator
+  upholds the flag. If a flag alone hid a report, anybody could take one down
+  by tapping a button.
+* **`D-120` — many flags on one report are one item.** They join it while it is
+  open and one ruling answers them all, so a campaign cannot bury the queue. A
+  flag after the ruling opens a new item.
+* **`D-121` — upholding a flag does not reject the report.** It becomes
+  `flagged` and returns to the reports queue with a fresh target, to be
+  decided on its own item (`06` §13). The step is in the report's own decision
+  log too.
+* **`D-122` — confirmations never move the timeline.** `community_confirmed`
+  stays a step a member of staff takes. A number that needs no account to
+  raise must not take it for them.
+* **`D-123` — the reporter's own confirmation is not counted, and the answer
+  does not say so.** The others on that connection are their household or
+  office, and saying so would name them.
+
+### Dependencies
+
+* `egulias/email-validator` and `nette/utils`, for advisories published this
+  week that `composer audit` stops CI on.
+
+The Nepali strings are drafts, like the rest (`B7`).
+
 ## 2026-12-28 — Filters on a ward's reports (`HW-E11-F03-T01`)
 
 `FR-ISS-11`. A ward's list of reports can be narrowed by category and by

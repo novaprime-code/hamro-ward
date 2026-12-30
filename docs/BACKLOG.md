@@ -940,10 +940,11 @@ Task hours use due dates; feature hours (v0.3+) are spread evenly over their pla
       JavaScript
     - AC: The choices offered are those the ward has published reports for
     - Done 28 Dec 2026
-  - [ ] `HW-E11-F03-T02` Flag a published report, with a reason — nova
+  - [x] `HW-E11-F03-T02` Flag a published report, with a reason — nova
     - AC: FR-ISS-13
-    - Not built. A flag needs its own moderation queue subject and abuse
-      limits, so it is separate work from the filters
+    - AC: The report stays public until a moderator upholds the flag
+    - AC: Many flags on one report are one item in the queue
+    - Done 30 Dec 2026 (Phase AO, `D-119`–`D-121`)
 
 #### `HW-E14` Moderation & Audit
 
@@ -1080,6 +1081,10 @@ Task hours use due dates; feature hours (v0.3+) are spread evenly over their pla
 #### `HW-E11` Issue Reporting
 
 - **`HW-E11-F04` Community confirmations** — 5 h · weeks: W17 · reqs: FR-ISS-14
+  - [x] `HW-E11-F04-T01` "I see this too" on a published report — nova
+    - AC: No account needed; one client counts once
+    - AC: The count is public, and never moves the status by itself
+    - Done 30 Dec 2026 (Phase AO, `D-122`, `D-123`), which finishes `HW-E11`
 
 #### `HW-E15` Corrections
 

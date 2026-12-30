@@ -77,6 +77,12 @@ final class SecurityServiceProvider extends ServiceProvider
         RateLimiter::for('corrections', fn (Request $request): Limit => Limit::perHour(
             (int) config('security.throttle.corrections_per_hour', 20),
         )->by($request->ip() ?? 'unknown:'.$request->fingerprint()));
+
+        // Flagging and confirming a report (FR-ISS-13, FR-ISS-14). By address
+        // for the reason above: neither needs an account.
+        RateLimiter::for('reader-actions', fn (Request $request): Limit => Limit::perHour(
+            (int) config('security.throttle.reader_actions_per_hour', 120),
+        )->by($request->ip() ?? 'unknown:'.$request->fingerprint()));
     }
 
     /**
