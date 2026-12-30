@@ -2,6 +2,79 @@
 
 Project documentation and architecture changes. Newest first.
 
+## 2026-12-30 — Phase AO: the report page stops sending the whole country
+
+The timing gate shipped yesterday found its first thing: a signed-out visitor
+to the report page downloaded all 753 local levels, for a picker they cannot
+reach until they sign in. This fixes it (`HW-E11-F02-T04`). The document falls
+from **231 KB to 28.6 KB**, 9.3 KB on the wire.
+
+It did not make the page paint sooner, and finding out why is the more useful
+half of the phase — see Found.
+
+**Decision numbers start at `D-119`.**
+
+### Built
+
+* **`apps/web/src/lib/local-levels.ts`** — the list, fetched by the browser
+  from the same origin, answering `null` rather than `[]` when it could not
+  ask. Five tests.
+* **The report flow** asks for the list once its gate has opened, and shows a
+  skeleton while it waits or `error.unavailable` if it never arrives — the two
+  failures `09` §5.1 already said to tell apart.
+* **The report page** no longer fetches it, and no longer hands it over.
+
+### Decisions
+
+* **`D-119` — a list travels with the page when the picker is the point of the
+  page, and not when the picker is behind a gate.** `09` §5.1 had a flat rule:
+  the whole list arrives with the page, because filtering on the network feels
+  broken on mobile data. The filtering half still holds. The premise of the
+  other half does not — it argued that "four municipalities is not a server
+  round trip", written when a pilot municipality was the whole of it, and there
+  are 753. On the home screen the picker is why anyone opened the page, so the
+  list still travels with it. On the report page the picker is behind a
+  sign-in gate, so a visitor who bounces was paying 194 KB for rows they never
+  saw. The reporter now pays one round trip the page used to save them, which
+  is the §17 trade made the right way round: the person who uses the list pays
+  for it.
+
+### Found
+
+* **The report page's slow paint is not its bytes; it is waiting to be told who
+  is reading.** Removing 194 KB from the document moved LCP not at all —
+  2632 ms against a 2624-2940 ms range before — and the gate's own
+  instrumentation says why. The LCP element on that page is the sign-in panel,
+  which cannot paint until the client bundle has run and `fetchMe` has
+  answered. TTFB is 153 ms and the DOM is ready at 603 ms, so about two
+  seconds pass between a complete document and the first meaningful paint;
+  sign-in, whose largest element is server-rendered, paints at 640 ms from a
+  document of much the same size. `09` §9.2 had guessed the document was the
+  cost, and this corrects it. The bytes were worth removing for a reader on
+  metered mobile data (docs/01), which is a different claim from the one the
+  timing gate tests. The lever that would move LCP is `HW-E11-F02-T05`:
+  render the gate on the server, since most arrivals at this page are signed
+  out and so take the slow path.
+* **A browser's `/api/v1/*` calls never reach the timing gate's fixture**, and
+  yesterday's comment implying they do was wrong. Next bakes
+  `next.config.ts`'s rewrite destinations into `routes-manifest.json` at build
+  time, so those calls go wherever `API_INTERNAL_URL` pointed when
+  `next build` ran — in CI the default `127.0.0.1:8000`, where nothing
+  answers, so the rewrite proxy returns 500. Only server components reach the
+  fixture. The gate's figures stand, because `fetchMe` reads any non-200 as
+  "nobody is signed in" and the page it times is the sign-in gate a real
+  visitor sees; it simply arrives there by a refused connection rather than by
+  the fixture's 401. Corrected in the fixture and in `09` §9.2, because a 500
+  in that job's console should have its reason written down rather than
+  deduced.
+* **`/[locale]/account/wards` has the same shape and a different problem.** It
+  also fetches all 753 rows server-side and hands them to a client component,
+  but it is a prerendered route, so the list is settled at build time: in
+  production it goes stale until the next deploy, and in an API-less build it
+  bakes an empty list. That is not this task's "sent to someone who cannot use
+  it" — the page is behind an account — so it is `HW-E30-F02-T05` rather than
+  widened into this change.
+
 ## 2026-12-29 — Phase AN: how long a page takes, not just what it weighs
 
 `09` §9 promised four checks and CI ran none. axe came first (`D-074`), then
