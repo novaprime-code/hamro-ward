@@ -2,6 +2,61 @@
 
 Project documentation and architecture changes. Newest first.
 
+## 2026-12-30 — Phase AP: the report page paints before the JavaScript runs
+
+Phase AO found that the report page's slow paint was not its bytes: its largest
+element is the sign-in gatehouse, and the gatehouse waited on the client bundle
+to ask who was reading. The page asks on the server now (`HW-E11-F02-T05`).
+**LCP falls from 2632 ms to 708 ms**, in line with every other page, and the
+timing gate's ratchet comes down from 3400 ms to 1000 ms.
+
+**Decision numbers start at `D-120`.**
+
+### Built
+
+* **`apps/web/src/lib/viewer-gate.ts`** — the server's viewer check: forwards
+  the visitor's cookies to `/api/v1/me` and answers which gatehouse, if any,
+  the page should already be showing. Eight tests.
+* **The report page** renders that gatehouse itself, so a signed-out visitor
+  gets a painted answer rather than an empty box.
+* **The flow** starts from the server's answer instead of from "loading", and
+  still asks for itself, because the answer can be stale by the time the bundle
+  arrives.
+* **The timing gate's LCP ratchet** is 1000 ms, about 40% over the worst figure
+  either machine has produced since.
+
+### Decisions
+
+* **`D-120` — the report page decides its gatehouse on the server, and gives up
+  being cacheable to do it.** Until now every viewer check in the web app ran
+  in the browser (`D-015`'s "the browser never talks to Laravel directly" is
+  about the API host, not about where the question is asked), and the report
+  page said in its own comment that it "varies by nobody and the flow can be
+  reached from a cached link". That is no longer true: the response varies by
+  cookie. The trade is worth taking because the page is `force-dynamic`
+  already — nothing was caching it — and because the cost it removes is two
+  seconds on the commonest arrival at the page. The check is scoped to the two
+  gatehouses that are pure copy; everything that needs a signed-in reader
+  stays in the client, where it was.
+
+  Three things it deliberately does not do. It does not read the session
+  cookie to skip the call, because Laravel starts a session for guests too, so
+  the cookie's presence says nothing about who is signed in. It does not claim
+  "signed out" when the API is unreachable, because showing a reporter a
+  sign-in button they do not need is worse than the empty box they had. And it
+  does not answer for a signed-in reader at all, so nobody has to watch a gate
+  they are past disappear.
+
+### Verified
+
+| state | what the server sends |
+|---|---|
+| no cookies at all | the sign-in gatehouse, without asking the API |
+| cookies, API says 401 | the sign-in gatehouse |
+| cookies, reader unverified | the verify gatehouse |
+| cookies, reader verified | no gatehouse — the flow's own skeleton |
+| cookies, API unreachable | no gatehouse — as before this change |
+
 ## 2026-12-30 — Phase AO: the report page stops sending the whole country
 
 The timing gate shipped yesterday found its first thing: a signed-out visitor

@@ -376,6 +376,16 @@ Calibrating it also turned up two breaks the Next 16 bump had left on `main`,
 where the web job had been failing since that merge: `next lint` was removed in
 Next 16, and `revalidateTag` gained a required second argument.
 
+**The report page paints before its JavaScript runs** (Phase AP) — the viewer
+check for `/[locale]/report` runs on the server, which forwards the visitor's
+cookies to `/api/v1/me` and renders the sign-in or verify gatehouse itself
+(`D-120`, `lib/viewer-gate.ts`). **LCP falls from 2632 ms to 708 ms**, in line
+with every other page, and the timing gate's ratchet comes down from 3400 ms to
+1000 ms. A signed-in reader is told nothing by the server and takes the client
+path exactly as before, so nobody watches a gate they are past disappear. The
+page's response now varies by cookie, which its own comment used to deny; it is
+`force-dynamic` either way, so nothing was caching it.
+
 **The report page stops sending the whole country** (Phase AO) — the list of
 753 local levels is no longer handed to whoever opens `/[locale]/report`; the
 flow asks for it once its sign-in gate has opened (`D-119`,
@@ -706,7 +716,9 @@ preload is off because it defeats unicode-range ·
 `D-117` INP is asserted at its target, LCP only ratcheted ·
 `D-118` the timing gate gets fixture data, the other two do not ·
 `D-119` a list travels with the page when the picker is the point of the page,
-and not when the picker is behind a gate.
+and not when the picker is behind a gate ·
+`D-120` the report page decides its gatehouse on the server, and gives up being
+cacheable to do it.
 
 Full text and reasoning in `DECISIONS.md` up to `D-016`; from `D-017` on, under
 "Decided" in `CHANGELOG.md`.

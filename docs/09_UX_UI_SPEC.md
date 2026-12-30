@@ -799,7 +799,7 @@ to `unicode-range` (`D-109`).
 | Screen reader | TalkBack pass on the ward page and the report flow | — | Manual, each release. Not yet run |
 | Zoom | 200% without horizontal scroll | — | Manual |
 | Reduced motion | No animation or smooth scrolling | One global `prefers-reduced-motion` rule | — |
-| LCP / INP | ≤ 2.5 s / ≤ 200 ms (p75, mid Android, 4G) | `pnpm --filter web test:vitals` (`scripts/vitals.mjs`), in CI, under 4× CPU throttling and Slow 4G (§9.2) | **Measured in the lab; the field target is still unverified.** INP is comfortably met where it can be measured — 32-72 ms on the two forms, with four times the work to do — and 200 ms is asserted. LCP is not asserted at 2.5 s, because this gate cannot test that claim: one run in a container is not a p75 on a mid Android, and the throttling is Chrome's model of a slow network rather than one. The heaviest page measures about 2.6 s here. What the gate enforces is a ratchet against today's figures; what would settle the row is field data or a real device (`HW-E01-F05-T01`) |
+| LCP / INP | ≤ 2.5 s / ≤ 200 ms (p75, mid Android, 4G) | `pnpm --filter web test:vitals` (`scripts/vitals.mjs`), in CI, under 4× CPU throttling and Slow 4G (§9.2) | **Measured in the lab; the field target is still unverified.** INP is comfortably met where it can be measured — 32-72 ms on the two forms, with four times the work to do — and 200 ms is asserted. LCP is not asserted at 2.5 s, because this gate cannot test that claim: one run in a container is not a p75 on a mid Android, and the throttling is Chrome's model of a slow network rather than one. The heaviest page measured about 2.6 s here until `HW-E11-F02-T05`; with the report page's viewer check moved to the server it is **708 ms**, and the whole set is 632-708 ms, so the ratchet is now 1000 ms (`D-120`). What the gate enforces is a ratchet against today's figures; what would settle the row is field data or a real device (`HW-E01-F05-T01`) |
 | JS per page | ≤ 210 KB transferred | `pnpm --filter web test:weight` (`scripts/weight.mjs`), in CI | **Met**: the heaviest page is `/[locale]/report` at 192 KB of encoded JavaScript on Next 16. The 129 kB the section used to quote was `next build`'s first-load figure for the route, which is a different and smaller thing than what the browser fetches. Next 16 serves about 28 KB more per page than Next 15, so the Next in `node_modules` has to match the lockfile before these figures mean anything |
 | Fonts per page | ≤ 450 KB transferred | The same gate | **Met, and the ceiling is set by Nepali.** A Nepali page uses all four subsets: 441 KB. An English page costs 189 KB, and 71 KB on a device with its own Devanagari — it was 441 KB until `D-109`. Static weights or a tighter subset remain the levers if the Nepali figure has to come down (§3.2); the gate is the measurement that decision was waiting on |
 | Total per page | ≤ 700 KB transferred | The same gate | Catches growth in images, CSS and the document, which the two budgets above would miss |
@@ -909,12 +909,24 @@ document. Sign-in, whose largest element is server-rendered, paints at 640 ms
 with a document of much the same size.
 
 So the 194 KB was a real cost on a metered connection and never the cost that
-LCP was measuring. The remaining lever is to render the gate on the server
-(`HW-E11-F02-T05`), so the commonest first view of the page does not wait on
-JavaScript to learn who is reading. That is the sort of thing the row above
-means when it says the timing gate measures a ratchet rather than a target:
-it cannot tell anyone a page is fast enough, but it can say which second is
-going where.
+LCP was measuring. That is the sort of thing the row above means when it says
+the timing gate measures a ratchet rather than a target: it cannot tell anyone
+a page is fast enough, but it can say which second is going where.
+
+**`HW-E11-F02-T05` then pulled the lever the measurement pointed at**, and the
+page paints at **708 ms** instead of 2632 ms. The page now asks the API who is
+reading, forwarding the visitor's cookies, and renders the gatehouse itself —
+so the panel is in the HTML rather than waiting for the bundle to ask the same
+question over a throttled connection (`D-120`, `lib/viewer-gate.ts`).
+
+A reporter is not shown a gate they have to watch disappear: the server says
+nothing when the reader is signed in and verified, because the flow has real
+work left to do that the server is not doing (their saved wards, the
+municipality's form), and the flow then starts from "loading" exactly as it
+always did. The server also says nothing when the API cannot be reached,
+rather than claiming nobody is signed in. The session cookie is not read
+directly, tempting as that would be: Laravel starts a session for guests too,
+so its presence says nothing about who is signed in.
 
 **One thing the fixture cannot do, found while fixing that.** A browser's
 `/api/v1/*` calls never reach it. Next bakes `next.config.ts`'s rewrite
