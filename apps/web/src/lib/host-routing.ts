@@ -105,7 +105,7 @@ export function staffSecurityHeaders(nonce: string, development = false): Record
  * `staffSecurityHeaders` above was reached only on the admin host, so the
  * site every citizen actually uses was the one without a policy.
  *
- * **Why this is not the nonce policy §19.3 writes down** (`D-126`, measured
+ * **Why this is not the nonce policy §19.3 writes down** (`D-131`, measured
  * under `HW-E02-F07-T01`; `D-091` gave a different reason and that reason was
  * wrong). The mechanism is worse than a trade. Next.js stamps the nonce from
  * the policy on the REQUEST, which middleware sets per request — but it does

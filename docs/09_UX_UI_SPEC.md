@@ -605,7 +605,8 @@ mailto until now, and is a form at `/{locale}/corrections`.
   counts them and not as bytes, with the count in an `aria-live` region); a
   source URL, optional, which moves a correction up the queue; a contact,
   optional, shown to everybody and dropped by the API for anybody signed in
-  (`D-096`).
+  (`D-096`). It is an email address, used once to say what was decided and then
+  erased, and the field says so (`D-129`).
 * **The receipt is a tracking code**, and there is nothing to look up with
   it — which is the point: a correction is not a public record, so the code
   is what a reader quotes in an email asking what happened.
@@ -673,8 +674,15 @@ rather than less. A suggested source is a link, with `nofollow` and
 `noreferrer` so clicking it neither endorses the destination nor tells it
 which municipality's queue sent the visit. What it never shows is the
 sender: not the account, not the fingerprint, and not the contact they may
-have left — only whether a reply would be possible at all, which is what a
-moderator weighing an unclear correction actually needs (`D-098`).
+have left — only whether a reply will be sent, or when it was (`D-098`, `D-129`).
+Its decisions are *Accept the correction*, *Do not accept* and *Close without a
+change*. Once accepted, a correction about a ward or a person offers the public
+note, in both languages (`D-130`). The ward and person pages show the newest
+five, and show nothing at all where there are none.
+
+**An appealed report** opens with the reporter's argument, above the report,
+and its queue row carries an *Appeal* badge. On the reporter's own page the form
+says before it is sent that it can be sent once (`D-128`).
 
 **A flag on the review screen** shows every reader's reason and words, then the
 report in full. Its decisions have their own names: *Uphold: take the report

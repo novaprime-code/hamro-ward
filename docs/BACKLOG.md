@@ -980,7 +980,7 @@ Task hours use due dates; feature hours (v0.3+) are spread evenly over their pla
     - AC: Either the nonce is stamped at the edge, or the measured cost of
       dynamic rendering is written down and accepted
     - AC: `06` §19.3 says what is actually served either way
-    - Done 1 Jan 2027 (Phase AR, `D-126`) on the second AC, and the
+    - Done 1 Jan 2027 (Phase AS, `D-131`) on the second AC, and the
       measurement changed the answer rather than pricing it. A nonce is not
       available here at any price: Next stamps it from the request policy but
       keeps serving the cached HTML, so every reader after the first gets a
@@ -1060,16 +1060,18 @@ Task hours use due dates; feature hours (v0.3+) are spread evenly over their pla
       corrections into a queue that `SubjectState` refused to settle — every
       decision on one answered 500. The deliberate loud failure caught it,
       one release late
-  - [ ] `HW-E15-F02-T02` Telling a correction's sender what happened — 2 h · nova
+  - [x] `HW-E15-F02-T02` Telling a correction's sender what happened — 2 h · nova
     - AC: A settled correction reaches the address its sender left, where
       they left one
-    - Not built. `corrections.reporter_contact` is held encrypted for this
-      and is deliberately kept out of every staff response until it exists
-      (`D-098`): reading the queue is open to every role, and an address
-      shown to answer a question nothing can ask is an address spent for
-      nothing
-  - [ ] `HW-E15-F02-T03` Appeals against a rejected report — 2 h · nova
+    - Done 30 Dec 2026 (Phase AR, `D-129`). Sent once, by email, and the
+      address is erased with it. Staff still never see it (`D-098`)
+  - [x] `HW-E15-F02-T03` Appeals against a rejected report — 2 h · nova
     - AC: FR-ISS-15
+    - AC: Whoever refused it cannot settle the appeal alone
+    - Done 30 Dec 2026 (Phase AR, `D-126`–`D-128`)
+  - [x] `HW-E15-F02-T04` "Corrected on" note on the corrected page — 2 h · nova
+    - AC: FR-COR-03
+    - Done 30 Dec 2026 (Phase AR, `D-130`), which finishes `HW-E15`
 
 #### `HW-E01-F07` What a page costs the phone loading it
 

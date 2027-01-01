@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace App\Modules\Offices\Http\Controllers;
 
+use App\Modules\Corrections\Queries\PublicCorrectionNotes;
+use App\Modules\Corrections\Support\CorrectionSubject;
 use App\Modules\Geography\Models\AdminUnit;
 use App\Modules\Geography\Models\TenantAdminUnit;
 use App\Modules\Offices\Http\Resources\SeatResource;
@@ -29,7 +31,7 @@ final class WardController
      * page can label which is which — showing the mayor under a ward heading
      * would imply the mayor is a ward official.
      */
-    public function show(Request $request, CurrentSeatsQuery $seats): JsonResponse
+    public function show(Request $request, CurrentSeatsQuery $seats, PublicCorrectionNotes $notes): JsonResponse
     {
         /** @var AdminUnit $central */
         $central = $request->attributes->get('localLevel');
@@ -71,6 +73,7 @@ final class WardController
                 'ward_office' => $wardOffice === null
                     ? null
                     : (new WardOfficeResource($wardOffice))->resolve(),
+                'corrections' => $notes->for(CorrectionSubject::WARD, $ward->id),
             ],
         ]);
     }

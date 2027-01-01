@@ -130,7 +130,7 @@ describe('publicSecurityHeaders', () => {
    * same cached HTML under a header naming nonce B. Measured: a cached
    * `/ne/sources` answered `x-nextjs-cache: HIT` with all 22 script tags on
    * the stale nonce, Chromium refused ten scripts, and the page never
-   * hydrated (`D-126`).
+   * hydrated (`D-131`).
    *
    * So this is not a style rule. Until the nonce can be stamped after the
    * cache — an edge worker this project does not have — adding one to the
@@ -181,7 +181,7 @@ describe('the premise under the public policy', () => {
     const offenders = sourceFiles('src').filter((path) => used.test(readFileSync(path, 'utf8')));
 
     // If this fails, the choice is a nonce stamped at the edge or a very good
-    // reason, not a deleted assertion: see `06` §19.3 and `D-126`.
+    // reason, not a deleted assertion: see `06` §19.3 and `D-131`.
     expect(offenders).toEqual([]);
   });
 

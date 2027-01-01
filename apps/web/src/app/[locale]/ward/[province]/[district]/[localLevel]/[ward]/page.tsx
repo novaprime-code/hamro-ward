@@ -1,6 +1,7 @@
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 
+import { CorrectionNotes } from '@/components/civic/correction-notes';
 import { CoverageLine } from '@/components/civic/coverage-line';
 import { IssueList } from '@/components/civic/issue-list';
 import { ReportAvailability } from '@/components/civic/report-availability';
@@ -205,6 +206,13 @@ export default async function WardPage({ params }: { params: Promise<PageParams>
           </dl>
         )}
       </section>
+
+      <CorrectionNotes
+        notes={data.corrections}
+        locale={locale}
+        title={t('corrections.title')}
+        correctedOn={t('corrections.correctedOn')}
+      />
 
       {/*
         What has already been reported here (HW-E11-F02-T03, 09 §5.7).

@@ -32,7 +32,7 @@ final class ModerationItemResource
      * rather than looked up here because a page of rows must not cost a query
      * each; ModerationQueue::previews() reads a whole page at once.
      *
-     * @param  array{title: string, category: string|null, ward_number: int|null}|null  $preview
+     * @param  array{title: string, category: string|null, ward_number: int|null, appealed: bool}|null  $preview
      * @return array<string, mixed>
      */
     public static function row(ModerationItem $item, ?array $preview = null): array
@@ -54,6 +54,7 @@ final class ModerationItemResource
             'title' => $preview['title'] ?? null,
             'category' => $preview['category'] ?? null,
             'ward_number' => $preview['ward_number'] ?? null,
+            'appealed' => $preview['appealed'] ?? false,
         ];
     }
 

@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace App\Modules\Offices\Http\Controllers;
 
+use App\Modules\Corrections\Queries\PublicCorrectionNotes;
+use App\Modules\Corrections\Support\CorrectionSubject;
 use App\Modules\Geography\Models\AdminUnit;
 use App\Modules\Offices\Http\Resources\SeatResource;
 use App\Modules\Offices\Models\Person;
@@ -35,7 +37,7 @@ final class PersonController
     /**
      * GET /api/v1/persons/{province}/{district}/{local_level}/{person}
      */
-    public function show(Request $request, CurrentSeatsQuery $seats): JsonResponse
+    public function show(Request $request, CurrentSeatsQuery $seats, PublicCorrectionNotes $notes): JsonResponse
     {
         /** @var AdminUnit $central */
         $central = $request->attributes->get('localLevel');
@@ -75,6 +77,7 @@ final class PersonController
                     ],
                 ],
                 'seats' => SeatResource::collection($held)->resolve(),
+                'corrections' => $notes->for(CorrectionSubject::PERSON, $person->id),
                 /*
                  * Evidence for the person record itself — that this name is
                  * this person — which is separate from evidence for any seat

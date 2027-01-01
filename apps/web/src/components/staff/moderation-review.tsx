@@ -12,6 +12,7 @@ import { Separator } from '@workspace/ui/components/separator';
 import { Skeleton } from '@workspace/ui/components/skeleton';
 import { Textarea } from '@workspace/ui/components/textarea';
 import { PendingPhotographs } from '@/components/civic/photographs';
+import { PublicNote } from '@/components/staff/public-note';
 import { StaffShell } from '@/components/staff/staff-shell';
 import { FormField } from '@/components/form/form-field';
 import {
@@ -32,6 +33,7 @@ import {
   reasonsFor,
   refusalMessage,
   releaseItem,
+  replyLabel,
   sendDecision,
   stateLabel,
   takeItem,
@@ -155,6 +157,17 @@ function ReviewBody({
               void reload();
             }}
           />
+          {mayDecide && item.subject?.type === 'correction' && item.state === 'approved' && item.subject.can_carry_note ? (
+            <PublicNote
+              item={item}
+              subject={item.subject}
+              tenantKey={tenantKey}
+              onDone={(message) => {
+                setNotice(message);
+                void reload();
+              }}
+            />
+          ) : null}
           <History item={item} staffId={staffId} />
         </div>
       </div>
@@ -210,6 +223,17 @@ function Report({ subject, tenantKey }: { subject: IssueSubject; tenantKey: stri
           {subject.ward?.number === null || subject.ward === null ? null : ` · Ward ${subject.ward.number}`}
         </p>
       </div>
+
+      {/* First, because it is why this report is back (HW-E15-F02-T03). */}
+      {subject.appeal === null || subject.appeal === undefined ? null : (
+        <Alert>
+          <AlertTitle>The reporter appealed the refusal</AlertTitle>
+          <AlertDescription>
+            <p className="whitespace-pre-wrap break-words">{subject.appeal.message}</p>
+            <p className="text-muted-foreground">{new Date(subject.appeal.submitted_at).toLocaleString('en-GB')}</p>
+          </AlertDescription>
+        </Alert>
+      )}
 
       <p className="whitespace-pre-wrap">{subject.description}</p>
 
@@ -323,23 +347,14 @@ function Correction({ subject }: { subject: CorrectionSubject }) {
 
       <p className="whitespace-pre-wrap">{subject.message}</p>
 
-      <dl className="grid gap-x-6 gap-y-1 text-sm sm:grid-cols-2">
+      <dl className="grid gap-y-1 text-sm">
         <Field label="Sent" value={new Date(subject.submitted_at).toLocaleString('en-GB')} />
         <Field label="About the page" value={subject.page_url} />
         <Field
           label="Record"
           value={subject.subject === null ? 'None — the page names no record' : subject.subject.type}
         />
-        <Field
-          label="Reply possible"
-          value={
-            subject.from_account
-              ? 'Yes, through the account that sent it'
-              : subject.has_contact
-                ? 'Yes, a contact was left'
-                : 'No contact was left'
-          }
-        />
+        <Field label="Reply to sender" value={replyLabel(subject)} />
       </dl>
 
       {subject.suggested_source_url === null ? null : (
@@ -369,8 +384,9 @@ function Correction({ subject }: { subject: CorrectionSubject }) {
 function Field({ label, value }: { label: string; value: string }) {
   return (
     <div className="flex gap-2">
-      <dt className="text-muted-foreground">{label}</dt>
-      <dd>{value}</dd>
+      <dt className="shrink-0 text-muted-foreground">{label}</dt>
+      {/* A page's address is one long word. */}
+      <dd className="min-w-0 break-words">{value}</dd>
     </div>
   );
 }

@@ -4,6 +4,7 @@ import { notFound } from 'next/navigation';
 import { SeatList } from '@/components/civic/seat-list';
 import { ShareButton } from '@/components/civic/share-button';
 import { StateNotice } from '@/components/civic/state-notice';
+import { CorrectionNotes } from '@/components/civic/correction-notes';
 import { ProvenanceBadge } from '@/components/civic/provenance-badge';
 import { isLocale } from '@/i18n/config';
 import { getMessages, translator } from '@/i18n/messages';
@@ -148,6 +149,13 @@ export default async function PersonPage({ params }: { params: Promise<PageParam
           linkPeople={false}
         />
       </section>
+
+      <CorrectionNotes
+        notes={person.corrections}
+        locale={locale}
+        title={t('corrections.title')}
+        correctedOn={t('corrections.correctedOn')}
+      />
 
       <p>
         <Link className="underline" href={`/${locale}/palika/${place.slug_path}`}>

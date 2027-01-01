@@ -426,11 +426,24 @@ The `ModerationStateMachine` action enforces these transitions and rules:
 | message | text | ≤ 2,000 characters |
 | suggested_source_url | text NULL | |
 | reporter_user_id | uuid NULL | Central user if signed in; corrections remain possible without an account |
-| reporter_contact | text NULL | Encrypted; only for signed-out correction requests |
+| reporter_contact | text NULL | Encrypted; only for signed-out correction requests. Erased once the reply is sent |
+| reply_sent_at | timestamptz NULL | When the sender was told |
 | client_fingerprint | text | |
 | state | text | Same set as moderation states |
 | resolution_note | text NULL | |
 | created_at, updated_at | timestamptz | |
+
+### 8.4 `correction_notes` — FR-COR-03
+
+id, correction_id FK UNIQUE, subject_type (`admin_unit`, `person`), subject_id,
+summary_ne and summary_en (≤ 300 each, both required), written_by (staff),
+created_at, updated_at. Public while its correction is `approved`.
+
+### 8.5 `issue_appeals` — FR-ISS-15
+
+id, issue_id FK UNIQUE, moderation_item_id FK, message (≤ 1,000), refused_by
+(jsonb, the staff who took part in the refusal), created_at. Deleted when the
+report's link to its reporter is.
 
 ---
 

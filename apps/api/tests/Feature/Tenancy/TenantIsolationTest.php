@@ -126,6 +126,12 @@ const SELF_RESOLVING_TENANT_ROUTES = [
      */
     'api.v1.me.issues.show',
     /*
+     * An appeal against a refusal, through the same lookup. Proof in
+     * tests/Feature/Accounts/AppealTest.php, "answers 404 for somebody
+     * else's report".
+     */
+    'api.v1.me.issues.appeal',
+    /*
      * One photograph of a citizen's own report, by the same tracking code
      * (`HW-E12-F01-T03`). Tenant-scoped for the same reason and proved the
      * same way: it opens the municipality the code names, checks
@@ -176,6 +182,10 @@ const STAFF_TENANT_ROUTES = [
     'api.v1.staff.moderation.decisions.store',
     'api.v1.staff.moderation.items.index',
     'api.v1.staff.moderation.items.show',
+    // tests/Feature/Corrections/CorrectionOutcomeTest.php, "keeps a note
+    // inside its own municipality".
+    'api.v1.staff.moderation.note.destroy',
+    'api.v1.staff.moderation.note.update',
 ];
 
 /**

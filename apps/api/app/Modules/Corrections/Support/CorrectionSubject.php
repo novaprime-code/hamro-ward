@@ -8,6 +8,7 @@ use App\Modules\Geography\Enums\AdminLevel;
 use App\Modules\Geography\Models\TenantAdminUnit;
 use App\Modules\Issues\Models\Issue;
 use App\Modules\Issues\Support\IssuePublicId;
+use App\Modules\Offices\Models\Person;
 use App\Modules\Tenancy\Models\Tenant;
 
 /**
@@ -41,6 +42,8 @@ final class CorrectionSubject
 
     public const WARD = 'admin_unit';
 
+    public const PERSON = 'person';
+
     /**
      * @param  string  $municipalityPath  "{province}/{district}/{localLevel}"
      *                                    as the request's own route named it — the municipality ResolveTenant
@@ -63,6 +66,7 @@ final class CorrectionSubject
         return match ($kind) {
             'issue' => $this->issue($tenant, $segments[2] ?? null),
             'ward' => $this->ward($segments, $municipalityPath),
+            'person' => $this->person($segments, $municipalityPath),
             default => [null, null],
         };
     }
@@ -152,5 +156,28 @@ final class CorrectionSubject
             ->first();
 
         return $unit === null ? [null, null] : [self::WARD, $unit->id];
+    }
+
+    /**
+     * /{locale}/person/{province}/{district}/{local_level}/{slug}
+     *
+     * @param  list<string>  $segments
+     * @return array{0: string|null, 1: string|null}
+     */
+    private function person(array $segments, string $municipalityPath): array
+    {
+        if (count($segments) < 6) {
+            return [null, null];
+        }
+
+        [, , $province, $district, $localLevel, $slug] = $segments;
+
+        if ("{$province}/{$district}/{$localLevel}" !== $municipalityPath) {
+            return [null, null];
+        }
+
+        $person = Person::query()->publiclyVisible()->where('slug', $slug)->first();
+
+        return $person === null ? [null, null] : [self::PERSON, $person->id];
     }
 }

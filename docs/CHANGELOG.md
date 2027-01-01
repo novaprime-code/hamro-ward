@@ -2,13 +2,13 @@
 
 Project documentation and architecture changes. Newest first.
 
-## 2027-01-01 — Phase AR: the public nonce would not have been slower, it would have been broken
+## 2027-01-01 — Phase AS: the public nonce would not have been slower, it would have been broken
 
 `HW-E02-F07-T01` asked for one of two things: stamp the nonce at the edge, or
 write down the measured cost of doing without the edge cache. The measurement
 found a third answer, and it is the one worth keeping.
 
-**Decision numbers start at `D-126`.**
+**Decision numbers start at `D-131`.**
 
 ### Found
 
@@ -38,7 +38,7 @@ found a third answer, and it is the one worth keeping.
 
 ### Decisions
 
-* **`D-126` — the public site keeps `'unsafe-inline'`, and the reason is now
+* **`D-131` — the public site keeps `'unsafe-inline'`, and the reason is now
   the measured one.** A nonce is not available here at any price in
   performance: it needs stamping *after* the cache, which means an edge worker
   this project does not have (§20's edge is Cloudflare cache rules and a WAF,
@@ -56,6 +56,55 @@ found a third answer, and it is the one worth keeping.
   premise the accepted risk rests on. Both were mutation-tested: each fails
   when its thing is introduced, and a third test asserts the file sweep is
   reading real files, so the premise check cannot pass by finding nothing.
+## 2026-12-30 — Phase AR: answering the person who wrote in (`HW-E15-F02`)
+
+`FR-ISS-15` and `FR-COR-03`, and the reply `D-098` was waiting for. These
+finish `HW-E15`.
+
+**Decision numbers start at `D-126`.**
+
+### Added
+
+* **Appeals.** `POST /me/issues/{code}/appeal`, from the reporter's own page
+  for a refused report. A new tenant table, `issue_appeals`, and an *Appeal*
+  badge in the queue.
+* **The reply to a correction**, by email, in the language of the page it was
+  about or of the account that sent it.
+* **The public "corrected on" note** on ward and person pages.
+  `PUT` and `DELETE …/moderation/items/{id}/note`, and `correction_notes`.
+* A correction about a person page now resolves to that person's record.
+
+### Changed
+
+* The contact on the corrections form is an email address. It took anything
+  before, and nothing but email is ever sent. A phone number already stored is
+  left alone and not written to.
+* A correction on the staff screens is *accepted*, not *published*.
+* Erasing an account now unlinks the corrections it sent and deletes its
+  appeals. The corrections were missed when `HW-E15-F01` shipped.
+* The ward page has a heading a screen reader can find.
+
+### Decided
+
+* **`D-126` — an appeal reopens the report's own item.** No queue of its own:
+  the refusal, its reason and the argument against it are one history.
+* **`D-127` — somebody new has to take part.** Whoever refused the report
+  cannot settle its appeal alone, and two people who refused it together
+  cannot settle it between them. It uses the propose-and-confirm step `D-002`
+  already has. **The cost:** a municipality with one moderator cannot settle
+  an appeal against that moderator, which is what an appeal should mean.
+* **`D-128` — one appeal per report.** An appeal against the answer to an
+  appeal is a loop, and the problem can always be reported again.
+* **`D-129` — a correction's sender is told once, and the address is erased
+  with it.** A decision changed later is not announced. The mail quotes neither
+  the sender nor the moderator: anybody can type anybody's address into that
+  form, and repeating the message would post strangers whatever it said.
+* **`D-130` — the public note is written separately from the decision**, in
+  both languages, by a moderator with no declared affiliation. Accepting says
+  the reader was right; the record is changed after that, and a note written
+  with the decision would announce a change the page did not show yet.
+
+The Nepali strings, the email's included, are drafts (`B7`).
 
 ## 2026-12-30 — Phase AQ: what a reader can say about a report (`HW-E11-F03-T02`, `HW-E11-F04`)
 

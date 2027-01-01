@@ -4,10 +4,12 @@ declare(strict_types=1);
 
 namespace App\Modules\Accounts\Http\Resources;
 
+use App\Modules\Issues\Enums\ModerationState;
 use App\Modules\Issues\Http\Resources\PublicIssueResource;
 use App\Modules\Issues\Models\Issue;
 use App\Modules\Media\Http\Resources\PhotographResource;
 use App\Modules\Moderation\Enums\ModerationDecisionType;
+use App\Modules\Moderation\Models\IssueAppeal;
 use App\Modules\Moderation\Models\ModerationDecision;
 use App\Modules\Moderation\Models\ModerationItem;
 
@@ -35,6 +37,7 @@ final class MyIssueDetailResource
     public static function from(Issue $issue, array $ward, array $localLevel): array
     {
         $category = $issue->category;
+        $appeal = IssueAppeal::query()->where('issue_id', $issue->id)->first();
 
         return [
             'public_id' => $issue->public_id,
@@ -89,6 +92,16 @@ final class MyIssueDetailResource
             'timeline' => PublicIssueResource::timeline($issue),
 
             'refusal' => self::refusal($issue),
+
+            /*
+             * The appeal (FR-ISS-15). What became of it needs no field of its
+             * own: the report's state is the answer.
+             */
+            'can_appeal' => $appeal === null && $issue->moderation_state === ModerationState::Rejected,
+            'appeal' => $appeal === null ? null : [
+                'message' => $appeal->message,
+                'submitted_at' => $appeal->created_at->toIso8601String(),
+            ],
         ];
     }
 
@@ -106,7 +119,7 @@ final class MyIssueDetailResource
      * `reason` can be null even for a rejected report: the earliest rejections
      * were recorded before a reason code was required, and a screen that said
      * nothing at all would be worse than one that says it was refused and
-     * offers the appeal route (v0.4).
+     * offers the appeal.
      *
      * @return array<string, mixed>|null
      */

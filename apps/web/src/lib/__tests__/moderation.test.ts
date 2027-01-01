@@ -11,6 +11,7 @@ import {
   reasonLabel,
   REASON_CODES,
   refusalMessage,
+  replyLabel,
   stateLabel,
   waitingLabel,
 } from '@/lib/moderation';
@@ -199,5 +200,23 @@ describe('refusalMessage', () => {
     expect(refusalMessage(404, null)).toBe('That item is not in this municipality.');
     expect(refusalMessage(403, undefined)).toBe('Your role here does not allow that.');
     expect(refusalMessage(500, '<html>502 Bad Gateway</html>')).toBe('Something went wrong. Try again in a moment.');
+  });
+});
+
+describe('a correction', () => {
+  it('is accepted, not published', () => {
+    expect(stateLabel('approved', 'correction')).toBe('Accepted');
+    expect(decisionLabel('approve', 'correction')).toBe('Accept the correction');
+    expect(decisionLabel('needs_review', 'correction')).toBe(decisionLabel('needs_review'));
+    expect(stateLabel('approved', 'issue')).toBe('Published');
+  });
+
+  it('says whether its sender can be told, or was', () => {
+    const nobody = { reply_sent_at: null, from_account: false, has_contact: false };
+
+    expect(replyLabel(nobody)).toBe('No address was left');
+    expect(replyLabel({ ...nobody, has_contact: true })).toBe('Sent by email once you decide');
+    expect(replyLabel({ ...nobody, from_account: true })).toBe('Sent by email once you decide');
+    expect(replyLabel({ ...nobody, reply_sent_at: '2026-12-30T10:00:00Z' })).toMatch(/^Sent 30\/12\/2026/);
   });
 });

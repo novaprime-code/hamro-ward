@@ -58,6 +58,8 @@ export type QueueRow = {
   title: string | null;
   category: string | null;
   ward_number: number | null;
+  /** The reporter has appealed the refusal (FR-ISS-15). */
+  appealed?: boolean;
 };
 
 export type QueueSummary = { open: number; overdue: number; awaiting_confirmation: number };
@@ -108,6 +110,8 @@ export type IssueSubject = {
   lifecycle_status: string;
   /** How many clients said "I see this too". Staff weigh it; it moves nothing itself. */
   confirmations_count: number;
+  /** The reporter's own case for looking again (FR-ISS-15). */
+  appeal?: { message: string; submitted_at: string } | null;
   submitted_at: string;
   published_at: string | null;
 };
@@ -136,6 +140,11 @@ export type CorrectionSubject = {
   from_account: boolean;
   moderation_state: ModerationState;
   resolution_note: string | null;
+  /** When its sender was told, if they could be. */
+  reply_sent_at: string | null;
+  /** About a ward or a person: a page the public note can go on. */
+  can_carry_note: boolean;
+  public_note: { summary_ne: string; summary_en: string; written_at: string } | null;
   submitted_at: string;
 };
 
@@ -226,8 +235,31 @@ const FLAG_DECISION_LABELS: Partial<Record<DecisionType, string>> = {
   archive: 'Close without ruling',
 };
 
+/** A correction is accepted, not published: nothing it says is ever shown. */
+const CORRECTION_STATE_LABELS: Partial<Record<ModerationState, string>> = {
+  approved: 'Accepted',
+  rejected: 'Not accepted',
+  archived: 'Closed',
+};
+
+const CORRECTION_DECISION_LABELS: Partial<Record<DecisionType, string>> = {
+  approve: 'Accept the correction',
+  reject: 'Do not accept',
+  archive: 'Close without a change',
+};
+
+const STATES_BY_SUBJECT: Record<string, Partial<Record<ModerationState, string>>> = {
+  content_flag: FLAG_STATE_LABELS,
+  correction: CORRECTION_STATE_LABELS,
+};
+
+const DECISIONS_BY_SUBJECT: Record<string, Partial<Record<DecisionType, string>>> = {
+  content_flag: FLAG_DECISION_LABELS,
+  correction: CORRECTION_DECISION_LABELS,
+};
+
 export function stateLabel(state: ModerationState, subjectType?: string): string {
-  return (subjectType === 'content_flag' ? FLAG_STATE_LABELS[state] : undefined) ?? STATE_LABELS[state] ?? state;
+  return STATES_BY_SUBJECT[subjectType ?? '']?.[state] ?? STATE_LABELS[state] ?? state;
 }
 
 const FLAG_REASON_LABELS: Record<FlagReason, string> = {
@@ -262,7 +294,7 @@ const DECISION_LABELS: Record<DecisionType, string> = {
 
 export function decisionLabel(decision: DecisionType, subjectType?: string): string {
   return (
-    (subjectType === 'content_flag' ? FLAG_DECISION_LABELS[decision] : undefined) ??
+    DECISIONS_BY_SUBJECT[subjectType ?? '']?.[decision] ??
     DECISION_LABELS[decision] ??
     decision
   );
@@ -371,7 +403,7 @@ export function blockedReason(authority: Authority): string | null {
       ? 'You have proposed a decision. Somebody of a different affiliation or none has to confirm it.'
       : authority.may_confirm
         ? null
-        : 'A colleague has proposed a decision. Confirming it needs somebody of a different affiliation or none.';
+        : 'A colleague has proposed a decision. Confirming it needs somebody of a different affiliation or none — and, on an appeal, somebody new to it if they took part in the refusal.';
   }
 
   if (authority.needs_confirmation) {
@@ -473,6 +505,36 @@ export function answerAlert(
     state: payload.state,
     ...(payload.note ? { note: payload.note } : {}),
   });
+}
+
+/** The longest a public note may be, in each language; the API's CHECK says the same. */
+export const MAX_PUBLIC_NOTE = 300;
+
+export function writePublicNote(
+  tenantKey: string,
+  itemId: string,
+  note: { summary_ne: string; summary_en: string },
+): Promise<FortifyResponse> {
+  return fortifyRequest('PUT', `${base(tenantKey)}/moderation/items/${itemId}/note`, note);
+}
+
+export function removePublicNote(tenantKey: string, itemId: string): Promise<FortifyResponse> {
+  return fortifyRequest('DELETE', `${base(tenantKey)}/moderation/items/${itemId}/note`);
+}
+
+/** Whether a sender can be told, or was: the address itself is never shown. */
+export function replyLabel(
+  subject: Pick<CorrectionSubject, 'reply_sent_at' | 'from_account' | 'has_contact'>,
+): string {
+  if (subject.reply_sent_at !== null) {
+    return `Sent ${new Date(subject.reply_sent_at).toLocaleString('en-GB')}`;
+  }
+
+  if (subject.from_account || subject.has_contact) {
+    return 'Sent by email once you decide';
+  }
+
+  return 'No address was left';
 }
 
 export function takeItem(tenantKey: string, itemId: string): Promise<FortifyResponse> {

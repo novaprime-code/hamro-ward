@@ -11,6 +11,7 @@ use App\Modules\Issues\Models\ContentFlag;
 use App\Modules\Issues\Models\Issue;
 use App\Modules\Moderation\Enums\ModerationQueue as Queue;
 use App\Modules\Moderation\Enums\ModerationSubject;
+use App\Modules\Moderation\Models\IssueAppeal;
 use App\Modules\Moderation\Models\ModerationItem;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Collection;
@@ -77,7 +78,7 @@ final class ModerationQueue
      * may one day share an id space and the row knows its own id.
      *
      * @param  Collection<int, ModerationItem>  $items
-     * @return array<string, array{title: string, category: string|null, ward_number: int|null}>
+     * @return array<string, array{title: string, category: string|null, ward_number: int|null, appealed: bool}>
      */
     public function previews(Collection $items): array
     {
@@ -136,6 +137,11 @@ final class ModerationQueue
             ? []
             : TenantAdminUnit::query()->whereIn('id', $wardIds)->get()->keyBy('id')->all();
 
+        $appealed = IssueAppeal::query()
+            ->whereIn('moderation_item_id', $items->pluck('id'))
+            ->pluck('moderation_item_id')
+            ->all();
+
         $previews = [];
 
         foreach ($items as $item) {
@@ -160,6 +166,7 @@ final class ModerationQueue
                     ?? $issue->category_key
                     ?? $correction?->page_url,
                 'ward_number' => $ward?->getAttribute('ward_number'),
+                'appealed' => in_array($item->id, $appealed, true),
             ];
         }
 
