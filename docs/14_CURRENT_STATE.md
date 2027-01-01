@@ -389,6 +389,17 @@ Calibrating it also turned up two breaks the Next 16 bump had left on `main`,
 where the web job had been failing since that merge: `next lint` was removed in
 Next 16, and `revalidateTag` gained a required second argument.
 
+**The public nonce CSP is closed, not deferred** (Phase AR) — `HW-E02-F07-T01`
+measured what a per-request nonce does on the public host and found it breaks
+the site rather than slowing it: Next stamps the nonce from the request policy
+but keeps serving the cached HTML, so every reader after the first gets script
+tags on a stale nonce and no JavaScript runs at all (`D-126`). Stamping it
+after the cache needs an edge worker this project has not got.
+`'unsafe-inline'` stays, now on the measured reason rather than `D-091`'s
+stated one, which was wrong in both halves — no public page is prerendered at
+build time either. Two tests now fail if a nonce reaches the public policy, or
+if `dangerouslySetInnerHTML` appears anywhere in the tree.
+
 **The report page paints before its JavaScript runs** (Phase AP) — the viewer
 check for `/[locale]/report` runs on the server, which forwards the visitor's
 cookies to `/api/v1/me` and renders the sign-in or verify gatehouse itself
@@ -738,7 +749,9 @@ reporter's own confirmation is quietly not counted ·
 `D-126` an appeal reopens the report's own item · `D-127` somebody new has to
 take part in answering it · `D-128` one appeal per report · `D-129` a
 correction's sender is told once and the address erased · `D-130` the public
-note is written after the decision, by somebody unaffiliated.
+note is written after the decision, by somebody unaffiliated ·
+`D-131` the public site keeps `'unsafe-inline'`, because a nonce behind the
+cache serves a stale one and blocks every script.
 
 Full text and reasoning in `DECISIONS.md` up to `D-016`; from `D-017` on, under
 "Decided" in `CHANGELOG.md`.

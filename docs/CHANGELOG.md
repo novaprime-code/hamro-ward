@@ -2,6 +2,60 @@
 
 Project documentation and architecture changes. Newest first.
 
+## 2027-01-01 — Phase AS: the public nonce would not have been slower, it would have been broken
+
+`HW-E02-F07-T01` asked for one of two things: stamp the nonce at the edge, or
+write down the measured cost of doing without the edge cache. The measurement
+found a third answer, and it is the one worth keeping.
+
+**Decision numbers start at `D-131`.**
+
+### Found
+
+* **A nonce on the public policy breaks the site for every reader but the
+  first.** Next.js stamps the nonce from the policy on the *request*, which
+  middleware sets per request, but it does **not** take the page out of the ISR
+  cache for it. With a nonce on the public policy, a cached `/ne/sources`
+  answered `x-nextjs-cache: HIT` with all 22 of its script tags still carrying
+  the **first** render's nonce, under a response header naming a fresh one.
+  Chromium refused ten scripts and the page never hydrated. It fails in the
+  cruellest order: correct on the machine of whoever adds it, dead for
+  everyone after.
+* **No public page is prerendered at build time, and the old reason said
+  otherwise.** `D-091` justified `'unsafe-inline'` as a trade against
+  "nineteen public pages prerendered so Cloudflare can cache them". The build
+  produces 2 prerendered HTML files, both error pages;
+  `app/[locale]/layout.tsx` returns an empty `generateStaticParams` on
+  purpose, because pages that fetch the API cannot be prerendered in an image
+  build. The pages are rendered on first request and cached from then on. The
+  conclusion `D-091` reached was right and both halves of its reason were
+  wrong.
+* **What the lab can and cannot price.** At the origin an ISR hit measures
+  6-16 ms against 27-32 ms to render. That gap is not the cost of giving up
+  the cache — the real cost is a round trip to the VPS in place of a nearby
+  edge hit, which is geography, and no container in this session can measure
+  it. Said plainly rather than dressed up as a number.
+
+### Decisions
+
+* **`D-131` — the public site keeps `'unsafe-inline'`, and the reason is now
+  the measured one.** A nonce is not available here at any price in
+  performance: it needs stamping *after* the cache, which means an edge worker
+  this project does not have (§20's edge is Cloudflare cache rules and a WAF,
+  not a Worker), or public pages that are never cached at all. `D-091`'s
+  conclusion stands on new evidence; `06` §19.3 and the function's own comment
+  are rewritten, because a correct conclusion resting on a wrong mechanism is
+  what sends the next person to re-try the nonce.
+
+### Built
+
+* **Two tests, because this decision cannot defend itself.**
+  `host-routing.test.ts` now fails if a nonce or `'strict-dynamic'` reaches the
+  public policy — which would look fine to whoever added it — and fails if
+  `dangerouslySetInnerHTML` appears anywhere under `apps/web/src`, which is the
+  premise the accepted risk rests on. Both were mutation-tested: each fails
+  when its thing is introduced, and a third test asserts the file sweep is
+  reading real files, so the premise check cannot pass by finding nothing.
 ## 2026-12-30 — Phase AR: answering the person who wrote in (`HW-E15-F02`)
 
 `FR-ISS-15` and `FR-COR-03`, and the reply `D-098` was waiting for. These

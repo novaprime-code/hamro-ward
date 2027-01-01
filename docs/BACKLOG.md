@@ -971,7 +971,7 @@ Task hours use due dates; feature hours (v0.3+) are spread evenly over their pla
 
 - **`HW-E02-F06` Staging environment** — 4 h · weeks: W12
 - **`HW-E02-F07` Nonce CSP on the public host** — 2 h · weeks: W13
-  - [ ] `HW-E02-F07-T01` Serve the public site a nonce CSP without losing the edge cache — 2 h · nova
+  - [x] `HW-E02-F07-T01` Serve the public site a nonce CSP without losing the edge cache — 2 h · nova
     - AC: The v0.2 security review (`15` §3, severity low) shipped the public
       policy `06` §19.3 describes with one difference: `script-src` takes
       `'unsafe-inline'` rather than a per-request nonce, because asking
@@ -980,6 +980,16 @@ Task hours use due dates; feature hours (v0.3+) are spread evenly over their pla
     - AC: Either the nonce is stamped at the edge, or the measured cost of
       dynamic rendering is written down and accepted
     - AC: `06` §19.3 says what is actually served either way
+    - Done 1 Jan 2027 (Phase AS, `D-131`) on the second AC, and the
+      measurement changed the answer rather than pricing it. A nonce is not
+      available here at any price: Next stamps it from the request policy but
+      keeps serving the cached HTML, so every reader after the first gets a
+      stale nonce and a dead page — measured, 22 script tags on the old nonce,
+      ten refused, no hydration. The edge has no worker to stamp it after the
+      cache. `D-091`'s conclusion was right and both halves of its stated
+      reason were wrong (no page is prerendered at build time either), so
+      `06` §19.3 and the function's comment are rewritten and two tests now
+      guard the decision
 
 #### `HW-E11` Issue Reporting
 

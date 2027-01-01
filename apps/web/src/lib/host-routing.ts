@@ -105,17 +105,34 @@ export function staffSecurityHeaders(nonce: string, development = false): Record
  * `staffSecurityHeaders` above was reached only on the admin host, so the
  * site every citizen actually uses was the one without a policy.
  *
- * **Why this is not the nonce policy §19.3 writes down.** A per-request
- * nonce has to be generated per request, and asking Next.js for one turns
- * every page that uses it into a dynamically rendered page. Almost the whole
- * public site is prerendered today — the landing page, every municipality,
- * every ward, every report — and it is prerendered on purpose: those pages
- * are what Cloudflare caches at the edge, and the edge cache is what makes
- * the site usable on a phone on a slow connection outside Kathmandu. Trading
- * that for a nonce would cost every reader in the country something real to
- * buy a defence against an injection path this site does not have: React
- * escapes everything, there is no `dangerouslySetInnerHTML` anywhere in the
- * tree, and no screen renders HTML a citizen supplied.
+ * **Why this is not the nonce policy §19.3 writes down** (`D-131`, measured
+ * under `HW-E02-F07-T01`; `D-091` gave a different reason and that reason was
+ * wrong). The mechanism is worse than a trade. Next.js stamps the nonce from
+ * the policy on the REQUEST, which middleware sets per request — but it does
+ * NOT take the page out of the cache for it. Serve a public nonce here and
+ * the first reader gets a fresh render whose scripts carry nonce A; every
+ * reader after that is served the SAME cached HTML, still carrying nonce A,
+ * under a response header naming a new nonce B. The browser blocks every
+ * script on the page.
+ *
+ * That was measured, not reasoned about: with a nonce on this policy, a
+ * cached `/ne/sources` answered `x-nextjs-cache: HIT` with all 22 of its
+ * script tags carrying the stale nonce, and Chromium refused ten scripts and
+ * never hydrated the page. It fails in the cruellest order, too — correct on
+ * the developer's first load, dead for everyone who comes after.
+ *
+ * So a nonce here is not "secure but slower"; implemented the way Next.js
+ * offers it, it is a broken public site. It needs the nonce stamped AFTER the
+ * cache, which means an edge worker this project does not have, or pages that
+ * are never cached at all — and the cache is what makes the site usable on a
+ * phone on a slow connection outside Kathmandu.
+ *
+ * What that buys is a defence against an injection path this site does not
+ * have: React escapes everything, there is no `dangerouslySetInnerHTML`
+ * anywhere in the tree, and no screen renders HTML a citizen supplied. The
+ * first and the last are conventions; the middle one is now a test
+ * (`host-routing.test.ts`), because the risk accepted here is only as bounded
+ * as that sentence stays true.
  *
  * So script-src takes 'unsafe-inline' — Next.js streams its hydration data
  * in inline scripts, which without a nonce need it — and every other
@@ -125,8 +142,10 @@ export function staffSecurityHeaders(nonce: string, development = false): Record
  * connect-src stops a script talking to anywhere but this origin, and
  * frame-ancestors repeats X-Frame-Options for browsers that prefer it.
  *
- * Revisit when the public site is no longer mostly prerendered, or when
- * Cloudflare can stamp the nonce at the edge.
+ * Revisit when the public site is no longer cached at the edge, or when there
+ * is a worker there to stamp the nonce after the cache. Not before: a nonce
+ * added to this function without one of those two things breaks the site for
+ * every reader but the first, which is why a test now guards it.
  *
  * @param mediaOrigin The published photographs' bucket, if the deployment
  *   has one (MEDIA_PUBLIC_ORIGIN). Photographs are plain `<img>` tags

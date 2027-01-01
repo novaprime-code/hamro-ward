@@ -1,3 +1,6 @@
+import { readdirSync, readFileSync, statSync } from 'node:fs';
+import { join } from 'node:path';
+
 import { describe, expect, it } from 'vitest';
 
 import { isAdminHost, publicSecurityHeaders, routeFor, staffSecurityHeaders } from '@/lib/host-routing';
@@ -117,5 +120,72 @@ describe('publicSecurityHeaders', () => {
 
     expect(headers['X-Robots-Tag']).toBeUndefined();
     expect(headers['Cache-Control']).toBeUndefined();
+  });
+
+  /*
+   * `HW-E02-F07-T01` measured what a nonce does here, and it is not the trade
+   * `D-091` assumed. Next.js stamps the nonce from the request policy but does
+   * not take the page out of the ISR cache for it, so the first reader gets
+   * HTML whose scripts carry nonce A and every reader after is served that
+   * same cached HTML under a header naming nonce B. Measured: a cached
+   * `/ne/sources` answered `x-nextjs-cache: HIT` with all 22 script tags on
+   * the stale nonce, Chromium refused ten scripts, and the page never
+   * hydrated (`D-131`).
+   *
+   * So this is not a style rule. Until the nonce can be stamped after the
+   * cache — an edge worker this project does not have — adding one to the
+   * public policy ships a public site with no working JavaScript for everyone
+   * but the first visitor, and it looks fine on the machine of whoever added
+   * it.
+   */
+  it('carries no nonce, which would go stale in the cache and block every script', () => {
+    const policy = publicSecurityHeaders()['Content-Security-Policy'];
+
+    expect(policy).not.toContain('nonce-');
+    // 'strict-dynamic' ignores 'unsafe-inline', so it breaks the same way.
+    expect(policy).not.toContain('strict-dynamic');
+    expect(policy).toContain("script-src 'self' 'unsafe-inline' https://challenges.cloudflare.com");
+  });
+});
+
+/*
+ * The reason `'unsafe-inline'` above is an acceptable risk, kept true.
+ *
+ * The v0.2 review accepted it because no public screen renders HTML a citizen
+ * supplied: React escapes everything and nothing in the tree uses
+ * `dangerouslySetInnerHTML`. That is a statement about today's code, and the
+ * policy cannot notice the day it stops being true — so this does.
+ */
+describe('the premise under the public policy', () => {
+  function sourceFiles(dir: string): string[] {
+    return readdirSync(dir).flatMap((entry) => {
+      const path = join(dir, entry);
+
+      if (statSync(path).isDirectory()) {
+        return entry === '__tests__' ? [] : sourceFiles(path);
+      }
+
+      return /\.tsx?$/.test(path) && !/\.test\.tsx?$/.test(path) ? [path] : [];
+    });
+  }
+
+  it('renders no HTML it was handed, anywhere a citizen can reach', () => {
+    /*
+     * The prop as it is written in code — `dangerouslySetInnerHTML={` or, in
+     * an object, `dangerouslySetInnerHTML:`. Matching the bare word would
+     * count the paragraph in `host-routing.ts` that explains why there is
+     * none, and a check that fails on its own explanation teaches people to
+     * delete it.
+     */
+    const used = /dangerouslySetInnerHTML\s*[={:]/;
+    const offenders = sourceFiles('src').filter((path) => used.test(readFileSync(path, 'utf8')));
+
+    // If this fails, the choice is a nonce stamped at the edge or a very good
+    // reason, not a deleted assertion: see `06` §19.3 and `D-131`.
+    expect(offenders).toEqual([]);
+  });
+
+  it('is looking at real files, so the check above cannot pass by finding nothing', () => {
+    expect(sourceFiles('src').length).toBeGreaterThan(50);
   });
 });
