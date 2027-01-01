@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Modules\Corrections\Models;
 
+use App\Modules\Corrections\Support\CorrectionSubject;
 use App\Modules\Issues\Enums\ModerationState;
 use App\Modules\Tenancy\Models\Concerns\UsesTenantConnection;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
@@ -35,6 +36,7 @@ use Illuminate\Support\Carbon;
  * @property string $client_fingerprint
  * @property ModerationState $state
  * @property string|null $resolution_note
+ * @property Carbon|null $reply_sent_at
  * @property Carbon $created_at
  * @property Carbon $updated_at
  */
@@ -55,6 +57,16 @@ class Correction extends Model
         return [
             'state' => ModerationState::class,
             'reporter_contact' => 'encrypted',
+            'reply_sent_at' => 'datetime',
         ];
+    }
+
+    /**
+     * Whether there is a page a public note could go on (FR-COR-03). Not a
+     * report's page: those are a citizen's own words, which staff never edit.
+     */
+    public function canCarryANote(): bool
+    {
+        return in_array($this->subject_type, [CorrectionSubject::WARD, CorrectionSubject::PERSON], true);
     }
 }

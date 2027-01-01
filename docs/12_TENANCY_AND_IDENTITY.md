@@ -381,7 +381,7 @@ Next.js server (internal)        → http://api/api/v1/* (public reads, no cooki
 | `user_issue_index` | user_id, tenant_id, issue_id, public_id, ward_id, title (the citizen's own text), moderation_state, lifecycle_status, submitted_at, updated_at. PRIMARY KEY (tenant_id, issue_id); index (user_id, updated_at DESC) |
 
 * `GET /api/v1/me/issues` lists from the index.
-* The detail view (`GET /api/v1/me/issues/{publicId}`) opens the tenant and checks `reporter_user_id = auth user`. It includes the rejection reason code in plain language and the appeal action (v0.4).
+* The detail view (`GET /api/v1/me/issues/{publicId}`) opens the tenant and checks `reporter_user_id = auth user`. It includes the rejection reason code in plain language and the appeal action (v0.4, **built**: one per report, `D-128`).
 
 ---
 
@@ -394,6 +394,8 @@ This section updates `03` NFR-PRV and needs legal review under G5 (Individual Pr
 | Email, password hash, display name, locale | Account | Until deletion |
 | Saved wards + relationship | Faster reporting; moderation context | Until the user removes them or deletes the account |
 | `reporter_user_id` and relationship on issues | Abuse prevention, status emails, "My reports" | Pending or rejected: deleted with the issue (rejected content after 90 days). Approved: the link is **removed** 90 days after resolution or on account deletion; the issue stays as an anonymous community report |
+| An appeal's words | Deciding the appeal | Deleted when the report's link to its reporter is removed, or on account deletion |
+| Email left on a correction | Telling its sender the outcome, once | Erased when that email is sent |
 | Login IP (truncated) | Security | 30 days |
 
 **Account deletion** (`DELETE /api/v1/me`, with re-authentication):

@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Modules\Moderation\Support;
 
 use App\Modules\Moderation\Enums\ModerationDecisionType;
+use App\Modules\Moderation\Models\IssueAppeal;
 use App\Modules\Moderation\Models\ModerationDecision;
 use App\Modules\Moderation\Models\ModerationItem;
 use App\Modules\Staff\Models\StaffUser;
@@ -40,6 +41,11 @@ final class ModerationAuthority
         return $this->affiliation->hasDeclared($staff);
     }
 
+    public function isAffiliated(StaffUser $staff): bool
+    {
+        return $this->affiliation->isAffiliated($staff);
+    }
+
     /** FR-MOD-03, through the item's ward and that ward's current seats. */
     public function isRecusedFrom(ModerationItem $item, StaffUser $staff): bool
     {
@@ -49,9 +55,10 @@ final class ModerationAuthority
     /**
      * Why this person may not settle this item alone, or null if they may.
      *
-     * Two different reasons, and the wording matters to whoever reads the
-     * refusal: the item was marked as needing two pairs of eyes, or the
-     * person deciding has declared an affiliation.
+     * Three different reasons, and the wording matters to whoever reads the
+     * refusal: the item was marked as needing two pairs of eyes, the person
+     * deciding has declared an affiliation, or the item is an appeal against
+     * something they decided themselves (`D-127`).
      */
     public function mustBeConfirmed(ModerationItem $item, StaffUser $staff): ?string
     {
@@ -61,6 +68,10 @@ final class ModerationAuthority
 
         if ($this->affiliation->isAffiliated($staff)) {
             return 'you have declared a political affiliation';
+        }
+
+        if (in_array($staff->id, $this->whoRefused($item->id), true)) {
+            return 'you took part in the refusal that is being appealed';
         }
 
         return null;
@@ -73,12 +84,32 @@ final class ModerationAuthority
      * A proposal whose proposer no longer exists cannot be confirmed:
      * "different affiliation from whom?" has no answer, and defaulting to yes
      * would make deleting an account a way to launder a proposal.
+     *
+     * On an appeal, two people who both took part in the refusal cannot
+     * answer it between them (`D-127`): at least one of the two has to be new.
      */
     public function mayConfirm(StaffUser $staff, ModerationDecision $proposal): bool
     {
         $proposer = StaffUser::query()->find($proposal->actor_staff_id);
 
-        return $proposer !== null && $this->affiliation->mayConfirm($staff, $proposer);
+        if ($proposer === null || ! $this->affiliation->mayConfirm($staff, $proposer)) {
+            return false;
+        }
+
+        $refusedBy = $this->whoRefused($proposal->moderation_item_id);
+
+        return ! (in_array($staff->id, $refusedBy, true) && in_array($proposer->id, $refusedBy, true));
+    }
+
+    /**
+     * Who took part in the refusal this item is an appeal against. Empty when
+     * nobody has appealed, which is nearly always.
+     *
+     * @return list<string>
+     */
+    private function whoRefused(string $itemId): array
+    {
+        return IssueAppeal::query()->where('moderation_item_id', $itemId)->first()->refused_by ?? [];
     }
 
     /**

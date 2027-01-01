@@ -202,7 +202,7 @@ Hamro Ward has no integration with Election Commission Nepal (ECN) systems. Offi
 | FR-ISS-12 | Issues shall be shown on a ward map with clustering | M | v0.3 |
 | FR-ISS-13 | A citizen shall be able to flag public content with a reason | M | v0.3 |
 | FR-ISS-14 | Citizens should be able to confirm an issue ("I see this too"), with abuse limits | S | v0.4 |
-| FR-ISS-15 | A submitter should be able to appeal a rejection using their tracking code | S | v0.4 |
+| FR-ISS-15 | A submitter should be able to appeal a rejection using their tracking code (**built**, `HW-E15-F02-T03`) | S | v0.4 |
 
 ### 3.5 Media (MED)
 
@@ -233,7 +233,7 @@ Hamro Ward has no integration with Election Commission Nepal (ECN) systems. Offi
 |---|---|---|---|
 | FR-COR-01 | Every public page shall offer a "Report an error" action (an email link in v0.1–v0.2; a form from v0.3 — **built**, `HW-E15-F01-T02`) | M | v0.1 |
 | FR-COR-02 | Correction requests shall enter the moderation queue linked to the page and record (**built**, `HW-E15-F01`) | M | v0.3 |
-| FR-COR-03 | Corrected records should show a public "corrected on" note with a summary | S | v0.4 |
+| FR-COR-03 | Corrected records should show a public "corrected on" note with a summary (**built**, `HW-E15-F02-T04`) | S | v0.4 |
 
 ### 3.8 Staff access (STF)
 

@@ -131,6 +131,10 @@ const TENANT_MEMBERSHIP_ROUTES = [
     'api.v1.staff.moderation.decisions.store',
     'api.v1.staff.moderation.items.index',
     'api.v1.staff.moderation.items.show',
+    // The public "corrected on" line: moderators only, and not an affiliated
+    // one (HW-E15-F02-T04; tests/Feature/Corrections/CorrectionOutcomeTest.php).
+    'api.v1.staff.moderation.note.destroy',
+    'api.v1.staff.moderation.note.update',
 ];
 
 /**

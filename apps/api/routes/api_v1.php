@@ -8,6 +8,7 @@ use App\Modules\Accounts\Http\Controllers\MeController;
 use App\Modules\Accounts\Http\Controllers\MyIssuesController;
 use App\Modules\Accounts\Http\Controllers\UserWardsController;
 use App\Modules\Audit\Http\Controllers\TenantAuditController;
+use App\Modules\Corrections\Http\Controllers\CorrectionNoteController;
 use App\Modules\Corrections\Http\Controllers\CorrectionSubmissionController;
 use App\Modules\Geography\Http\Controllers\LocalLevelController;
 use App\Modules\Geography\Http\Controllers\SearchController;
@@ -230,6 +231,12 @@ Route::middleware(['auth:sanctum', 'auth.host'])->group(function (): void {
         ->where('public_id', '[0-9A-Za-z-]{14,20}')
         ->name('api.v1.me.issues.show');
 
+    // Saying a refusal was a mistake (HW-E15-F02-T03). Once per report, so
+    // the report limits are its limit.
+    Route::post('/me/issues/{public_id}/appeal', [MyIssuesController::class, 'appeal'])
+        ->where('public_id', '[0-9A-Za-z-]{14,20}')
+        ->name('api.v1.me.issues.appeal');
+
     /*
      * The reporter's own photographs, before anyone else may see them
      * (HW-E12-F01-T03). Under the report's own address, because that is what
@@ -407,6 +414,16 @@ Route::middleware(['auth:sanctum', 'auth.host'])->prefix('staff')->group(functio
             Route::post('/moderation/items/{item}/decisions', [ModerationDecisionController::class, 'store'])
                 ->whereUuid('item')
                 ->name('api.v1.staff.moderation.decisions.store');
+
+            // The public "corrected on" line for an accepted correction
+            // (FR-COR-03). One per correction, so PUT writes or replaces it.
+            Route::put('/moderation/items/{item}/note', [CorrectionNoteController::class, 'update'])
+                ->whereUuid('item')
+                ->name('api.v1.staff.moderation.note.update');
+
+            Route::delete('/moderation/items/{item}/note', [CorrectionNoteController::class, 'destroy'])
+                ->whereUuid('item')
+                ->name('api.v1.staff.moderation.note.destroy');
 
             /*
              * Taking an item and putting it back are two verbs on one noun,

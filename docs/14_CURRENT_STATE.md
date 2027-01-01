@@ -366,7 +366,14 @@ corrections into a queue whose `SubjectState` threw on them, so every
 decision answered 500 until Phase AG. The review screen shows the message,
 the page and the record the server resolved from it, and says whether a reply
 would be possible without showing the address that would make it (`D-098`).
-Replying is not built (`HW-E15-F02-T02`).
+
+**Answering whoever wrote in** (Phase AR) — a refused report can be appealed
+once from the reporter's own page, which reopens its item; whoever refused it
+cannot settle that alone (`D-126`–`D-128`). A settled correction is answered by
+email once, from a queued job behind the outbox, and the address is then erased
+(`D-129`): **so replies need the mail provider §6 still lists as undecided.** An
+accepted correction about a ward or a person can carry a public "corrected on"
+note (`D-130`).
 
 **The page-weight gate** (Phase AJ) — `pnpm --filter web test:weight` loads
 five pages in headless Chromium and counts the encoded bytes the browser
@@ -727,7 +734,11 @@ cacheable to do it ·
 `D-121` a flag hides nothing by itself · `D-122` many flags on one report are
 one item · `D-123` an upheld flag sends the report back to review, not to
 rejected · `D-124` confirmations never move the timeline · `D-125` the
-reporter's own confirmation is quietly not counted.
+reporter's own confirmation is quietly not counted ·
+`D-126` an appeal reopens the report's own item · `D-127` somebody new has to
+take part in answering it · `D-128` one appeal per report · `D-129` a
+correction's sender is told once and the address erased · `D-130` the public
+note is written after the decision, by somebody unaffiliated.
 
 Full text and reasoning in `DECISIONS.md` up to `D-016`; from `D-017` on, under
 "Decided" in `CHANGELOG.md`.

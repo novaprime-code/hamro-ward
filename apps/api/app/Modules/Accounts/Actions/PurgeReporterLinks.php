@@ -7,6 +7,7 @@ namespace App\Modules\Accounts\Actions;
 use App\Modules\Audit\Actions\RecordAuditEvent;
 use App\Modules\Audit\Enums\ActorType;
 use App\Modules\Issues\Models\Issue;
+use App\Modules\Moderation\Models\IssueAppeal;
 use Illuminate\Support\Facades\DB;
 
 /**
@@ -62,6 +63,9 @@ final class PurgeReporterLinks
                                 'reporter_user_id' => null,
                                 'reporter_link_purge_after' => null,
                             ])->save();
+
+                            // Words written as the reporter go with the link.
+                            IssueAppeal::query()->where('issue_id', $issue->id)->delete();
 
                             $purged++;
                         }

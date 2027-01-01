@@ -262,7 +262,7 @@ export function CorrectionForm({
           help={copy['corrections.contactHelp']}
           error={errors.reporter_contact}
         >
-          <Input id="reporter_contact" name="reporter_contact" type="text" autoComplete="email" />
+          <Input id="reporter_contact" name="reporter_contact" type="email" autoComplete="email" />
         </FormField>
 
         {turnstileSiteKey === null ? null : (

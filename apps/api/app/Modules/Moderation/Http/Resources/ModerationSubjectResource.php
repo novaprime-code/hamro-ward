@@ -5,11 +5,13 @@ declare(strict_types=1);
 namespace App\Modules\Moderation\Http\Resources;
 
 use App\Modules\Corrections\Models\Correction;
+use App\Modules\Corrections\Models\CorrectionNote;
 use App\Modules\Geography\Models\TenantAdminUnit;
 use App\Modules\Issues\Models\ContentFlag;
 use App\Modules\Issues\Models\Issue;
 use App\Modules\Media\Http\Resources\PhotographResource;
 use App\Modules\Moderation\Enums\ModerationSubject as Subject;
+use App\Modules\Moderation\Models\IssueAppeal;
 use App\Modules\Moderation\Models\ModerationItem;
 
 /**
@@ -84,6 +86,7 @@ final class ModerationSubjectResource
         }
 
         $ward = $item->ward_id === null ? null : TenantAdminUnit::query()->find($item->ward_id);
+        $note = CorrectionNote::query()->where('correction_id', $correction->id)->first();
 
         return [
             'type' => 'correction',
@@ -109,6 +112,18 @@ final class ModerationSubjectResource
             'from_account' => $correction->reporter_user_id !== null,
             'moderation_state' => $correction->state->value,
             'resolution_note' => $correction->resolution_note,
+
+            // When the sender was told, if they could be (HW-E15-F02-T02).
+            'reply_sent_at' => $correction->reply_sent_at?->toIso8601String(),
+
+            // The public "corrected on" line (FR-COR-03), and whether there
+            // is a page it could go on at all.
+            'can_carry_note' => $correction->canCarryANote(),
+            'public_note' => $note === null ? null : [
+                'summary_ne' => $note->summary_ne,
+                'summary_en' => $note->summary_en,
+                'written_at' => $note->created_at->toIso8601String(),
+            ],
             'submitted_at' => $correction->created_at->toIso8601String(),
         ];
     }
@@ -163,6 +178,7 @@ final class ModerationSubjectResource
         }
 
         $ward = TenantAdminUnit::query()->find($issue->ward_id);
+        $appeal = IssueAppeal::query()->where('issue_id', $issue->id)->first();
 
         return [
             'type' => 'issue',
@@ -207,6 +223,13 @@ final class ModerationSubjectResource
             // How many neighbours said "I see this too": what somebody
             // moving the report to `community_confirmed` is going on.
             'confirmations_count' => $issue->confirmations_count,
+
+            // The reporter's own case for looking again (FR-ISS-15).
+            'appeal' => $appeal === null ? null : [
+                'message' => $appeal->message,
+                'submitted_at' => $appeal->created_at->toIso8601String(),
+            ],
+
             'submitted_at' => $issue->submitted_at->toIso8601String(),
             'published_at' => $issue->published_at?->toIso8601String(),
         ];

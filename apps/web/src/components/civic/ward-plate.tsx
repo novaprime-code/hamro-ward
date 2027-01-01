@@ -21,7 +21,11 @@ export function WardPlate({
 }) {
   return (
     <section className="ward-plate -mx-4" aria-label={`${label} ${wardNumber}`}>
-      <span className="text-sm opacity-80">{label}</span>
+      {/* The page's heading, in words: drawn, it is a number on a plate. */}
+      <h1 className="sr-only">{`${label} ${formatNumber(wardNumber, locale)}`}</h1>
+      <span className="text-sm opacity-80" aria-hidden="true">
+        {label}
+      </span>
       <span className="ward-plate__number" aria-hidden="true">
         {formatNumber(wardNumber, locale)}
       </span>

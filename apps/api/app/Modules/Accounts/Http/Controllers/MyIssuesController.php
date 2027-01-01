@@ -13,6 +13,8 @@ use App\Modules\Geography\Support\LocalLevelPath;
 use App\Modules\Issues\Models\Issue;
 use App\Modules\Issues\Support\IssuePublicId;
 use App\Modules\Issues\Support\TrackingCodeTenant;
+use App\Modules\Moderation\Actions\AppealRefusal;
+use App\Modules\Moderation\Models\IssueAppeal;
 use App\Modules\Tenancy\TenantManager;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -112,6 +114,36 @@ final class MyIssuesController
      */
     public function show(Request $request, string $publicId): JsonResponse
     {
+        return $this->ownReport($request, $publicId);
+    }
+
+    /**
+     * POST /api/v1/me/issues/{public_id}/appeal — "that was a mistake"
+     * (HW-E15-F02-T03, FR-ISS-15).
+     *
+     * Answers with the report as it now stands, so the screen redraws from
+     * what happened rather than from what it assumes happened.
+     */
+    public function appeal(Request $request, string $publicId, AppealRefusal $appeal): JsonResponse
+    {
+        $validated = $request->validate([
+            'message' => ['required', 'string', 'max:'.IssueAppeal::MAX_MESSAGE],
+        ]);
+
+        return $this->ownReport(
+            $request,
+            $publicId,
+            fn (Issue $issue) => $appeal->handle($issue, $validated['message']),
+        )->setStatusCode(201);
+    }
+
+    /**
+     * One report, once its municipality has confirmed it is this person's.
+     *
+     * @param  (callable(Issue): mixed)|null  $act  what to do to it before answering
+     */
+    private function ownReport(Request $request, string $publicId, ?callable $act = null): JsonResponse
+    {
         $user = $this->citizen($request);
 
         $normalised = IssuePublicId::normalise($publicId);
@@ -128,7 +160,7 @@ final class MyIssuesController
 
         $slugPath = LocalLevelPath::of($localLevel);
 
-        return $this->tenancy->run($tenant, function () use ($normalised, $user, $slugPath, $localLevel): JsonResponse {
+        return $this->tenancy->run($tenant, function () use ($normalised, $user, $slugPath, $localLevel, $act): JsonResponse {
             $issue = Issue::query()->where('public_id', $normalised)->first();
 
             /*
@@ -139,6 +171,11 @@ final class MyIssuesController
              */
             if (! $issue instanceof Issue || $issue->reporter_user_id !== $user->id) {
                 throw new NotFoundHttpException('You have no report with that code.');
+            }
+
+            if ($act !== null) {
+                $act($issue);
+                $issue->refresh();
             }
 
             /*
