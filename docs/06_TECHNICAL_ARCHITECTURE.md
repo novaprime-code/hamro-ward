@@ -526,14 +526,49 @@ policy, `X-Frame-Options: DENY`, permissions policy — were set for every
 response in `next.config.ts`, which is why it read as covered.
 
 **`script-src` takes `'unsafe-inline'` rather than a per-request nonce**
-(`D-091`). Asking Next.js for a nonce makes every page that uses it
-dynamically rendered, and nineteen public pages are prerendered so Cloudflare
-can cache them — which is what makes the site usable on a phone on a slow
-connection outside Kathmandu. The exposure that buys back is small here:
-React escapes everything, there is no `dangerouslySetInnerHTML` in the tree,
-and no public screen renders HTML a citizen supplied. The directives that cost
-nothing are all tight, and `base-uri`/`object-src` are tighter than the
-original. `HW-E02-F07-T01` revisits the nonce.
+(`D-126`, measured under `HW-E02-F07-T01`). `D-091` first gave the reason as a
+trade — a nonce makes every page dynamic, and the prerendered pages are what
+Cloudflare caches — and **that reason was wrong on both halves**, so it is
+restated here.
+
+*No public page is prerendered at build time.* `app/[locale]/layout.tsx`
+returns an EMPTY `generateStaticParams`, deliberately: listing the locales
+would prerender pages that fetch the API, and the API does not run during an
+image build, so the image would ship with "data unavailable" baked in. The
+build confirms it — 2 prerendered HTML files, both error pages, and the nine
+public route patterns registered for rendering on demand. What actually
+happens is that each page is rendered on its first request, kept by Next's ISR
+cache and served with `Cache-Control: s-maxage=300,
+stale-while-revalidate=31535700`, which is what the edge cache rule then
+caches. So the thing a nonce would cost is the *request* cache, not a build
+step.
+
+*And a nonce does not buy the trade anyway; it breaks the site.* Next.js
+stamps the nonce from the policy on the **request**, which middleware sets per
+request, but it does not take the page out of that cache for it. Measured with
+a nonce on this policy: a cached `/ne/sources` answered `x-nextjs-cache: HIT`
+with all 22 of its script tags still carrying the **first** render's nonce,
+under a response header naming a fresh one. Chromium refused ten scripts and
+the page never hydrated. It fails in the cruellest order — correct on the
+first load, dead for every reader after — so a nonce here is not "safer but
+slower", it is a public site with no working JavaScript.
+
+The exposure `'unsafe-inline'` leaves is small here: React escapes everything,
+no public screen renders HTML a citizen supplied, and there is no
+`dangerouslySetInnerHTML` in the tree — that last one **is now a test**
+(`host-routing.test.ts`), because the accepted risk is only as bounded as that
+sentence stays true, and a policy cannot notice the day it stops being. A
+second test fails if a nonce or `'strict-dynamic'` is added to this policy.
+The directives that cost nothing are all tight, and `base-uri`/`object-src`
+are tighter than the original.
+
+A real nonce needs it stamped **after** the cache — an edge worker, which this
+project does not have (§20's edge is Cloudflare's cache rules and WAF, not
+a Worker) — or public pages that are never cached, whose cost is a round trip
+to the VPS for every reader in place of a nearby edge hit. At the origin an
+ISR hit measures 6-16 ms against 27-32 ms to render, but that gap is not the
+number that matters: the one that matters is the geography the lab cannot
+measure.
 
 `style-src 'unsafe-inline'` is tolerated for Next.js style injection and for
 Tailwind. Tightening it is revisited in v1.0.
